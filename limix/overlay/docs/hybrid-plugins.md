@@ -2,9 +2,9 @@
 
 ## Sử dụng trong Limix Bot
 
-1. Mở **Kho Plugin kết hợp** ở thanh bên. Các plugin đã cài và phạm vi bot/nhóm cũ vẫn nằm trong kho này.
+1. Mở **Plugin → Kho plugin** từ thanh bên. Kết nối ứng dụng và máy chủ MCP nằm cùng màn hình. Các plugin đã cài và phạm vi bot/nhóm cũ vẫn nằm trong kho này.
 2. Trong **Plugin Studio**, soạn gói, nhập JSON, hoặc chọn **Tạo bản nháp từ mô tả** và bot viết bản nháp. Mô hình của bot nhận mô tả khi bạn nhấn tạo. Đọc manifest, nội dung kỹ năng, máy chủ yêu cầu và các cảnh báo trước khi gửi kiểm duyệt.
-3. Mở **Kiểm duyệt**. Duyệt đúng phiên bản và SHA-256. Sau đó vào **Kho plugin**, chọn bot hoặc nhóm và bật gói. Một bot có thể chọn phiên bản khác với nhóm. Mã xác nhận thay đổi khi nội dung thay đổi.
+3. Mở **Kiểm duyệt**. Để gắn gói đã duyệt trực tiếp cho một bot, mở hồ sơ bot rồi chọn **Thư viện → Plugin của bot** hoặc **Plugin của bot** trong cài đặt nâng cao. Duyệt đúng phiên bản và SHA-256. Sau đó vào **Kho plugin**, chọn bot hoặc nhóm và bật gói. Một bot có thể chọn phiên bản khác với nhóm. Mã xác nhận thay đổi khi nội dung thay đổi.
 4. Để dùng MCP, thêm và kiểm tra server trong **Máy chủ MCP → Quản lý kết nối MCP**. Chọn server đã bật, bấm **Khám phá năng lực**, sau đó xem các công cụ, tài nguyên hoặc mẫu prompt mà server công bố. Với Skill có bản kê tệp cố định, chọn **Xem kỹ năng → Gửi bản đã xem để duyệt**. Bot có công cụ chỉ đọc được sau khi duyệt, gán và xác nhận riêng cho phép dùng nội dung từ server này trong phạm vi công cụ của bot. Bản chỉ duyệt để xem vẫn mở được trong giao diện quản trị. Mỗi lượt bot chỉ đọc Skill từ một nguồn MCP; kết quả mang nhãn server, URI và revision. Đổi nội dung, cấu hình kết nối hoặc thông tin đăng nhập có thể yêu cầu duyệt lại.
 5. Để dùng lại lựa chọn của Bot Factory, tạo bản nháp BotSpec có một hoặc nhiều tham số `--plugin ID@SHA256`. Trong kho, chọn bot, nhập BotSpec, kiểm tra danh sách và xác nhận. Máy chủ kiểm tra toàn bộ danh sách trước khi lưu. BotSpec không chứa API key.
 

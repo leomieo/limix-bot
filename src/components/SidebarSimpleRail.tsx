@@ -1,4 +1,3 @@
-import { SidebarConnectApps } from "./SidebarConnectApps";
 import { SidebarPluginButton } from "./PluginLibrary";
 import { SidebarPlaceStatus, useSimplePlace } from "./SidebarFooter";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
@@ -16,7 +15,6 @@ export function SimpleRailFooter({ owner = null, archived }: {
   const account = useSimpleAccount(place, owner, archived);
   return (
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-2 pb-4 pt-2">
-      <SidebarConnectApps circle />
       <SidebarPluginButton iconOnly />
       <UpdateIndicator />
       <SidebarProfileMenu iconOnly rail simple={account} />

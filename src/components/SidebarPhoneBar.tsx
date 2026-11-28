@@ -1,9 +1,10 @@
-import { Blocks, FolderOpen, LayoutGrid, Puzzle, Search, UsersRound, X, Zap } from "lucide-react";
+import { FolderOpen, LayoutGrid, Search, UsersRound, X, Zap } from "lucide-react";
 
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 
+import { PluginIcon } from "./PluginIcon";
 import { pluginLabel } from "./PluginLibrary";
 import { CloudRoomCard } from "./CloudRoomCard";
 import { CloudUsageCard } from "./CloudUsageMeter";
@@ -40,17 +41,10 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
       onSelect: () => dispatch({ type: "showFiles" }),
     }] : []),
     {
-      key: "apps",
-      label: t("sidebar.nav.apps"),
-      icon: <Puzzle size={18} />,
-      active: state.pluginsOpen && state.pluginsSurface !== "library",
-      onSelect: () => dispatch({ type: "togglePlugins", open: true }),
-    },
-    {
       key: "plugins",
       label: pluginLabel(),
-      icon: <Blocks size={18} />,
-      active: state.pluginsOpen && state.pluginsSurface === "library",
+      icon: <PluginIcon size={18} />,
+      active: state.pluginsOpen,
       onSelect: () => dispatch({ type: "togglePlugins", open: true, surface: "library" }),
     },
   ];

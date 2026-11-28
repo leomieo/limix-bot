@@ -1,4 +1,4 @@
-import { AppWindow, FolderOpen, Globe, Puzzle, UsersRound, Zap } from "lucide-react";
+import { AppWindow, FolderOpen, Globe, UsersRound, Zap } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
 import { useAppTriggers } from "@/lib/app-triggers";
@@ -11,6 +11,7 @@ import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-preferences";
 import { useStore } from "@/state/store";
 
+import { PluginIcon } from "./PluginIcon";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { UpdateIndicator } from "./UpdateIndicator";
 
@@ -65,22 +66,22 @@ function NavRow({
 
 export function SidebarAppsButton() {
   const { state, dispatch } = useStore();
-  const label = t("sidebar.nav.apps");
+  const label = "Plugin";
   return (
     <button
       type="button"
       data-tour="nav-apps"
       data-sidebar-nav="apps"
-      onClick={() => dispatch({ type: "togglePlugins", open: true })}
+      onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "library" })}
       aria-label={label}
       title={label}
-      aria-pressed={state.pluginsOpen && state.pluginsSurface !== "library"}
+      aria-pressed={state.pluginsOpen}
       className={cn(
         "flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors",
-        state.pluginsOpen && state.pluginsSurface !== "library" ? "bg-raised text-accent" : "text-ink-secondary hover:bg-raised/50 hover:text-ink",
+        state.pluginsOpen ? "bg-raised text-accent" : "text-ink-secondary hover:bg-raised/50 hover:text-ink",
       )}
     >
-      <Puzzle size={18} />
+      <PluginIcon size={18} />
     </button>
   );
 }
@@ -147,13 +148,13 @@ export function SidebarFooterNav({
   if (!advanced && !iconsOnly) return null;
   const appsRow = iconsOnly && <NavRow
     id="apps"
-    label={t("sidebar.nav.apps")}
+    label="Plugin"
     tourId="nav-apps"
     iconsOnly={iconsOnly}
     rail={rail}
-    active={state.pluginsOpen && state.pluginsSurface !== "library"}
-    icon={(active) => <Puzzle size={iconSize} className={tone(active)} />}
-    onClick={() => dispatch({ type: "togglePlugins", open: true })}
+    active={state.pluginsOpen}
+    icon={(active) => <PluginIcon size={iconSize} className={tone(active)} />}
+    onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "library" })}
   />;
   if (rail) return <nav data-tour="tools" aria-label={t("sidebar.tools")} className="flex flex-col items-center gap-0.5">{appsRow}</nav>;
 

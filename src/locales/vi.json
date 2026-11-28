@@ -4538,6 +4538,8 @@
   "botPanel.page.chiefTeams": "Các nhóm bot khác",
   "botPanel.page.webhooks": "Webhook",
   "botPanel.page.slack": "Slack",
+  "plugins.botMenu": "Plugin của bot",
+  "plugins.openLibrary": "Mở kho plugin",
   "botPanel.page.settings": "Cài đặt bot",
   "botPanel.page.overview": "Tổng quan",
   "botPanel.page.prompt": "Những gì {name} nhìn thấy",

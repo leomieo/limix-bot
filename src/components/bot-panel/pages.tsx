@@ -1,3 +1,4 @@
+import { BotPlugins } from "../BotPlugins";
 import { SharedFolderPicker } from "../SharedFolderPicker";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileText, FolderOpen, Plus, Server } from "lucide-react";
@@ -594,6 +595,8 @@ export function PageBody({ page, onOpen, editingInstructions, onEditInstructions
       return <VisibilityPage {...context} />;
     case "memory":
       return <MemoryPage {...context} />;
+    case "plugins":
+      return <BotPlugins key={context.bot.id} bot={context.bot} />;
     case "skills":
       return <SkillsPage {...context} />;
     case "folder":

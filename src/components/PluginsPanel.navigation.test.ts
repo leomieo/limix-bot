@@ -493,9 +493,11 @@ describe("Apps pop-up", () => {
     expect(active).toBe(opener);
   });
 
-  it("is titled Apps and shows app tiles and the MCP servers section on one view", () => {
+  it("shows the unified Plugin title, app tiles and the MCP servers section on one view", () => {
     const { html } = render();
-    expect(html).toContain(">Apps</h2>");
+    expect(html).toContain(">Plugin</h2>");
+    expect(html).toContain(">Apps</h3>");
+    expect(html).toContain(">Library</button>");
     expect(html).toContain("Connect an app or your own MCP server once. Then choose which bots may use it.");
     expect(html).toContain("glass-surface");
     expect(html).toContain("@container");

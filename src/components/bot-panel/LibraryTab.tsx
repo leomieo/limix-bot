@@ -1,3 +1,5 @@
+import { PluginIcon } from "../PluginIcon";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { AppWindow, Brain, FileText, Folder, Globe, Zap } from "lucide-react";
 import { useMemo } from "react";
 
@@ -51,6 +53,7 @@ const fileName = (path: string) => path.slice(Math.max(path.lastIndexOf("/"), pa
 
 export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePageId) => void }) {
   const { dispatch } = useStore();
+  const canManagePlugins = useOwnerOrAdmin();
   const { capabilities } = useDesktopCapabilities();
   const openPage = usePageOpener();
   const phone = !useMediaQuery(SIDEBAR_INLINE, true);
@@ -77,6 +80,7 @@ export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePag
         value={skills.loading ? undefined : skillsOn > 0 ? skillsOn : t("botPanel.none")}
         onClick={() => onOpen("skills")}
       />
+      {canManagePlugins && <NavRow data-panel-page="plugins" icon={PluginIcon} title={t("plugins.botMenu")} onClick={() => onOpen("plugins")} />}
       <NavRow
         data-panel-page="folder"
         icon={Folder}

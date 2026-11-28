@@ -4538,6 +4538,8 @@
   "botPanel.page.chiefTeams": "Additional departments",
   "botPanel.page.webhooks": "Webhooks",
   "botPanel.page.slack": "Slack",
+  "plugins.botMenu": "Bot plugins",
+  "plugins.openLibrary": "Open plugin library",
   "botPanel.page.settings": "Bot settings",
   "botPanel.page.overview": "Overview",
   "botPanel.page.prompt": "What {name} sees",

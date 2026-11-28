@@ -1,12 +1,11 @@
-import { Blocks, Package, Search, X } from "lucide-react";
+import { Package, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useStore } from "@/state/store";
-import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { cn } from "@/lib/cn";
-import { glassPopupFrameStyle } from "@/lib/glass-popup";
-import { activeLocale, t } from "@/lib/i18n";
+import { activeLocale } from "@/lib/i18n";
 import { pluginText as line, pluginError, pluginField, downloadPluginManifest } from "@/lib/hybrid-plugin-ui";
 import { HybridMcpSkills } from "./HybridMcpSkills";
+import { PluginIcon } from "./PluginIcon";
 import { PluginApproval, PluginExecutionConsent } from "./PluginExecutionConsent";
 import { HurdleReview } from "./HurdleReview";
 import { PluginHistory } from "./PluginHistory";
@@ -26,50 +25,23 @@ const errorMessages: Record<string, string> = {
   "Review the installed version first": "Hãy mở lại kho để xem phiên bản đã cài.",
   "The saved plugin library could not be read": "Không đọc được dữ liệu kho plugin đã lưu.",
 };
-export const pluginLabel = () => line("Kho Plugin kết hợp", "Hybrid Plugin Architecture");
+export const pluginLabel = () => "Plugin";
 
 export function SidebarPluginButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const { state, dispatch } = useStore();
   const label = pluginLabel();
-  const active = state.pluginsOpen && state.pluginsSurface === "library";
+  const active = state.pluginsOpen;
   return (
-    <button type="button" data-sidebar-nav="plugins" aria-pressed={active} aria-label={label} title={label}
+    <button type="button" data-tour="nav-apps" data-sidebar-nav="plugins" aria-pressed={active} aria-label={label} title={label}
       className={cn("flex min-h-9 items-center gap-2 rounded-xl text-sm font-medium hover:bg-raised/50",
         iconOnly ? "size-9 shrink-0 justify-center" : "w-full px-3 py-1.5 text-left",
         active ? "bg-raised text-accent" : "text-ink")}
       onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "library" })}>
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent-text">
-        <Blocks size={16} strokeWidth={1.75} aria-hidden="true" />
+        <PluginIcon size={18} strokeWidth={1.75} aria-hidden="true" />
       </span>
       {!iconOnly && <span>{label}</span>}
     </button>
-  );
-}
-
-export function PluginLibraryDialog() {
-  const { dispatch } = useStore();
-  const dialog = useRef<HTMLDivElement>(null);
-  const close = () => dispatch({ type: "togglePlugins", open: false });
-  useModalDialog(dialog, close);
-  return (
-    <div className="glass-popup-frame" style={glassPopupFrameStyle()} onMouseDown={event => event.stopPropagation()}>
-      <div aria-hidden="true" className="glass-scrim pointer-events-none absolute inset-0" />
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="plugin-library-title" tabIndex={-1}
-        className="glass-surface glass-popup animate-pop-in relative flex max-w-[880px] flex-col overflow-hidden rounded-2xl text-ink">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/50 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent-text">
-              <Blocks size={22} strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <h2 id="plugin-library-title" className="text-[20px] font-semibold">{pluginLabel()}</h2>
-          </div>
-          <button type="button" aria-label={t("common.close")} onClick={close} className="rounded-lg p-2 text-ink-secondary hover:bg-raised">
-            <X size={18} aria-hidden="true" />
-          </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4"><PluginLibrary /></div>
-      </div>
-    </div>
   );
 }
 
@@ -144,18 +116,25 @@ export function PluginLibrary() {
       && (!origin || (manifest?.source ? "mcp" : manifest && !installed?.catalogSha256 ? "import" : "catalog") === origin)
       && [info.id, info.name.en, info.name.vi, info.description.vi, info.description.en, ...info.requiresMcp].some(value => value.toLowerCase().includes(term));
   });
+  const displayedRows = [...visible.filter(row => row.installed), ...visible.filter(row => !row.installed)];
   const team = scope.startsWith("team:");
   const key = scope.slice(scope.indexOf(":") + 1);
   const bot = view?.bots.find(b => b.id === key);
   const pending = view?.pending ?? [];
   const sections: [Surface,string][] = [
-    ["catalog",line("Kho plugin","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
-    ["mcp",line("Máy chủ MCP","MCP servers")],["studio","Plugin Studio"]
+    ["catalog",line("Danh sách","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
+    ["mcp",line("Khám phá MCP","Discover MCP")],["studio","Plugin Studio"]
   ];
   return <section className="space-y-4">
-    <nav aria-label={line("Các mục của kho plugin","Plugin library sections")} className="flex flex-wrap gap-1 border-b border-hairline pb-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+    <nav aria-label={line("Các mục của kho plugin","Plugin library sections")} className="flex flex-wrap gap-1">
       {sections.map(([name,label]) => <button type="button" key={name} aria-pressed={surface === name} className={cn(button,surface === name && "bg-raised text-accent-text")} onClick={() => {setError(""); setSurface(name);}}>{label}</button>)}
     </nav>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy} onClick={() => void act({action:"sync"})}><RefreshCw size={14} />{line("Đồng bộ kho", "Refresh catalog")}</button>
+      <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-ink px-3 py-1.5 text-sm text-app" onClick={() => setSurface("studio")}><Plus size={15}/>{line("Thêm plugin", "Add plugin")}</button>
+    </div>
+    </div>
     {error && <p role="alert" className="text-danger">{lang === "vi" ? errorMessages[error] ?? pluginError(error) : error}</p>}
     {busy && <p role="status">{line("Đang xử lý…", "Working…")}</p>}
     {surface === "studio" && <HybridPluginStudio bots={view?.bots ?? []} busy={busy} stage={async manifest => { if (await act({action:"import",manifest})) setSurface("review"); }} />}
@@ -202,7 +181,6 @@ export function PluginLibrary() {
         </select>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button className={button} disabled={busy} onClick={() => void act({ action: "sync" })}>{line("Đồng bộ kho", "Sync catalog")}</button>
         {view && <select className={button} aria-label={line("Phạm vi áp dụng", "Applies to")} value={scope} onChange={e => setScope(e.target.value)}>
           <option value="">{line("Chọn bot hoặc nhóm", "Choose a bot or team")}</option>
           <optgroup label={line("Nhóm bot", "Teams")}>{view.teams.map(s => <option value={"team:" + s} key={s}>{s}</option>)}</optgroup>
@@ -212,15 +190,18 @@ export function PluginLibrary() {
       {view && !team && bot && <FactoryPluginPins key={bot.id} bot={bot} installed={view.installed} busy={busy}
         apply={plugins => act({action:"assign-pins", botId:bot.id, plugins})} />}
       {view && !visible.length && <p>{rows.length ? line("Không có plugin phù hợp.","No matching plugins.") : line("Đồng bộ kho hoặc nhập manifest trong Plugin Studio.", "Sync the catalog or import a manifest in Plugin Studio.")}</p>}
-      {visible.map(({info, installed:local, catalog:found}) => {
+      {displayedRows.map(({info, installed:local, catalog:found}, index) => {
         const changed = found && local && found.sha256 !== (local.catalogSha256 ?? local.sha256);
         const awaiting = found && pending.some(row => row.catalogSha256 === found.sha256);
         const assignment = local && (team ? String(local.teams.includes(key)) : Object.hasOwn(local.bots,key) ? String(local.bots[key]) : "inherit");
         const {id} = info;
-        return <article key={id + "/" + info.sha256} className="space-y-2 border-t border-line pt-3">
+        return <div key={id + "/" + info.sha256} className="space-y-2">
+          {(index === 0 || Boolean(displayedRows[index - 1]?.installed) !== Boolean(local)) &&
+            <h3 className="pt-1 text-sm font-semibold text-ink">{local ? line("Đã cài đặt", "Installed") : line("Có thể tải về", "Available to install")}</h3>}
+          <article className="space-y-2 rounded-xl border border-hairline/50 px-3 py-3 sm:px-4">
           <div className="flex items-start gap-3">
-            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-hairline/60 bg-control text-ink-secondary"><Package size={18} aria-hidden="true"/></span>
-            <div className="min-w-0"><h3 className="break-words font-medium">{info.name[lang]} <small className="text-ink-tertiary">v{info.version} · {typeName(local?.manifest?.type ?? info.type ?? "local")}</small></h3>
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-hairline/60 bg-control text-ink-secondary"><Package size={18} aria-hidden="true"/></span>
+            <div className="min-w-0"><h4 className="break-words font-medium">{info.name[lang]} <small className="text-ink-tertiary">v{info.version} · {typeName(local?.manifest?.type ?? info.type ?? "local")}</small></h4>
               <p className="break-words text-sm text-ink-secondary">{info.description[lang]}</p></div>
           </div>
           <p className="text-sm">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
@@ -244,7 +225,8 @@ export function PluginLibrary() {
               <button className={button} disabled={busy} onClick={() => void act({action:"remove",id,sha256:local.sha256})}>{line("Gỡ cài đặt","Uninstall")}</button>
             </>}
           </div>
-        </article>;
+          </article>
+        </div>;
       })}
     </>}
   </section>;

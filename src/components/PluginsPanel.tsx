@@ -1,3 +1,6 @@
+import { PluginLibrary } from "./PluginLibrary";
+import { PluginIcon } from "./PluginIcon";
+import { pluginText } from "@/lib/hybrid-plugin-ui";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Loader2, RefreshCw, Search, Server, TriangleAlert, X } from "lucide-react";
 import { api, useStore, type Bot, type InstanceInfo } from "@/state/store";
@@ -470,12 +473,33 @@ export function PluginsPanel() {
         aria-modal="true"
         aria-labelledby="plugins-title"
         tabIndex={-1}
-        className="glass-surface glass-popup animate-pop-in relative flex max-w-[780px] flex-col overflow-hidden rounded-2xl"
+        className="glass-surface glass-popup animate-pop-in relative flex max-w-[1000px] flex-col overflow-hidden rounded-2xl"
       >
-        <header className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+        <header className="shrink-0 border-b border-hairline/50 px-5 pb-3 pt-5 sm:px-7">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-accent/10 text-accent-text"><PluginIcon size={24} aria-hidden="true" /></span>
+              <h2 id="plugins-title" className="text-xl font-semibold text-ink">Plugin</h2>
+            </div>
+            <button type="button" data-tour="apps-close" onClick={close} aria-label={t("connectors.closeAria")} className="rounded-lg p-2 text-ink-secondary hover:bg-raised">
+              <X size={18} />
+            </button>
+          </div>
+          <nav aria-label="Plugin" className="mt-4 flex flex-wrap gap-1">
+            {([
+              ["library", pluginText("Kho plugin", "Library")],
+              ["apps", pluginText("Kết nối ứng dụng", "Connected apps")],
+              ["mcp", pluginText("Máy chủ MCP", "MCP servers")],
+            ] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={surface === id}
+              onClick={() => id === "library" ? dispatch({ type: "togglePlugins", open: true, surface: id }) : chooseFilter(id === "mcp" ? "mcp" : "all")}
+              className={cn("rounded-lg px-3 py-1.5 text-sm hover:bg-raised", surface === id ? "bg-raised text-ink" : "text-ink-secondary")}>{label}</button>)}
+          </nav>
+        </header>
+        {surface === "library" ? <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7"><PluginLibrary /></div> : <>
+        <div className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div>
           <div className="flex items-center justify-between gap-3">
-            <h2 id="plugins-title" className="min-w-0 truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t("apps.title")}</h2>
+            <h3 className="min-w-0 truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t("apps.title")}</h3>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
@@ -509,13 +533,6 @@ export function PluginsPanel() {
                 aria-label={t("connectors.refreshTitle")}
               >
                 <RefreshCw size={16} className={cn(refreshing && "animate-spin")} />
-              </button>
-              <button data-tour="apps-close"
-                onClick={close}
-                aria-label={t("connectors.closeAria")}
-                className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink"
-              >
-                <X size={18} />
               </button>
             </div>
           </div>
@@ -579,7 +596,7 @@ export function PluginsPanel() {
               />
             )}
           </div>
-        </header>
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
           {stale ? (
@@ -738,6 +755,7 @@ export function PluginsPanel() {
             onDismiss={appGrants.dismiss}
           />
         )}
+        </>}
       </div>
     </div>
   );

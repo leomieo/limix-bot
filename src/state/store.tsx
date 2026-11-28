@@ -495,6 +495,7 @@ export type BotSettingsSection =
   | "slack"
   | "soul"
   | "skills"
+  | "plugins"
   | "memory"
   | "library"
   | "routines"

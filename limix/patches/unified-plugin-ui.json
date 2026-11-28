@@ -1,0 +1,226 @@
+{
+  "src/App.tsx": [
+    {
+      "before": "import { PluginLibraryDialog } from \"./components/PluginLibrary\";\nimport { useCallback, useEffect, useRef, useState } from \"react\";\n",
+      "after": "import { useCallback, useEffect, useRef, useState } from \"react\";\n"
+    },
+    {
+      "before": "  <WelcomeKeeper viewer={viewer} />\n      {state.pluginsOpen && (state.pluginsSurface === \"library\" ? <PluginLibraryDialog /> : <PluginsPanel />)}\n      <AppGrantNotice />\n",
+      "after": "  <WelcomeKeeper viewer={viewer} />\n      {state.pluginsOpen && <PluginsPanel />}\n      <AppGrantNotice />\n"
+    }
+  ],
+  "src/components/BotSettingsDialog.tsx": [
+    {
+      "before": "ort { SoulSection } from \"./bot-settings/SoulSection\";\nimport { SkillsSection } from \"./bot-settings/SkillsSection\";\n",
+      "after": "ort { SoulSection } from \"./bot-settings/SoulSection\";\nimport { BotPlugins } from \"./BotPlugins\";\nimport { SkillsSection } from \"./bot-settings/SkillsSection\";\n"
+    },
+    {
+      "before": "d, BotSettingsSection>> = { memory: \"memory\", skills: \"skills\", folder: \"access\" };\n\n",
+      "after": "d, BotSettingsSection>> = { memory: \"memory\", skills: \"skills\", plugins: \"plugins\", folder: \"access\" };\n\n"
+    },
+    {
+      "before": "st sections = BOT_SECTIONS\n    .filter((entry) => entry.id !== \"slack\" || slackUrl !== null)\n",
+      "after": "st sections = BOT_SECTIONS\n    .filter((entry) => entry.id !== \"plugins\" || ownerOrAdmin === true)\n    .filter((entry) => entry.id !== \"slack\" || slackUrl !== null)\n"
+    },
+    {
+      "before": "? <SlackSection managementUrl={slackUrl} /> : null;\n      case \"skills\":\n",
+      "after": "? <SlackSection managementUrl={slackUrl} /> : null;\n      case \"plugins\":\n        return <BotPlugins key={bot.id} bot={bot} />;\n      case \"skills\":\n"
+    }
+  ],
+  "src/components/PluginsPanel.navigation.test.ts": [
+    {
+      "before": "\n  it(\"is titled Apps and shows app tiles and the MCP servers section on one view\", () => {\n    const { html } = render();\n    expect(html).toContain(\">Apps</h2>\");\n    expect(html).toContain(\"Connect an app or your own MCP ",
+      "after": "\n  it(\"shows the unified Plugin title, app tiles and the MCP servers section on one view\", () => {\n    const { html } = render();\n    expect(html).toContain(\">Plugin</h2>\");\n    expect(html).toContain(\">Apps</h3>\");\n    expect(html).toContain(\">Library</button>\");\n    expect(html).toContain(\"Connect an app or your own MCP "
+    }
+  ],
+  "src/components/PluginsPanel.tsx": [
+    {
+      "before": "import { Fragment, useCallback, useEffect, useRef, useState } from \"react\";\n",
+      "after": "import { PluginLibrary } from \"./PluginLibrary\";\nimport { PluginIcon } from \"./PluginIcon\";\nimport { pluginText } from \"@/lib/hybrid-plugin-ui\";\nimport { Fragment, useCallback, useEffect, useRef, useState } from \"react\";\n"
+    },
+    {
+      "before": "=\"glass-surface glass-popup animate-pop-in relative flex max-w-[780px] flex-col overflow-hidden rounded-2xl\"\n      >\n        <header className=\"flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6\">\n          <div>\n          <div className=\"flex items-center justify-between gap-3\">\n            <h2 id=\"plugins-title\" className=\"min-w-0 truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink\">{t(\"apps.title\")}</h2>\n            <div className=\"flex shrink-0 items-center gap-1\">",
+      "after": "=\"glass-surface glass-popup animate-pop-in relative flex max-w-[1000px] flex-col overflow-hidden rounded-2xl\"\n      >\n        <header className=\"shrink-0 border-b border-hairline/50 px-5 pb-3 pt-5 sm:px-7\">\n          <div className=\"flex items-center justify-between gap-3\">\n            <div className=\"flex items-center gap-3\">\n              <span className=\"grid size-10 place-items-center rounded-xl bg-accent/10 text-accent-text\"><PluginIcon size={24} aria-hidden=\"true\" /></span>\n              <h2 id=\"plugins-title\" className=\"text-xl font-semibold text-ink\">Plugin</h2>\n            </div>\n            <button type=\"button\" data-tour=\"apps-close\" onClick={close} aria-label={t(\"connectors.closeAria\")} className=\"rounded-lg p-2 text-ink-secondary hover:bg-raised\">\n              <X size={18} />\n            </button>\n          </div>\n          <nav aria-label=\"Plugin\" className=\"mt-4 flex flex-wrap gap-1\">\n            {([\n              [\"library\", pluginText(\"Kho plugin\", \"Library\")],\n              [\"apps\", pluginText(\"Kết nối ứng dụng\", \"Connected apps\")],\n              [\"mcp\", pluginText(\"Máy chủ MCP\", \"MCP servers\")],\n            ] as const).map(([id, label]) => <button type=\"button\" key={id} aria-pressed={surface === id}\n              onClick={() => id === \"library\" ? dispatch({ type: \"togglePlugins\", open: true, surface: id }) : chooseFilter(id === \"mcp\" ? \"mcp\" : \"all\")}\n              className={cn(\"rounded-lg px-3 py-1.5 text-sm hover:bg-raised\", surface === id ? \"bg-raised text-ink\" : \"text-ink-secondary\")}>{label}</button>)}\n          </nav>\n        </header>\n        {surface === \"library\" ? <div className=\"min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7\"><PluginLibrary /></div> : <>\n        <div className=\"flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6\">\n          <div>\n          <div className=\"flex items-center justify-between gap-3\">\n            <h3 className=\"min-w-0 truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink\">{t(\"apps.title\")}</h3>\n            <div className=\"flex shrink-0 items-center gap-1\">"
+    },
+    {
+      "before": "                <RefreshCw size={16} className={cn(refreshing && \"animate-spin\")} />\n              </button>\n              <button data-tour=\"apps-close\"\n                onClick={close}\n                aria-label={t(\"connectors.closeAria\")}\n                className=\"flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink\"\n              >\n                <X size={18} />\n              </button>\n",
+      "after": "                <RefreshCw size={16} className={cn(refreshing && \"animate-spin\")} />\n              </button>\n"
+    },
+    {
+      "before": "          </div>\n        </header>\n\n",
+      "after": "          </div>\n        </div>\n\n"
+    },
+    {
+      "before": "        )}\n      </div>\n",
+      "after": "        )}\n        </>}\n      </div>\n"
+    }
+  ],
+  "src/components/Sidebar.header.test.ts": [
+    {
+      "before": "    const positions = [\n      at('data-sidebar-nav=\"apps\"'),\n      at(\"data-sidebar-account\"),\n",
+      "after": "    const positions = [\n      at('data-sidebar-nav=\"plugins\"'),\n      at(\"data-sidebar-account\"),\n"
+    },
+    {
+      "before": "   expect(foot).toMatch(/data-tour=\"nav-apps\" data-sidebar-nav=\"apps\"[^>]*aria-label=\"Connect apps\"[^>]*class=\"[^\"]*\\bsize-9\\b[^\"]*\"><svg[^>]*lucide-puzzle/);\n    expect(foot).not.toContain(\"data-workspace-switcher\");\n",
+      "after": "   expect(foot).toMatch(/data-tour=\"nav-apps\" data-sidebar-nav=\"plugins\"[^>]*aria-label=\"Plugin\"[^>]*class=\"[^\"]*\\bsize-9\\b/);\n    expect(foot).not.toContain(\"data-workspace-switcher\");\n"
+    },
+    {
+      "before": "in Simple mode\", () => {\n  it(\"puts the account avatar then the Connect apps pill in the foot, with Automations and Team map in the account menu\"",
+      "after": "in Simple mode\", () => {\n  it(\"puts the account avatar then the Plugin button in the foot, with Automations and Team map in the account menu\""
+    },
+    {
+      "before": "ebar-nav=\"team-map\"');\n    expect(html.match(/data-sidebar-nav=\"apps\"/g)).toHaveLength(1);\n    expect(foot.indexOf(\"data-sidebar-account\")).toBeGreaterThan(-1);\n    expect(foot.indexOf(\"data-sidebar-account\")).toBeLessThan(foot.indexOf('data-sidebar-nav=\"apps\"'));\n    expect(foot).toMatch(/data-tour=\"nav-apps\" data-sidebar-nav=\"apps\"[^>]*>(<[^>]*>)*Connect apps</);\n    expect(foot.match(/data-app-face=\"/g)).toHaveLength(3);\n  });\n",
+      "after": "ebar-nav=\"team-map\"');\n    expect(html.match(/data-sidebar-nav=\"plugins\"/g)).toHaveLength(1);\n    expect(foot.indexOf(\"data-sidebar-account\")).toBeGreaterThan(-1);\n    expect(foot.indexOf(\"data-sidebar-account\")).toBeLessThan(foot.indexOf('data-sidebar-nav=\"plugins\"'));\n    expect(foot).toMatch(/data-tour=\"nav-apps\" data-sidebar-nav=\"plugins\"[^>]*aria-label=\"Plugin\"/);\n    expect(foot).toContain(\"lucide-limix-plugin\");\n  });\n"
+    }
+  ],
+  "src/components/SidebarFooter.tsx": [
+    {
+      "before": "spacePlace } from \"./DesktopWorkspaceSwitcher\";\nimport { SidebarConnectApps } from \"./SidebarConnectApps\";\nimport { SidebarPluginButton } from \"./PluginLibrary\";\n",
+      "after": "spacePlace } from \"./DesktopWorkspaceSwitcher\";\nimport { SidebarPluginButton } from \"./PluginLibrary\";\n"
+    },
+    {
+      "before": "ry={move.retry} onOpen={openAccount} className=\"ps-1\" />\n      <SidebarPluginButton />\n      <div className=\"flex items-center gap-2 not-first:mt-2\">\n        <SidebarProfileMenu simple={account} />\n        <SidebarConnectApps />\n        <UpdateIndicator className=\"size-9\" />\n",
+      "after": "ry={move.retry} onOpen={openAccount} className=\"ps-1\" />\n      <div className=\"flex items-center gap-2 not-first:mt-2\">\n        <SidebarProfileMenu simple={account} />\n        <SidebarPluginButton />\n        <UpdateIndicator className=\"size-9\" />\n"
+    },
+    {
+      "before": "sed={toolsCollapsed} onToggleCollapsed={onToggleTools} />\n      <SidebarPluginButton iconOnly={density === \"icons\"} />\n      {density === \"icons\" ? (\n",
+      "after": "sed={toolsCollapsed} onToggleCollapsed={onToggleTools} />\n      {density === \"icons\" ? (\n"
+    }
+  ],
+  "src/components/SidebarFooterNav.test.ts": [
+    {
+      "before": "cons\", rail: true })));\n    expect(html).toContain('aria-label=\"Apps\" title=\"Apps\"');\n    expect(html).toContain('data-tour=\"tools\"');\n",
+      "after": "cons\", rail: true })));\n    expect(html).toContain('aria-label=\"Plugin\" title=\"Plugin\"');\n    expect(html).toContain('data-tour=\"tools\"');\n"
+    },
+    {
+      "before": "a-sidebar-nav=\"apps\"/);\n    expect(html).toContain('aria-label=\"Apps\"');\n    (tree.props.onClick as () => void)();\n    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: \"togglePlugins\", open: true });\n  });\n",
+      "after": "a-sidebar-nav=\"apps\"/);\n    expect(html).toContain('aria-label=\"Plugin\"');\n    (tree.props.onClick as () => void)();\n    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: \"togglePlugins\", open: true, surface: \"library\" });\n  });\n"
+    }
+  ],
+  "src/components/SidebarFooterNav.tsx": [
+    {
+      "before": "import { AppWindow, FolderOpen, Globe, Puzzle, UsersRound, Zap } from \"lucide-react\";\nimport { useMemo, type Re",
+      "after": "import { AppWindow, FolderOpen, Globe, UsersRound, Zap } from \"lucide-react\";\nimport { useMemo, type Re"
+    },
+    {
+      "before": "\nimport { SidebarSectionHeader } from \"./SidebarSectionHeader\";\n",
+      "after": "\nimport { PluginIcon } from \"./PluginIcon\";\nimport { SidebarSectionHeader } from \"./SidebarSectionHeader\";\n"
+    },
+    {
+      "before": "  const { state, dispatch } = useStore();\n  const label = t(\"sidebar.nav.apps\");\n  return (\n",
+      "after": "  const { state, dispatch } = useStore();\n  const label = \"Plugin\";\n  return (\n"
+    },
+    {
+      "before": "     onClick={() => dispatch({ type: \"togglePlugins\", open: true })}\n      aria-label={label}\n      title={label}\n      aria-pressed={state.pluginsOpen && state.pluginsSurface !== \"library\"}\n      className={cn(\n        \"flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors\",\n        state.pluginsOpen && state.pluginsSurface !== \"library\" ? \"bg-raised text-accent\" : \"text-ink-secondary hover:bg-raised/50 hover:text-ink\",\n      )}\n    >\n      <Puzzle size={18} />\n    </button>\n",
+      "after": "     onClick={() => dispatch({ type: \"togglePlugins\", open: true, surface: \"library\" })}\n      aria-label={label}\n      title={label}\n      aria-pressed={state.pluginsOpen}\n      className={cn(\n        \"flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors\",\n        state.pluginsOpen ? \"bg-raised text-accent\" : \"text-ink-secondary hover:bg-raised/50 hover:text-ink\",\n      )}\n    >\n      <PluginIcon size={18} />\n    </button>\n"
+    },
+    {
+      "before": "    id=\"apps\"\n    label={t(\"sidebar.nav.apps\")}\n    tourId=\"nav-apps\"\n",
+      "after": "    id=\"apps\"\n    label=\"Plugin\"\n    tourId=\"nav-apps\"\n"
+    },
+    {
+      "before": "    rail={rail}\n    active={state.pluginsOpen && state.pluginsSurface !== \"library\"}\n    icon={(active) => <Puzzle size={iconSize} className={tone(active)} />}\n    onClick={() => dispatch({ type: \"togglePlugins\", open: true })}\n  />;\n",
+      "after": "    rail={rail}\n    active={state.pluginsOpen}\n    icon={(active) => <PluginIcon size={iconSize} className={tone(active)} />}\n    onClick={() => dispatch({ type: \"togglePlugins\", open: true, surface: \"library\" })}\n  />;\n"
+    }
+  ],
+  "src/components/SidebarPhoneBar.tsx": [
+    {
+      "before": "import { Blocks, FolderOpen, LayoutGrid, Puzzle, Search, UsersRound, X, Zap } from \"lucide-react\";\n\n",
+      "after": "import { FolderOpen, LayoutGrid, Search, UsersRound, X, Zap } from \"lucide-react\";\n\n"
+    },
+    {
+      "before": "\nimport { pluginLabel } from \"./PluginLibrary\";\n",
+      "after": "\nimport { PluginIcon } from \"./PluginIcon\";\nimport { pluginLabel } from \"./PluginLibrary\";\n"
+    },
+    {
+      "before": "    {\n      key: \"apps\",\n      label: t(\"sidebar.nav.apps\"),\n      icon: <Puzzle size={18} />,\n      active: state.pluginsOpen && state.pluginsSurface !== \"library\",\n      onSelect: () => dispatch({ type: \"togglePlugins\", open: true }),\n    },\n    {\n      key: \"plugins\",\n      label: pluginLabel(),\n      icon: <Blocks size={18} />,\n      active: state.pluginsOpen && state.pluginsSurface === \"library\",\n      onSelect: () => dispatch({ type: \"togglePlugins\", open: ",
+      "after": "    {\n      key: \"plugins\",\n      label: pluginLabel(),\n      icon: <PluginIcon size={18} />,\n      active: state.pluginsOpen,\n      onSelect: () => dispatch({ type: \"togglePlugins\", open: "
+    }
+  ],
+  "src/components/SidebarSimpleRail.tsx": [
+    {
+      "before": "import { SidebarConnectApps } from \"./SidebarConnectApps\";\nimport { SidebarPluginButton } from \"./PluginLibrary\";\n",
+      "after": "import { SidebarPluginButton } from \"./PluginLibrary\";\n"
+    },
+    {
+      "before": "flex flex-col items-center gap-2 px-2 pb-4 pt-2\">\n      <SidebarConnectApps circle />\n      <SidebarPluginButton iconOnly />\n",
+      "after": "flex flex-col items-center gap-2 px-2 pb-4 pt-2\">\n      <SidebarPluginButton iconOnly />\n"
+    }
+  ],
+  "src/components/bot-panel/LibraryTab.tsx": [
+    {
+      "before": "import { AppWindow, Brain, FileText, Folder, Globe, Zap } from \"lucide-react\";\n",
+      "after": "import { PluginIcon } from \"../PluginIcon\";\nimport { useOwnerOrAdmin } from \"@/lib/use-owner-or-admin\";\nimport { AppWindow, Brain, FileText, Folder, Globe, Zap } from \"lucide-react\";\n"
+    },
+    {
+      "before": "  const { dispatch } = useStore();\n  const { capabilities } = useDesktopCapabilities();\n",
+      "after": "  const { dispatch } = useStore();\n  const canManagePlugins = useOwnerOrAdmin();\n  const { capabilities } = useDesktopCapabilities();\n"
+    },
+    {
+      "before": "      />\n      <NavRow\n",
+      "after": "      />\n      {canManagePlugins && <NavRow data-panel-page=\"plugins\" icon={PluginIcon} title={t(\"plugins.botMenu\")} onClick={() => onOpen(\"plugins\")} />}\n      <NavRow\n"
+    }
+  ],
+  "src/components/bot-panel/page-registry.ts": [
+    {
+      "before": "rovals\" | \"always\" | \"routines\" | \"apps\"\n  | \"memory\" | \"skills\"\n  | \"browser\" | \"folder\" | \"android\"\n",
+      "after": "rovals\" | \"always\" | \"routines\" | \"apps\"\n  | \"memory\" | \"skills\" | \"plugins\"\n  | \"browser\" | \"folder\" | \"android\"\n"
+    },
+    {
+      "before": "ttings\", \"apps\", \"routines\", \"visibility\", \"memory\", \"skills\", \"folder\", \"browser\", \"where\"] as const satisfies readonly PageId[",
+      "after": "ttings\", \"apps\", \"routines\", \"visibility\", \"memory\", \"skills\", \"plugins\", \"folder\", \"browser\", \"where\"] as const satisfies readonly PageId["
+    },
+    {
+      "before": "emoryRow\", home: \"library\", intro: \"botPanel.memory.intro\" },\n  skills: { title: \"botSettings.simple.skills\", home: \"library\", i",
+      "after": "emoryRow\", home: \"library\", intro: \"botPanel.memory.intro\" },\n  plugins: { title: \"plugins.botMenu\", home: \"library\" },\n  skills: { title: \"botSettings.simple.skills\", home: \"library\", i"
+    },
+    {
+      "before": "\"settings\", anchor: \"instructions\", editInstructions: true },\n  skills: { tab: \"library\", page: \"skills\" },\n",
+      "after": "\"settings\", anchor: \"instructions\", editInstructions: true },\n  plugins: { tab: \"library\", page: \"plugins\" },\n  skills: { tab: \"library\", page: \"skills\" },\n"
+    }
+  ],
+  "src/components/bot-panel/pages.tsx": [
+    {
+      "before": "import { SharedFolderPicker } from \"../SharedFolderPicker\";\n",
+      "after": "import { BotPlugins } from \"../BotPlugins\";\nimport { SharedFolderPicker } from \"../SharedFolderPicker\";\n"
+    },
+    {
+      "before": "      return <MemoryPage {...context} />;\n    case \"skills\":\n",
+      "after": "      return <MemoryPage {...context} />;\n    case \"plugins\":\n      return <BotPlugins key={context.bot.id} bot={context.bot} />;\n    case \"skills\":\n"
+    }
+  ],
+  "src/components/bot-settings/sections.ts": [
+    {
+      "before": "import {\n",
+      "after": "import { PluginIcon } from \"../PluginIcon\";\nimport {\n"
+    },
+    {
+      "before": "ns\", \"instructions\", \"persona\", \"rules\", \"soul.md\"] },\n  { id: \"skills\", label: \"Skills\", labelKey: \"botSettings.sections.skills",
+      "after": "ns\", \"instructions\", \"persona\", \"rules\", \"soul.md\"] },\n  { id: \"plugins\", label: \"Plugins\", labelKey: \"plugins.botMenu\", icon: PluginIcon, keywords: [\"plugin\", \"attach\", \"gắn\"] },\n  { id: \"skills\", label: \"Skills\", labelKey: \"botSettings.sections.skills"
+    }
+  ],
+  "src/components/onboarding/GuidedTour.tsx": [
+    {
+      "before": "        case \"openApps\":\n          if (!press(\"nav-apps\")) dispatch({ type: \"togglePlugins\", open: true });\n          return;\n",
+      "after": "        case \"openApps\":\n          dispatch({ type: \"togglePlugins\", open: true, surface: \"apps\" });\n          return;\n"
+    }
+  ],
+  "src/locales/en.json": [
+    {
+      "before": "  \"botPanel.page.slack\": \"Slack\",\n  \"botPanel.page.settings\": \"Bot settings\",\n",
+      "after": "  \"botPanel.page.slack\": \"Slack\",\n  \"plugins.botMenu\": \"Bot plugins\",\n  \"plugins.openLibrary\": \"Open plugin library\",\n  \"botPanel.page.settings\": \"Bot settings\",\n"
+    }
+  ],
+  "src/locales/vi.json": [
+    {
+      "before": "  \"botPanel.page.slack\": \"Slack\",\n  \"botPanel.page.settings\": \"Cài đặt bot\",\n",
+      "after": "  \"botPanel.page.slack\": \"Slack\",\n  \"plugins.botMenu\": \"Plugin của bot\",\n  \"plugins.openLibrary\": \"Mở kho plugin\",\n  \"botPanel.page.settings\": \"Cài đặt bot\",\n"
+    }
+  ],
+  "src/state/store.tsx": [
+    {
+      "before": "  | \"skills\"\n  | \"memory\"\n",
+      "after": "  | \"skills\"\n  | \"plugins\"\n  | \"memory\"\n"
+    }
+  ]
+}
