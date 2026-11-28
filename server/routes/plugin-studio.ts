@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { inferPluginIcon, pluginIconKinds } from "../../shared/plugin-hub.ts";
 import { manifestSchema } from "../hybrid-plugin-manifest.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -24,6 +25,7 @@ export function createPluginStudio(generate: (botId:string,prompt:string,signal:
         "Draft a Limix Bot plugin manifest. Return one JSON object. Produce text components only. Never include shell code, credentials or new permissions.",
         'Schema: {schemaVersion:"1.0.0",id:"kebab-case",version:"1.0.0",type:"local"|"hybrid",license:"UNLICENSED",name:{en,vi},description:{en,vi},localization:{core:"en",interface:"vi"},components:{skills:[{name,description,content}],resources:[],frameworks:[],guardrails:[],mcpServers:[],tools:[]}}.',
         "Each skill content is an English SKILL.md beginning with YAML frontmatter with its exact name and English description, then workflow instructions. Include its Vietnamese display name and description in the package labels. Only reference servers selected below. Do not invent tool identifiers.",
+        "Choose an icon for the primary purpose of the plugin. Return the icon as a string from: " + pluginIconKinds.join(", ") + ".",
         JSON.stringify({description,allowedServers:servers}),
       ].join("\n");
       const raw = await generate(botId,prompt,abort.signal);
@@ -32,7 +34,8 @@ export function createPluginStudio(generate: (botId:string,prompt:string,signal:
       if (Buffer.byteLength(candidate)>512*1024) throw Error();
       const manifest=manifestSchema.parse(JSON.parse(candidate));
       if (manifest.source || manifest.components.mcpServers.some(s=>!servers.includes(s))) throw Error();
-      return json(res,200,{manifest});
+      const icon = manifest.icon ?? inferPluginIcon([manifest.id, manifest.name.en, manifest.name.vi, description].join(" "));
+      return json(res,200,{manifest:{...manifest,icon}});
     } catch { return json(res,422,{error:"The engine could not produce a valid draft"}); }
     finally {busy.delete(botId);}
   };

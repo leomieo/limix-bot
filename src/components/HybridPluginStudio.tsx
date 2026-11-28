@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { activeLocale } from "@/lib/i18n";
 import { api } from "@/state/store";
 import { pluginButton, pluginError, pluginField, pluginText as l } from "@/lib/hybrid-plugin-ui";
+import { inferPluginIcon, pluginIconKinds, type HybridPluginManifest } from "../../shared/plugin-hub";
+import { PluginBadge } from "./PluginBadge";
 import { useMcpServers } from "@/lib/mcp-servers";
 
 type TextKind = "skills" | "resources" | "frameworks" | "guardrails";
@@ -9,6 +12,15 @@ type Part = { kind: TextKind; name: string; description: string; content: string
 export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name:string}[]; busy: boolean; stage: (manifest: unknown) => Promise<void> }) {
   const [mode, setMode] = useState<"compose" | "json">("compose");
   const [raw, setRaw] = useState("");
+  let draft: Partial<HybridPluginManifest> | undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) draft = parsed;
+  } catch { /* JSON remains editable while incomplete. */ }
+  const icon = draft?.icon && pluginIconKinds.includes(draft.icon) ? draft.icon : undefined;
+  const lang = activeLocale().startsWith("vi") ? "vi" : "en";
+  const title = draft?.name?.[lang];
+  const summary = draft?.description?.[lang];
   const [brief,setBrief] = useState("");
   const [writer,setWriter] = useState("");
   const [generating,setGenerating] = useState(false);
@@ -72,7 +84,8 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
     const components = Object.fromEntries(Object.keys(textKinds).map(key => [key, kind === "remote-mcp" ? [] : parts.filter(p => p.kind === key).map(({name, description, content}) => ({name, description, content}))]));
     const mcpServers = kind === "local" ? [] : selectedServers;
     const tools = selectedTools.filter(tool => mcpServers.some(server => toolsByServer[server]?.includes(tool)));
-    setRaw(JSON.stringify({ schemaVersion: "1.0.0", id: field("id"), version: field("version"), name: { en: field("nameEn"), vi: field("nameVi") }, description: { en: field("descriptionEn"), vi: field("descriptionVi") }, type: kind, license: field("license"), localization: { core: "en", interface: "vi" }, components: { ...components, mcpServers, tools } }, null, 2));
+    const icon = inferPluginIcon([field("id"), field("nameEn"), field("nameVi"), field("descriptionEn"), field("descriptionVi")].join(" "));
+    setRaw(JSON.stringify({ icon, schemaVersion: "1.0.0", id: field("id"), version: field("version"), name: { en: field("nameEn"), vi: field("nameVi") }, description: { en: field("descriptionEn"), vi: field("descriptionVi") }, type: kind, license: field("license"), localization: { core: "en", interface: "vi" }, components: { ...components, mcpServers, tools } }, null, 2));
     setMode("json");
     setError("");
   }
@@ -144,6 +157,28 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
       <button className={pluginButton} type="submit">{l("Xem manifest", "Preview manifest")}</button>
     </form>
     {mode === "json" && <div className="grid gap-3">
+      {draft && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
+        <PluginBadge icon={icon} />
+        <div className="min-w-0 flex-1">
+          {typeof title === "string" && <h3 className="break-words font-semibold">{title}</h3>}
+          {typeof summary === "string" && <p className="break-words text-sm text-ink-secondary">{summary}</p>}
+        </div>
+        <label className="text-sm">
+          <span className="sr-only">{l("Biểu tượng plugin", "Plugin icon")}</span>
+          <select className={pluginField} value={icon ?? ""} onChange={event => {
+            const { icon: _oldIcon, ...rest } = draft;
+            const next = event.target.value;
+            setRaw(JSON.stringify(next ? { ...rest, icon: next } : rest, null, 2));
+          }}>
+            <option value="">{l("Biểu tượng mặc định", "Default icon")}</option>
+            {pluginIconKinds.map(kind => <option key={kind} value={kind}>{{
+              video: l("Video", "Video"), research: l("Nghiên cứu", "Research"), support: l("Hỗ trợ", "Support"),
+              commerce: l("Bán hàng", "Commerce"), data: l("Dữ liệu", "Data"), automation: l("Tự động hóa", "Automation"),
+              plugin: "Plugin",
+            }[kind]}</option>)}
+          </select>
+        </label>
+      </div>}
       <label className="text-sm">{l("Chọn tệp JSON", "Choose JSON file")} <input type="file" accept=".json,application/json" onChange={event => void importFile(event.target.files?.[0])}/></label>
       <label className="grid gap-1 text-sm">Manifest JSON<textarea rows={12} className={pluginField + " font-mono"} value={raw} onChange={e => setRaw(e.target.value)}/></label>
       <button type="button" className={pluginButton} disabled={!raw.trim() || busy} onClick={async () => {

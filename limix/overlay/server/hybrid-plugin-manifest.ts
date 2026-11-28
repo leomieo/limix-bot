@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { pluginContentKinds, type HybridPluginManifest, type PendingPlugin } from "../shared/plugin-hub.ts";
+import { pluginContentKinds, pluginIconKinds, type HybridPluginManifest, type PendingPlugin } from "../shared/plugin-hub.ts";
 import { isSkillName, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import { holdsCredential } from "../shared/redact.ts";
 
@@ -15,6 +15,7 @@ const text = z.object({
 const texts = z.array(text).max(32).refine(items => unique(items.map(item => item.name))).default([]);
 const source = z.object({ server: serverName, uri: z.string().min(1).max(2048), revision: z.string().min(1).max(512) }).strict();
 export const manifestSchema = z.object({
+  icon: z.enum(pluginIconKinds).optional(),
   schemaVersion: z.literal("1.0.0"), id: pluginId, version: pluginVersion, name: labels(96), description: labels(1024),
   license: z.string().trim().min(1).max(512), type: z.enum(["local", "remote-mcp", "hybrid"]),
   components: z.object({

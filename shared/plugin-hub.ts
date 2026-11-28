@@ -17,8 +17,23 @@ export interface PluginContent {
   description: string;
   content: string;
 }
+export const pluginIconKinds = ["video", "research", "support", "commerce", "data", "automation", "plugin"] as const;
+export type PluginIconKind = typeof pluginIconKinds[number];
+
+export function inferPluginIcon(name: string): PluginIconKind {
+  const words = name.toLowerCase();
+  if (/youtube|video|phim|dựng|cinema/.test(words)) return "video";
+  if (/support|helpdesk|hỗ trợ|chăm sóc/.test(words)) return "support";
+  if (/commerce|shop|sales|bán hàng|đơn hàng/.test(words)) return "commerce";
+  if (/research|search|nghiên cứu|tìm kiếm/.test(words)) return "research";
+  if (/analytics|database|data|dữ liệu|thống kê/.test(words)) return "data";
+  if (/automation|workflow|tự động|quy trình/.test(words)) return "automation";
+  return "plugin";
+}
+
 export interface HybridPluginManifest {
   schemaVersion: "1.0.0";
+  icon?: PluginIconKind;
   id: string;
   version: string;
   name: PluginMetadata["name"];
