@@ -1,3 +1,4 @@
+import { clientRequestsTasks, createGateTasks, taskRevision } from "./mcp-gate-tasks.ts";
 // stdout is the MCP transport. Never log there.
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -258,9 +259,12 @@ child.on("error", (error) => {
 });
 child.stderr.pipe(process.stderr);
 
+const tasks = createGateTasks();
+type HeldTask = NonNullable<ReturnType<typeof tasks.resolve>>;
 type Pending =
-  | { kind: "call"; tool: string; trim: boolean; params?: Json }
-  | { kind: "list" | "other" }
+  | { kind: "call"; tool: string; trim: boolean; acceptsTask: boolean; params?: Json }
+  | { kind: "list" | "other" | "discovery" }
+  | { kind: "task-get"; handle: string; task: HeldTask }
   | { kind: "initialize"; original?: string };
 
 function callTarget(name: string, args: unknown): string | undefined {
@@ -282,6 +286,17 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   const id = requestKey(message?.id);
   const params = isRecord(message?.params) ? message.params : undefined;
+  if (message && typeof message.method === "string" && message.method.startsWith("tasks/")) {
+    const poll = message.method === "tasks/get";
+    const handle = params?.taskId;
+    const task = tasks.resolve(handle, poll);
+    if (!id || typeof handle !== "string" || !task || !taskRevision(params) || (!poll && message.method !== "tasks/cancel") || appOnly.has(task.tool)) {
+      return rejectRequest(message.id, -32602, "This task operation is unavailable to this connection.");
+    }
+    if (pending.has(id)) return rejectRequest(message.id, -32600, "Duplicate in-flight request ID");
+    pending.set(id, poll ? {kind:"task-get", handle, task} : {kind:"other"});
+    return child.stdin.write(JSON.stringify({...message,params:{...params,taskId:task.upstreamId}}) + "\n");
+  }
   // The gate's own read-only tool: it reads a held result and never reaches upstream, so no selection or app rule applies.
   if (BUDGET > 0 && message?.method === "tools/call" && params?.name === QUERY_TOOL_NAME) {
     if (!id) return;
@@ -304,6 +319,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     }
   }
   if (message?.method === "tools/call" && typeof params?.name === "string") {
+    if (clientRequestsTasks(params) && !tasks.canRequest(params)) {
+      const meta = params._meta as Json;
+      const client = meta["io.modelcontextprotocol/clientCapabilities"] as Json;
+      const extensions = { ...client.extensions as Json };
+      delete extensions["io.modelcontextprotocol/tasks"];
+      params._meta = { ...meta, "io.modelcontextprotocol/clientCapabilities": { ...client, extensions } };
+      line = JSON.stringify(message);
+    }
     const target = callTarget(params.name, params.arguments);
     if (target !== undefined && appOnly.has(target)) return rejectRequest(message.id, -32602, APP_ONLY_REFUSAL);
   }
@@ -311,11 +334,13 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return rejectRequest(message.id, -32600, "Tool listing needs a request ID");
   }
   if (id && typeof message?.method === "string") {
-    if (scope && pending.has(id)) fail("duplicate request ID on a restricted connection");
+    if (pending.has(id)) fail("duplicate request ID on a restricted connection");
     if (message.method === "tools/call") {
       const name = typeof params?.name === "string" ? params.name : "tool";
       const target = callTarget(name, params?.arguments);
-      pending.set(id, { kind: "call", tool: target ?? name, trim: target !== undefined, ...(observer && params ? { params } : {}) });
+      pending.set(id, { kind: "call", tool: target ?? name, trim: target !== undefined, acceptsTask: tasks.canRequest(params), ...(observer && params ? { params } : {}) });
+    } else if (message.method === "server/discover" && taskRevision(params)) {
+      pending.set(id, { kind: "discovery" });
     } else if (message.method === "initialize" && observer) {
       if (observer.mount.extension) {
         pending.set(id, { kind: "initialize", original: line });
@@ -355,6 +380,18 @@ function handleResponseLine(line: string) {
   }
   if (id !== undefined) pending.delete(id);
   const result = message.result;
+  if (message.method === "notifications/tasks" || message.method === "notifications/tasks/status") return;
+  if (request?.kind === "discovery") tasks.discover(result);
+  if (request?.kind === "call" && isRecord(result) && result.resultType === "task") {
+    const handle = request.acceptsTask && tasks.issue(result,request.tool);
+    if (!handle) return rejectRequest(message.id, -32603, "The server returned an unnegotiated or invalid task handle.");
+    result.taskId = handle;
+  }
+  if (request?.kind === "task-get" && message.error === undefined) {
+    if (!isRecord(result) || !tasks.polled(request.task,result)) return rejectRequest(message.id, -32603, "Invalid task status response");
+    result.taskId = request.handle;
+    if (result.status === "completed" && isRecord(result.result)) trimCallResult(result.result,request.task.tool);
+  }
   if (request?.kind === "initialize") observer?.initialized(result);
   // A tool only an MCP app's view may call is never listed to the model, and a call to it is refused.
   if (request?.kind === "list" && message.error === undefined && isRecord(result) && Array.isArray(result.tools)) {

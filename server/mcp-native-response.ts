@@ -13,26 +13,52 @@ const MAX_FRAME = 16 * 1024 * 1024;
 interface Decoder {
   memory: { buffer: ArrayBuffer };
   reserve_frame(bytes: number): number;
+  index_passages?(): number;
+  find_passages?(): number;
   inspect_reply(prefixChars: number): number;
 }
 
 let decoder: Decoder | null | undefined;
+let retrievalDecoder: Decoder | null | undefined;
+let compiled: object | undefined;
 
-function loadDecoder(): Decoder | null {
-  if (decoder !== undefined) return decoder;
+function createDecoder(): Decoder | null {
   try {
-    const bytes = readFileSync(limixNativeResource("limix_tool_gateway.wasm"));
-    const module = new WebAssembly.Module(bytes);
-    decoder = new WebAssembly.Instance(module).exports as unknown as Decoder;
+    compiled ??= new WebAssembly.Module(readFileSync(limixNativeResource("limix_tool_gateway.wasm")));
+    return new WebAssembly.Instance(compiled).exports as unknown as Decoder;
   } catch {
-    decoder = null;
+    return null;
   }
-  return decoder;
+}
+
+let passageKey: string | undefined;
+export function nativePassages(key: string, normalized: () => string, query: string): number[] | undefined {
+  if (retrievalDecoder === undefined) retrievalDecoder = createDecoder();
+  const native = retrievalDecoder;
+  if (!native?.index_passages || !native.find_passages) return;
+  const write = (text: string) => {
+    const bytes = Buffer.from(text);
+    const ptr = native.reserve_frame(bytes.length);
+    new Uint8Array(native.memory.buffer, ptr, bytes.length).set(bytes);
+  };
+  try {
+    if (key !== passageKey) {
+      passageKey = undefined;
+      write(normalized());
+      if (!native.index_passages()) return;
+      passageKey = key;
+    }
+    write(query);
+    const layout = native.find_passages();
+    const [count, ptr] = new Uint32Array(native.memory.buffer, layout, 2);
+    return Array.from(new Uint32Array(native.memory.buffer, ptr, count));
+  } catch { passageKey = undefined; return; }
 }
 
 export function inspectLargeToolReply(frame: Buffer, budget: number) {
   if (frame.length < MIN_FRAME || frame.length > MAX_FRAME) return;
-  const native = loadDecoder();
+  if (decoder === undefined) decoder = createDecoder();
+  const native = decoder;
   if (!native) return;
   try {
     const input = native.reserve_frame(frame.length);

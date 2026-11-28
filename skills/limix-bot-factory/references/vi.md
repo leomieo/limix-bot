@@ -22,3 +22,7 @@ Ví dụ yêu cầu: “Tạo bot hỗ trợ cửa hàng, giải đáp bằng ti
 - Chỉ dùng các công cụ/nguồn kiến thức đã được hệ thống kiểm tra quyền.
 - Nếu nội dung tiếng Việt mâu thuẫn với `SKILL.md`, không tự sửa quy tắc lõi: báo lỗi và yêu cầu rà soát.
 - Các lệnh kiểm tra chỉ kiểm tra cấu trúc; chất lượng bản dịch và an toàn ngữ nghĩa vẫn cần rà soát trước khi đưa lên production.
+
+## Gắn phiên bản plugin vào Bot Mẫu
+
+Trong Kho Plugin kết hợp, lấy ID và SHA-256 của từng phiên bản đã duyệt. Khi tạo bản nháp, thêm `--plugin ID@SHA256` cho mỗi plugin hoặc truyền danh sách vào `plugin_pins` của công cụ tạo bản nháp. Xem lại bằng lệnh `plan`. Để áp dụng, trong kho chọn bot đích, mở tệp BotSpec JSON rồi xác nhận danh sách phiên bản. Quyền dùng công cụ của bot vẫn do quản trị viên cấp riêng.

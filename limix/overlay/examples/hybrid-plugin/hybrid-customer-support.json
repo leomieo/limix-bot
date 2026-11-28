@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "limix.customer-support",
+  "version": "1.0.0",
+  "name": {
+    "en": "Customer Support",
+    "vi": "Chăm sóc khách hàng"
+  },
+  "description": {
+    "en": "Customer Support",
+    "vi": "Chăm sóc khách hàng"
+  },
+  "type": "hybrid",
+  "license": "Apache-2.0",
+  "components": {
+    "skills": [
+      {
+        "name": "support-triage",
+        "description": "Prepare a support answer using authorized evidence.",
+        "content": "---\nname: support-triage\ndescription: Prepare a support answer using authorized evidence.\nlicense: Apache-2.0\n---\n\nRead the support-workflow and support-policy components. Look up related notes with lookup_note if available. Draft a reply and request confirmation before changing an account.\n"
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "support-workflow",
+        "description": "Support triage steps",
+        "content": "Identify the customer question. Retrieve the relevant knowledge entry. Summarize its source and draft a response for review."
+      }
+    ],
+    "guardrails": [
+      {
+        "name": "support-policy",
+        "description": "Support policy",
+        "content": "Use only the current case and public knowledge. Ask the user before any account change or disclosure of private details."
+      }
+    ],
+    "resources": [
+      {
+        "name": "returns-policy",
+        "description": "Sample returns knowledge",
+        "content": "Example Help Desk accepts returns within 14 days. Verify eligibility for the specific order."
+      }
+    ],
+    "mcpServers": [
+      "research-mcp"
+    ],
+    "tools": [
+      "lookup_note"
+    ]
+  },
+  "localization": {
+    "core": "en",
+    "interface": "vi"
+  }
+}

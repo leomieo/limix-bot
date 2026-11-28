@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "limix.remote-research",
+  "version": "1.0.0",
+  "name": {
+    "en": "Remote Research",
+    "vi": "Nghiên cứu qua MCP"
+  },
+  "description": {
+    "en": "Remote Research",
+    "vi": "Nghiên cứu qua MCP"
+  },
+  "type": "remote-mcp",
+  "license": "Apache-2.0",
+  "components": {
+    "mcpServers": [
+      "research-mcp"
+    ],
+    "tools": [
+      "lookup_note"
+    ]
+  },
+  "localization": {
+    "core": "en",
+    "interface": "vi"
+  }
+}

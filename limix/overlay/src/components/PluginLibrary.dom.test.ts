@@ -20,7 +20,7 @@ it("shows permissions before download and writes scope changes for the chosen te
     await act(async () => button("Kho Plugin").click());
     expect(dispatch).toHaveBeenLastCalledWith({ type: "togglePlugins", open: true, surface: "library" });
     await act(async () => root.render(createElement(PluginLibraryDialog)));
-    expect(host.querySelector('[role="dialog"] h2')?.textContent).toBe("Kho Plugin");
+    expect(host.querySelector('[role="dialog"] h2')?.textContent).toBe("Kho Plugin kết hợp");
     expect(host.querySelector('a[href*="limix-plugin-hub"]')).toBeNull();
     expect(button("Đồng bộ kho")).toBeDefined();
     expect(host.textContent).toContain("Kết nối MCP cần có · github");
@@ -30,11 +30,11 @@ it("shows permissions before download and writes scope changes for the chosen te
     const select = async (field: HTMLSelectElement, value: string) => {
       await act(async () => { field.value = value; field.dispatchEvent(new Event("change", { bubbles: true })); });
     };
-    await select(host.querySelector("select")!, "team:Support");
-    await select(host.querySelectorAll("select")[1], "true");
+    await select(host.querySelector<HTMLSelectElement>('select[aria-label="Phạm vi áp dụng"]')!, "team:Support");
+    await select(host.querySelector<HTMLSelectElement>('select[aria-label="Gói thử v1.0.0"]')!, "true");
     expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({ action: "assign", target: "team", key: "Support", enabled: true });
-    await select(host.querySelector("select")!, "bot:scout");
-    await select(host.querySelectorAll("select")[1], "false");
+    await select(host.querySelector<HTMLSelectElement>('select[aria-label="Phạm vi áp dụng"]')!, "bot:scout");
+    await select(host.querySelector<HTMLSelectElement>('select[aria-label="Gói thử v1.0.0"]')!, "false");
     expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({ action: "assign", target: "bot", key: "scout", enabled: false });
     const dialog = host.querySelector('[role="dialog"]')!;
     dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

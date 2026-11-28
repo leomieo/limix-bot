@@ -8,7 +8,7 @@ import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts"
 import { botBox } from "./bot-box/box.ts";
 import { createLineSplitter } from "./mcp-bridge.ts";
 import { UI_EXTENSION, withUiExtension } from "./mcp-app-observer.ts";
-import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "./mcp-http.ts";
+import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, modernProtocolError, RemoteMcpClient } from "./mcp-http.ts";
 import { probeEnvironment, type McpProbeOptions } from "./mcp-probe.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
 
@@ -16,6 +16,7 @@ export const APP_CONNECTION_IDLE_MS = 5 * 60_000;
 export const APP_CONNECTIONS_MAX = 6;
 export const APP_TOOLS_CACHE_MS = 60_000;
 const TOOL_PAGES = 100;
+const SKILLS_MESSAGE_BYTES = 4 * 1024 * 1024;
 
 type Json = Record<string, unknown>;
 function isRecord(value: unknown): value is Json {
@@ -27,6 +28,7 @@ export interface AppClient {
   close(): Promise<void>;
   readonly extensions: "ok" | "refused" | undefined;
   readonly serverInfo: Json | undefined;
+  readonly capabilities?: Json;
   readonly closed: boolean;
 }
 
@@ -45,8 +47,9 @@ class StdioAppClient implements AppClient {
   closed = false;
   extensions: "ok" | "refused" | undefined;
   serverInfo: Json | undefined;
+  capabilities?: Json;
 
-  constructor(server: StdioMcpSpec, hooks: AppClientHooks, as: AppServerAs = {}) {
+  constructor(server: StdioMcpSpec, hooks: AppClientHooks, as: AppServerAs = {}, maxBytes = MAX_REMOTE_MCP_BYTES) {
     // With the box off `box` changes nothing, and the server starts where it always did.
     this.child = spawnCli(server.command, server.args, {
       ...(botBox.enabled() ? (as.cwd ? { cwd: as.cwd } : {}) : { cwd: process.cwd() }),
@@ -57,7 +60,7 @@ class StdioAppClient implements AppClient {
     this.child.stdout.on("data", (chunk: Buffer) => {
       // A connection lives for minutes; the bound is per message, not total.
       this.stdoutBytes += chunk.byteLength;
-      if (this.stdoutBytes > MAX_REMOTE_MCP_BYTES) { this.fail(new McpHttpError("protocol", "message too large")); return; }
+      if (this.stdoutBytes > maxBytes) { this.fail(new McpHttpError("protocol", "message too large")); return; }
       splitter.push(chunk);
     });
     // Child stderr may carry secrets: drained, never kept.
@@ -135,6 +138,7 @@ class StdioAppClient implements AppClient {
     } else {
       result = await this.request("initialize", params, signal);
     }
+    if (isRecord(result) && isRecord(result.capabilities)) this.capabilities = result.capabilities;
     this.serverInfo = isRecord(result) && isRecord(result.serverInfo) ? result.serverInfo : undefined;
     this.write({ jsonrpc: "2.0", method: "notifications/initialized" });
   }
@@ -147,11 +151,12 @@ class StdioAppClient implements AppClient {
 class RemoteAppClient implements AppClient {
   private readonly client: RemoteMcpClient;
   serverInfo: Json | undefined;
+  capabilities?: Json;
   closed = false;
 
-  constructor(server: RemoteMcpSpec, hooks: AppClientHooks) {
+  constructor(server: RemoteMcpSpec, hooks: AppClientHooks, discover = false) {
     this.client = new RemoteMcpClient(server, {
-      maxBytes: MAX_REMOTE_MCP_BYTES,
+      maxBytes: discover ? SKILLS_MESSAGE_BYTES : MAX_REMOTE_MCP_BYTES, discover,
       onNotification: (message) => { if (typeof message.method === "string") hooks.onNotification(message.method); },
     });
   }
@@ -160,6 +165,7 @@ class RemoteAppClient implements AppClient {
 
   async initialize(signal: AbortSignal, extension: boolean): Promise<void> {
     const result = await this.client.initialize("Limix Bot", signal, extension ? { extensions: { [APP_EXTENSION_KEY]: UI_EXTENSION } } : {});
+    if (isRecord(result) && isRecord(result.capabilities)) this.capabilities = result.capabilities;
     this.serverInfo = isRecord(result) && isRecord(result.serverInfo) ? result.serverInfo : undefined;
   }
 
@@ -180,6 +186,48 @@ export async function openAppClient(server: McpServerSpec, hooks: AppClientHooks
     return client;
   } catch (error) {
     await client.close().catch(() => {});
+    throw error;
+  }
+}
+
+export async function openSkillConnection(server: McpServerSpec, signal: AbortSignal, as: AppServerAs = {}) {
+  const hooks = { onNotification() {} };
+  const client = "url" in server ? new RemoteAppClient(server, hooks, true) : new StdioAppClient(server, hooks, as, SKILLS_MESSAGE_BYTES);
+  const modern = async (method: string, params: Json, requestSignal = signal) => {
+    const result = await client.request(method, {
+      ...params, _meta: {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": { name: "Limix Bot", version: "1" },
+        "io.modelcontextprotocol/clientCapabilities": {},
+      },
+    }, requestSignal);
+    if (!isRecord(result) || result.resultType !== "complete") throw new Error("MCP request did not return a complete result");
+    return result;
+  };
+  try {
+    if (!("type" in server && server.type === "sse")) {
+      const discoveryTimeout = "url" in server ? signal : AbortSignal.any([signal, AbortSignal.timeout(3500)]);
+      try {
+        const discovery = await modern("server/discover", {}, discoveryTimeout);
+        if (!Array.isArray(discovery.supportedVersions) || !discovery.supportedVersions.includes("2026-07-28") || !isRecord(discovery.capabilities)) {
+          throw new Error("Invalid MCP discovery result");
+        }
+        return { capabilities: discovery.capabilities, request: modern, close: () => client.close() };
+      } catch (error) {
+        if (signal.aborted || (error instanceof McpRpcError && modernProtocolError(error.code))) throw error;
+        const legacyRequest = error instanceof McpRpcError || discoveryTimeout.aborted;
+        const legacyStatus = error instanceof McpHttpError && error.status === 400;
+        if (!legacyRequest && !legacyStatus) throw error;
+      }
+    }
+    await client.initialize(signal, false);
+    return {
+      capabilities: { ...client.capabilities, extensions: undefined },
+      request: (method: string, params: Json) => client.request(method, params, signal),
+      close: () => client.close(),
+    };
+  } catch (error) {
+    await client.close();
     throw error;
   }
 }

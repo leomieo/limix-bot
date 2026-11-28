@@ -96,6 +96,7 @@ export function autoVerdict(
   context?: {
     /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
     requiresExplicitApproval?: boolean;
+    humanElicitation?: boolean;
     /** Exact bot/provider/folder/command match against the person's saved rules. */
     commandAllowed?: boolean;
     /** Exact provider/server/tool/config match against a person's saved MCP read grant. */
@@ -104,6 +105,7 @@ export function autoVerdict(
     ownFilesRead?: boolean;
   },
 ): AutoVerdict {
+  if (context?.humanElicitation) return { approve: null, source: "explicit-approval-block" };
   if (ASKS_A_PERSON.has(bareToolName(tool))) {
     return { approve: null, source: "no-grant" };
   }

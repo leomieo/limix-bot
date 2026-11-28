@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "limix.local-research",
+  "version": "1.0.0",
+  "name": {
+    "en": "Local Research",
+    "vi": "Nghiên cứu cục bộ"
+  },
+  "description": {
+    "en": "Local Research",
+    "vi": "Nghiên cứu cục bộ"
+  },
+  "type": "local",
+  "license": "Apache-2.0",
+  "components": {
+    "skills": [
+      {
+        "name": "research-brief",
+        "description": "Build a short evidence brief from supplied notes.",
+        "content": "---\nname: research-brief\ndescription: Build a short evidence brief from supplied notes.\nlicense: Apache-2.0\n---\n\nUse plugin_read to read the evidence-checklist resource. Cite the supplied note for each finding and label unresolved questions.\n"
+      }
+    ],
+    "resources": [
+      {
+        "name": "evidence-checklist",
+        "description": "Checklist for evidence review",
+        "content": "List the source, observation and date. Separate quoted facts from interpretation."
+      }
+    ],
+    "tools": [
+      "plugin_read"
+    ]
+  },
+  "localization": {
+    "core": "en",
+    "interface": "vi"
+  }
+}

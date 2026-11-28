@@ -390,7 +390,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(ran()).toEqual([]);
     expect((await callWith("describe_tool", { name: "read" }, 3)).result.content[0].text).toHaveLength(4_000);
     expect((await callWith("call_tool", { arguments: {} }, 4)).result.content[0].text).toHaveLength(4_000);
-    expect((await callWith("call_tool", { name: "read", arguments: {} }, 5)).result.content[0].text).toContain("TRUNCATED by OpenMausBot");
+    expect((await callWith("call_tool", { name: "read", arguments: {} }, 5)).result.content[0].text).toContain("TRUNCATED by Limix Bot");
     expect(ran()).toEqual(["describe_tool", "call_tool", "call_tool"]);
   });
 
@@ -411,7 +411,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const [small, page] = JSON.parse(await nextLine()).result.tools;
     expect(small).toEqual(catalog.tools[0]);
     expect(schemaBytes(page.inputSchema)).toBeLessThanOrEqual(12_000);
-    expect(page.description).toMatch(/^Create a page\.\n\n\(OpenMausBot shortened this tool's parameters to fit Kimi's size limit/);
+    expect(page.description).toMatch(/^Create a page\.\n\n\(Limix Bot shortened this tool's parameters to fit Kimi's size limit/);
     gate!.kill();
     await once(gate!, "close");
 

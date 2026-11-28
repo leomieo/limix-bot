@@ -57,6 +57,8 @@ python scripts/bot_factory.py pack --spec ./drafts/demo-support.json --out ./dra
 
 If the user's request is a natural-language description, the coding agent must **translate** it into the draft's structured fields by editing `spec.json`, and rerun validation; the CLI intentionally does not make hidden model calls or guess integrations.
 
+To request plugins already reviewed by the owner, repeat `--plugin ID@SHA256` with the exact digest from the plugin library. The MCP draft tool accepts the same pins separated by spaces in `plugin_pins`. Show them in the plan. The owner chooses the target bot in the plugin library, opens the BotSpec JSON and confirms the version assignments. Existing tool approvals still apply.
+
 ## Workflow
 
 1. Determine whether the user wants a reusable template or a specific bot instance.

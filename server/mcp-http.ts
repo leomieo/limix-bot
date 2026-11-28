@@ -21,6 +21,10 @@ export class McpHttpError extends Error {
   }
 }
 
+export function modernProtocolError(code: unknown): boolean {
+  return code === -32020 || code === -32021 || code === -32022;
+}
+
 export class McpRpcError extends McpHttpError {
   readonly code: number | undefined;
   readonly detail: string;
@@ -186,6 +190,7 @@ export class RemoteMcpClient {
   private readonly target: RemoteMcpSpec;
   private readonly fetchImpl: typeof fetch;
   private readonly maxBytes: number;
+  private readonly discover: boolean;
   private readonly onNotification: ((message: JsonRpcMessage) => void) | undefined;
   private sessionId: string | null = null;
   private protocolVersion: string | null = null;
@@ -195,8 +200,9 @@ export class RemoteMcpClient {
   private sseEndpoint: Promise<string> | null = null;
   private readonly sseAbort = new AbortController();
 
-  constructor(target: RemoteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; onNotification?: (message: JsonRpcMessage) => void } = {}) {
+  constructor(target: RemoteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; discover?: boolean; onNotification?: (message: JsonRpcMessage) => void } = {}) {
     this.target = target;
+    this.discover = options.discover === true;
     this.fetchImpl = options.fetch ?? fetch;
     this.maxBytes = options.maxBytes ?? MAX_REMOTE_MCP_BYTES;
     this.onNotification = options.onNotification;
@@ -233,6 +239,7 @@ export class RemoteMcpClient {
     const id = this.nextId++;
     const frame = { jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) };
     const onAbort = () => {
+      if (this.discover && isRecord(params) && isRecord(params._meta) && params._meta["io.modelcontextprotocol/protocolVersion"] === "2026-07-28") return;
       void this.notify("notifications/cancelled", { requestId: id, reason: "Request cancelled" }, AbortSignal.timeout(2_000)).catch(() => {});
     };
     signal.addEventListener("abort", onAbort, { once: true });
@@ -262,7 +269,7 @@ export class RemoteMcpClient {
       try {
         const headers = this.headers();
         headers.set("mcp-session-id", this.sessionId);
-        const response = await this.fetchImpl(this.target.url, { method: "DELETE", headers, signal: AbortSignal.timeout(2_000) });
+        const response = await this.fetchImpl(this.target.url, { method: "DELETE", headers, signal: AbortSignal.timeout(2_000), ...(this.discover ? { redirect: "error" as const } : {}) });
         drain(response);
       } catch {
       }
@@ -280,20 +287,36 @@ export class RemoteMcpClient {
 
   private async post(url: string, frame: unknown, signal: AbortSignal): Promise<Response> {
     const headers = this.headers();
+    const modern = this.discover && isRecord(frame) && isRecord(frame.params) && isRecord(frame.params._meta)
+      && frame.params._meta["io.modelcontextprotocol/protocolVersion"] === "2026-07-28";
+    if (modern && isRecord(frame.params)) {
+      headers.set("mcp-protocol-version", "2026-07-28");
+      headers.set("mcp-method", String(frame.method));
+      if (frame.method === "resources/read" && typeof frame.params.uri === "string") {
+        const value = frame.params.uri;
+        const plain = /^[\x21-\x7e]+$/.test(value) && !/^=\?base64\?.*\?=$/.test(value);
+        headers.set("mcp-name", plain ? value : `=?base64?${Buffer.from(value).toString("base64")}?=`);
+      }
+    }
     headers.set("content-type", "application/json");
     let response: Response;
     try {
-      response = await this.fetchImpl(url, { method: "POST", headers, body: JSON.stringify(frame), signal });
+      response = await this.fetchImpl(url, { method: "POST", headers, body: JSON.stringify(frame), signal, ...(this.discover ? { redirect: "error" as const } : {}) });
     } catch (error) {
       if (signal.aborted) throw error;
       throw new McpHttpError("network", "request failed");
     }
     if (!response.ok) {
-      drain(response);
+      if (modern && response.status === 400) {
+        const reply = parseMessage(await readBounded(response, 16 * 1024));
+        if (reply && !Array.isArray(reply) && isRecord(reply.error) && modernProtocolError(reply.error.code)) {
+          throw new McpRpcError(reply.error.code as number, "MCP protocol negotiation failed");
+        }
+      } else drain(response);
       throw new McpHttpError("status", `HTTP ${response.status}`, response.status, response.headers.get("www-authenticate") ?? undefined);
     }
     const session = response.headers.get("mcp-session-id");
-    if (session) this.sessionId = session;
+    if (session && !modern) this.sessionId = session;
     return response;
   }
 
@@ -342,7 +365,7 @@ export class RemoteMcpClient {
       headers.set("accept", "text/event-stream");
       // The caller's signal covers only the opening: later requests are answered on this stream.
       const opening = AbortSignal.any([signal, this.sseAbort.signal]);
-      this.fetchImpl(this.target.url, { method: "GET", headers, signal: opening })
+      this.fetchImpl(this.target.url, { method: "GET", headers, signal: opening, ...(this.discover ? { redirect: "error" as const } : {}) })
         .then(async (response) => {
           if (!response.ok) {
             drain(response);
@@ -353,7 +376,9 @@ export class RemoteMcpClient {
               if (!settled) {
                 settled = true;
                 try {
-                  resolveEndpoint(new URL(event.data, this.target.url).toString());
+                  const endpoint = new URL(event.data, this.target.url);
+                  if (this.discover && endpoint.origin !== new URL(this.target.url).origin) throw new Error("origin");
+                  resolveEndpoint(endpoint.toString());
                 } catch {
                   rejectEndpoint(new McpHttpError("protocol", "invalid endpoint event"));
                 }

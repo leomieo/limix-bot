@@ -75,9 +75,9 @@ def factory_capabilities() -> dict:
 
 @mcp.tool()
 def factory_create_draft(template: str, bot_id: str, tenant_id: str,
-                         display_name: str, requirements: str) -> dict:
-    """Create a local, unprivileged draft from a vetted template; never deploy."""
-    spec = make_draft(template, bot_id, tenant_id, display_name, requirements)
+                         display_name: str, requirements: str, plugin_pins: str = "") -> dict:
+    """Create a local draft. Optionally request space-separated id@sha256 plugin revisions for owner review."""
+    spec = make_draft(template, bot_id, tenant_id, display_name, requirements, plugin_pins=plugin_pins.split())
     path = _safe_path(tenant_id, bot_id)
     save_draft(spec, path)
     return {"draft_path": str(path), "status": "draft_only"}

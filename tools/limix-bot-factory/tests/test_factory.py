@@ -22,6 +22,21 @@ from install_skill import install
 
 
 class TestTemplates(unittest.TestCase):
+    def test_exact_plugin_pins_reach_plan_and_export(self):
+        digest = "a" * 64
+        spec = make_draft("customer-support", "bot-shop", "store-one", "Store Bot", "", plugin_pins=["limix.faq@" + digest])
+        self.assertEqual(validate_spec(spec), [])
+        self.assertEqual(plan(spec)["requested_capabilities"][-1], {
+            "type": "plugin", "name": "limix.faq", "sha256": digest, "binding": "requires_owner_assignment",
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            path = export_botpack(spec, Path(tmp) / "store.zip")
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(json.loads(archive.read("spec.json"))["plugins"], spec["plugins"])
+        for pins in (["limix.faq@latest"], ["limix.faq@" + digest, "limix.faq@" + "b" * 64]):
+            with self.assertRaises(ValueError):
+                make_draft("customer-support", "bot-shop", "store-one", "Store Bot", "", plugin_pins=pins)
+
     def test_all_templates_validate(self):
         names = template_names()
         self.assertEqual(len(names), 7)

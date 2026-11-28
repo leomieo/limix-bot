@@ -6,6 +6,7 @@ import { toolsOffFromEnv, type ToolGroup } from "../../shared/tool-groups.ts";
  * authenticates and scopes every call. */
 export interface CatalogProfile {
   skillAuthoring: boolean;
+  pluginRead?: boolean;
   sharedComputers: boolean;
   voiceNotes: boolean;
   /** A treg key or a Cloud plan's research credential is held and this bot's research switch is on: x_search is mounted.
@@ -39,6 +40,7 @@ export interface CatalogProfile {
 /** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   return {
+    ...(env.OMB_PLUGIN_READ === "1" ? { pluginRead: true } : {}),
     skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === "1",
     sharedComputers: env.OMB_SHARED_COMPUTERS_ENABLED === "1",
     voiceNotes: env.OMB_VOICE_NOTES === "1",

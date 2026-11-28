@@ -1,8 +1,7 @@
 // MCP elicitation through Claude Code's stream-json control protocol (2.1.317). When an MCP server asks the
 // person something during a tool call, the CLI writes {type:"control_request", request:{subtype:"elicitation"}}
 // and waits for a control_response on stdin; a control_cancel_request withdraws the question (the server gave up).
-// Unanswered, the tool call failed "No response to elicitation prompt within the allowed time". A plain confirmation
-// becomes an approval card; a form with fields or a link to open is declined at once with a note in the chat.
+import { elicitedConsent } from "./elicited-consent.ts";
 import type { RuntimeEvent } from "../../shared/runtime-events.ts";
 import { noticeFailure, noticeSummary } from "../chat-notices.ts";
 import type { DRIVER_NOTICE } from "./driver-notices.ts";
@@ -15,7 +14,7 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
 /** `write` settles true once the frame reached the CLI's stdin, false when it could not be sent. */
 export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, emit: (event: ElicitationEvent) => void) {
-  const pending = new Set<string>();
+  const pending = new Map<string, Record<string, boolean>>();
   // Answers still being written to the CLI; true once the card was withdrawn meanwhile.
   const sending = new Map<string, boolean>();
   const reply = (id: string, response: Record<string, unknown>) =>
@@ -38,6 +37,7 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
       }
       if (o?.type !== "control_request" || o.request?.subtype !== "elicitation" || typeof o.request_id !== "string") return false;
       const id: string = o.request_id;
+      if (pending.has(id) || sending.has(id)) return true;
       const r = o.request;
       const serverName = text(r.mcp_server_name);
       const server = text(r.display_name) || serverName;
@@ -49,7 +49,8 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
         ...(properties && typeof properties === "object" ? Object.keys(properties) : []),
         ...(Array.isArray(required) ? required.filter((name: unknown) => typeof name === "string") : []),
       ]).size;
-      if (r.mode === "url" || fields > 0) {
+      const consent = serverName && (r.mode === undefined || r.mode === "form") ? elicitedConsent(r.requested_schema) : null;
+      if (r.mode === "url" || (fields > 0 && !consent)) {
         void reply(id, { action: "decline" });
         const url = text(r.url);
         const withUrl = /^https:\/\//i.test(url);
@@ -68,8 +69,10 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
         });
         return true;
       }
-      pending.add(id);
-      const summary = message
+      pending.set(id, consent?.content ?? {});
+      const summary = consent
+        ? { summary: [serverName, message, consent.label].filter(Boolean).join(" · ") }
+        : message
         ? server ? { summary: `${server}: ${message}` } : noticeSummary("chat.notice.elicitationMessageGeneric", { message })
         : server ? noticeSummary("chat.notice.elicitationContinue", { server }) : noticeSummary("chat.notice.elicitationContinueGeneric");
       emit({
@@ -80,6 +83,7 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
         ...summary,
         // The server asks, not a tool: Auto mode and remembered tool grants never answer it.
         requiresExplicitApproval: true,
+        humanElicitation: true,
       });
       return true;
     },
@@ -89,9 +93,11 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
      */
     async answer(requestId: string, behavior: "allow" | "deny" | "answer"): Promise<"sent" | "failed" | false> {
       const id = requestId.startsWith(CARD_PREFIX) ? requestId.slice(CARD_PREFIX.length) : "";
-      if (!pending.delete(id)) return false;
+      const content = pending.get(id);
+      if (!content) return false;
+      pending.delete(id);
       sending.set(id, false);
-      const delivered = await reply(id, behavior === "allow" ? { action: "accept", content: {} } : { action: "decline" });
+      const delivered = await reply(id, behavior === "allow" ? { action: "accept", content } : { action: "decline" });
       const cancelled = sending.get(id);
       sending.delete(id);
       // The card was withdrawn (CLI cancelled, session closed) while the answer was on its way: it never counts.
@@ -105,7 +111,7 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
     },
     /** The CLI that asked is gone: every open card is withdrawn. */
     close(): void {
-      for (const id of pending) resolved(id, "deny", "system");
+      for (const id of pending.keys()) resolved(id, "deny", "system");
       pending.clear();
       // Answers still on their way are withdrawn now too; answer() then reports them as failed.
       for (const [id, withdrawn] of sending) {

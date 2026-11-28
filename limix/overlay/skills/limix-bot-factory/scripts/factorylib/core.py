@@ -92,8 +92,26 @@ def validate_spec(spec: Any) -> list[str]:
         if type(value) is not bool:
             errors.append(f"{where} must be a boolean")
 
-    if not obj(spec, "spec", FIELDS["root"]):
+    fields = FIELDS["root"] | ({"plugins"} if isinstance(spec, dict) and "plugins" in spec else set())
+    if not obj(spec, "spec", fields):
         return errors
+    plugins = spec.get("plugins", [])
+    if not isinstance(plugins, list) or len(plugins) > 20:
+        errors.append("plugins must be a list of up to 20 version pins")
+    else:
+        seen_plugins: set[str] = set()
+        for pin in plugins:
+            if not obj(pin, "plugin", {"id", "sha256"}):
+                continue
+            plugin_id = pin["id"]
+            if not isinstance(plugin_id, str) or len(plugin_id) > 80 or not re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)*", plugin_id):
+                errors.append("Invalid plugin id")
+            elif plugin_id in seen_plugins:
+                errors.append("Duplicate plugin id")
+            else:
+                seen_plugins.add(plugin_id)
+            if not isinstance(pin["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", pin["sha256"]):
+                errors.append("Each plugin requires an exact lowercase sha256")
     if spec.get("schema_version") != "1.1":
         errors.append("schema_version must be 1.1 (migrate legacy 1.0 drafts)")
     if not isinstance(spec.get("template_id"), str) or not SLUG.fullmatch(spec["template_id"]):

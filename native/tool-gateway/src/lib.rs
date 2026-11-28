@@ -1,5 +1,7 @@
 #![cfg(any(target_arch = "wasm32", test))]
 
+mod retrieval;
+
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use std::borrow::Cow;
@@ -68,6 +70,8 @@ mod wasm {
         frame: Vec<u8>,
         decoded: String,
         fields: [u32; 7],
+        passages: retrieval::PassageIndex,
+        hits: Vec<u32>,
     }
 
     thread_local! {
@@ -79,6 +83,28 @@ mod wasm {
         DECODER.with_borrow_mut(|decoder| {
             decoder.frame.resize(bytes as usize, 0);
             decoder.frame.as_mut_ptr()
+        })
+    }
+
+    #[no_mangle]
+    pub extern "C" fn index_passages() -> u32 {
+        DECODER.with_borrow_mut(|d| {
+            let Ok(text) = std::str::from_utf8(&d.frame) else {
+                return 0;
+            };
+            d.passages = retrieval::PassageIndex::build(text);
+            1
+        })
+    }
+
+    #[no_mangle]
+    pub extern "C" fn find_passages() -> *const u32 {
+        DECODER.with_borrow_mut(|d| {
+            let query = std::str::from_utf8(&d.frame).unwrap_or("");
+            d.hits = d.passages.search(query);
+            d.fields[0] = d.hits.len() as u32;
+            d.fields[1] = d.hits.as_ptr() as u32;
+            d.fields.as_ptr()
         })
     }
 

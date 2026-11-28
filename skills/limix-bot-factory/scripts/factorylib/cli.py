@@ -47,6 +47,7 @@ def parser() -> argparse.ArgumentParser:
     p_draft.add_argument("--requirements", default="", help="Raw user description; an AI agent must still refine BotSpec")
     p_draft.add_argument("--requirements-file", type=Path)
     p_draft.add_argument("--channel", action="append", dest="channels", help="Override template channels, repeatable")
+    p_draft.add_argument("--plugin", action="append", dest="plugins", metavar="ID@SHA256", help="Request a reviewed plugin revision for this bot, repeatable")
     p_draft.add_argument("--out", type=Path, required=True)
     p_draft.add_argument("--force", action="store_true")
     for cmd in ("validate", "plan", "evaluate"):
@@ -95,7 +96,7 @@ def run(argv: list[str] | None = None) -> int:
             description = args.requirements
             if args.requirements_file is not None:
                 description = args.requirements_file.read_text(encoding="utf-8")
-            draft = make_draft(args.template, args.id, args.tenant, args.name, description, args.channels)
+            draft = make_draft(args.template, args.id, args.tenant, args.name, description, args.channels, args.plugins)
             save_draft(draft, args.out, args.force)
             out({"created": str(args.out), "status": "draft", "deployment_ready": False})
         elif args.command == "validate":

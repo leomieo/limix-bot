@@ -20,7 +20,7 @@ def canonical_json(obj: Any) -> bytes:
 
 
 def make_draft(template: str, bot_id: str, tenant_id: str, display_name: str,
-               requirements: str, channels: list[str] | None = None) -> dict[str, Any]:
+               requirements: str, channels: list[str] | None = None, plugin_pins: list[str] | None = None) -> dict[str, Any]:
     spec = copy.deepcopy(load_template(template))
     spec["id"] = bot_id
     spec["tenant_id"] = tenant_id
@@ -29,6 +29,13 @@ def make_draft(template: str, bot_id: str, tenant_id: str, display_name: str,
         spec["summary"] = requirements.strip()
     if channels is not None:
         spec["channels"] = [{"kind": channel, "credential_ref": None} for channel in channels]
+    if plugin_pins:
+        spec["plugins"] = []
+        for value in plugin_pins:
+            plugin_id, separator, digest = value.partition("@")
+            if not separator:
+                raise ValueError("Plugin pin must use id@sha256")
+            spec["plugins"].append({"id": plugin_id, "sha256": digest})
     errors = validate_spec(spec)
     if errors:
         raise ValueError("Invalid draft: " + "; ".join(errors))
@@ -57,6 +64,8 @@ def plan(spec: dict[str, Any]) -> dict[str, Any]:
     required = [{"type": "channel", "name": c["kind"], "credential_ref_set": bool(c["credential_ref"]), "binding": "unverified"} for c in spec["channels"]]
     required += [{"type": "tool", "name": t["name"], "binding": "unverified", "human_approval": t["approval"] == "human"} for t in spec["tools"]]
     required += [{"type": "knowledge", "name": c, "binding": "unverified"} for c in spec["knowledge"]["collections"]]
+    required += [{"type": "plugin", "name": pin["id"], "sha256": pin["sha256"], "binding": "requires_owner_assignment"}
+                 for pin in spec.get("plugins", [])]
     return {
         "valid": True,
         "template_id": spec["template_id"],

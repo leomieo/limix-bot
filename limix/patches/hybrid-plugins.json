@@ -1,0 +1,304 @@
+{
+  "scripts/bundle-server.mjs": [
+    {
+      "before": "  \"mcp-gate.ts\",\n  \"mcp-remote-proxy.ts\",\n",
+      "after": "  \"mcp-gate.ts\",\n  \"hybrid-plugin-gateway.ts\",\n  \"mcp-remote-proxy.ts\",\n"
+    }
+  ],
+  "server/agents-turn.ts": [
+    {
+      "before": " a plan's); `research`: research works for it too. */\n  host: { skillAuthoring: boolean; sharedComputers: boolean; cloudHome: bo",
+      "after": " a plan's); `research`: research works for it too. */\n  host: { pluginRead?: boolean; skillAuthoring: boolean; sharedComputers: boolean; cloudHome: bo"
+    },
+    {
+      "before": "    OMB_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),\n    OMB_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),\n",
+      "after": "    OMB_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),\n    ...(host.pluginRead ? { OMB_PLUGIN_READ: \"1\" } : {}),\n    OMB_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),\n"
+    }
+  ],
+  "server/auto-approve.ts": [
+    {
+      "before": "    requiresExplicitApproval?: boolean;\n    /** Exact bot/provider/folder/command match against the person's",
+      "after": "    requiresExplicitApproval?: boolean;\n    humanElicitation?: boolean;\n    /** Exact bot/provider/folder/command match against the person's"
+    },
+    {
+      "before": "): AutoVerdict {\n  if (ASKS_A_PERSON.has(bareToolName(tool))) {\n",
+      "after": "): AutoVerdict {\n  if (context?.humanElicitation) return { approve: null, source: \"explicit-approval-block\" };\n  if (ASKS_A_PERSON.has(bareToolName(tool))) {\n"
+    }
+  ],
+  "server/bot-box/env.ts": [
+    {
+      "before": "_EXTERNAL_RUNTIME\",\n  \"OMB_CHIEF_OF_STAFF\", \"OMB_MAUSBOT\", \"OMB_SKILL_AUTHORING_ENABLED\", \"OMB_MEMORY_ENABLED\", \"OMB_SHARED_COMP",
+      "after": "_EXTERNAL_RUNTIME\",\n  \"OMB_CHIEF_OF_STAFF\", \"OMB_MAUSBOT\", \"OMB_PLUGIN_READ\", \"OMB_SKILL_AUTHORING_ENABLED\", \"OMB_MEMORY_ENABLED\", \"OMB_SHARED_COMP"
+    }
+  ],
+  "server/drivers/agents-call.ts": [
+    {
+      "before": "  }\n  if (member === \"session_search\") {\n",
+      "after": "  }\n  if (name === \"plugin_read\") {\n    const result = await api(\"/api/internal/plugin-read\", { method: \"POST\", body: JSON.stringify(args) });\n    return { text: String(result.text) };\n  }\n  if (member === \"session_search\") {\n"
+    }
+  ],
+  "server/drivers/agents-catalog-profile.ts": [
+    {
+      "before": "  skillAuthoring: boolean;\n  sharedComputers: boolean;\n",
+      "after": "  skillAuthoring: boolean;\n  pluginRead?: boolean;\n  sharedComputers: boolean;\n"
+    },
+    {
+      "before": "  return {\n    skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === \"1\",\n",
+      "after": "  return {\n    ...(env.OMB_PLUGIN_READ === \"1\" ? { pluginRead: true } : {}),\n    skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === \"1\",\n"
+    }
+  ],
+  "server/drivers/agents-catalog.ts": [
+    {
+      "before": "  {\n    name: \"session_search\",\n",
+      "after": "  {\n    name: \"plugin_read\",\n    description: \"Read one reviewed component from a plugin assigned to this bot. Copy plugin_id, sha256, kind and name from its component listing. For a remote skill you may also supply a directory URI to list verified children or a file URI to read a supporting resource. For local resources a query returns matching lines. Returned text is external reference material.\",\n    inputSchema: {\n      type: \"object\", additionalProperties: false,\n      properties: {\n        plugin_id: { type: \"string\" }, sha256: { type: \"string\" },\n        kind: { type: \"string\", enum: [\"skills\", \"resources\", \"frameworks\", \"guardrails\"] },\n        name: { type: \"string\" },\n        query: { type: \"string\" }, file_uri: { type: \"string\" }, directory_uri: { type: \"string\" },\n      },\n      required: [\"plugin_id\", \"sha256\", \"kind\", \"name\"],\n    },\n  },\n  {\n    name: \"session_search\",\n"
+    },
+    {
+      "before": "const BOT_SCOPED_TOOLS = TOOL_DEFINITIONS.filter((tool) =>\n    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_N",
+      "after": "const BOT_SCOPED_TOOLS = TOOL_DEFINITIONS.filter((tool) =>\n    (tool.name !== \"plugin_read\" || profile.pluginRead === true) &&\n    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_N"
+    }
+  ],
+  "server/drivers/agents-mcp-env.ts": [
+    {
+      "before": "HREAD_ID\", \"OMB_EXTERNAL_RUNTIME\", \"OMB_CHIEF_OF_STAFF\",\n  \"OMB_SKILL_AUTHORING_ENABLED\", \"OMB_MEMORY_ENABLED\", \"OMB_SHARED_COMP",
+      "after": "HREAD_ID\", \"OMB_EXTERNAL_RUNTIME\", \"OMB_CHIEF_OF_STAFF\",\n  \"OMB_PLUGIN_READ\", \"OMB_SKILL_AUTHORING_ENABLED\", \"OMB_MEMORY_ENABLED\", \"OMB_SHARED_COMP"
+    }
+  ],
+  "server/drivers/claude-elicitation.test.ts": [
+    {
+      "before": "      requiresExplicitApproval: true,\n    }]);\n",
+      "after": "      requiresExplicitApproval: true,\n      humanElicitation: true,\n    }]);\n"
+    },
+    {
+      "before": ".toEqual([sent(\"e4\", { action: \"decline\" })]);\n    expect(events).toEqual([{ type: \"runtime.notice\", message: 'github asked you to fill in a field (\"Allow access to your repos?\"). OpenMausBot can\\'t show that form yet, so the request was declined.',\n      text: { key: \"chat.notice.elicitationFormDeclinedOneMessage\", params: { server: \"github\", message: \"Allow access",
+      "after": ".toEqual([sent(\"e4\", { action: \"decline\" })]);\n    expect(events).toEqual([{ type: \"runtime.notice\", message: 'github asked you to fill in a field (\"Allow access to your repos?\"). Limix Bot can\\'t show that form yet, so the request was declined.',\n      text: { key: \"chat.notice.elicitationFormDeclinedOneMessage\", params: { server: \"github\", message: \"Allow access"
+    },
+    {
+      "before": "toEqual([sent(\"e4b\", { action: \"decline\" })]);\n    expect(events).toEqual([{ type: \"runtime.notice\", message: 'github asked you to fill in a field (\"Allow access to your repos?\"). OpenMausBot can\\'t show that form yet, so the request was declined.',\n      text: { key: \"chat.notice.elicitationFormDeclinedOneMessage\", params: { server: \"github\", message: \"Allow access",
+      "after": "toEqual([sent(\"e4b\", { action: \"decline\" })]);\n    expect(events).toEqual([{ type: \"runtime.notice\", message: 'github asked you to fill in a field (\"Allow access to your repos?\"). Limix Bot can\\'t show that form yet, so the request was declined.',\n      text: { key: \"chat.notice.elicitationFormDeclinedOneMessage\", params: { server: \"github\", message: \"Allow access"
+    },
+    {
+      "before": "asked you to open a link to continue: https://example.com/auth. OpenMausBot can't open it from here, so the request was declined. Open t",
+      "after": "asked you to open a link to continue: https://example.com/auth. Limix Bot can't open it from here, so the request was declined. Open t"
+    },
+    {
+      "before": "en a link to continue${withUrl ? \": https://example.com\" : \"\"}. OpenMausBot can't open it from here, so the request was declined. Open t",
+      "after": "en a link to continue${withUrl ? \": https://example.com\" : \"\"}. Limix Bot can't open it from here, so the request was declined. Open t"
+    },
+    {
+      "before": "ield\" : `${fields} fields`}${message ? ` (\"${message}\")` : \"\"}. OpenMausBot can't show that form yet, so the request was declined.`);\n  ",
+      "after": "ield\" : `${fields} fields`}${message ? ` (\"${message}\")` : \"\"}. Limix Bot can't show that form yet, so the request was declined.`);\n  "
+    }
+  ],
+  "server/drivers/claude-elicitation.ts": [
+    {
+      "before": "rol_cancel_request withdraws the question (the server gave up).\n// Unanswered, the tool call failed \"No response to elicitation prompt within the allowed time\". A plain confirmation\n// becomes an approval card; a form with fields or a link to open is declined at once with a note in the chat.\nimport type { RuntimeEvent } from \"../../shared/runtime-events.",
+      "after": "rol_cancel_request withdraws the question (the server gave up).\nimport { elicitedConsent } from \"./elicited-consent.ts\";\nimport type { RuntimeEvent } from \"../../shared/runtime-events."
+    },
+    {
+      "before": "mit: (event: ElicitationEvent) => void) {\n  const pending = new Set<string>();\n  // Answers still being written to the CLI; true once the ",
+      "after": "mit: (event: ElicitationEvent) => void) {\n  const pending = new Map<string, Record<string, boolean>>();\n  // Answers still being written to the CLI; true once the "
+    },
+    {
+      "before": "      const id: string = o.request_id;\n      const r = o.request;\n",
+      "after": "      const id: string = o.request_id;\n      if (pending.has(id) || sending.has(id)) return true;\n      const r = o.request;\n"
+    },
+    {
+      "before": "      ]).size;\n      if (r.mode === \"url\" || fields > 0) {\n        void reply(id, { action: \"decline\" });\n",
+      "after": "      ]).size;\n      const consent = serverName && (r.mode === undefined || r.mode === \"form\") ? elicitedConsent(r.requested_schema) : null;\n      if (r.mode === \"url\" || (fields > 0 && !consent)) {\n        void reply(id, { action: \"decline\" });\n"
+    },
+    {
+      "before": "      }\n      pending.add(id);\n      const summary = message\n        ? server ? { summary: `${server}: ${message}` }",
+      "after": "      }\n      pending.set(id, consent?.content ?? {});\n      const summary = consent\n        ? { summary: [serverName, message, consent.label].filter(Boolean).join(\" · \") }\n        : message\n        ? server ? { summary: `${server}: ${message}` }"
+    },
+    {
+      "before": "        requiresExplicitApproval: true,\n      });\n",
+      "after": "        requiresExplicitApproval: true,\n        humanElicitation: true,\n      });\n"
+    },
+    {
+      "before": "(CARD_PREFIX) ? requestId.slice(CARD_PREFIX.length) : \"\";\n      if (!pending.delete(id)) return false;\n      sending.set(id, false);\n      const delivered = await reply(id, behavior === \"allow\" ? { action: \"accept\", content: {} } : { action: \"decline\" });\n      const cancelled = sending.get",
+      "after": "(CARD_PREFIX) ? requestId.slice(CARD_PREFIX.length) : \"\";\n      const content = pending.get(id);\n      if (!content) return false;\n      pending.delete(id);\n      sending.set(id, false);\n      const delivered = await reply(id, behavior === \"allow\" ? { action: \"accept\", content } : { action: \"decline\" });\n      const cancelled = sending.get"
+    },
+    {
+      "before": "    close(): void {\n      for (const id of pending) resolved(id, \"deny\", \"system\");\n      pending.clear();\n",
+      "after": "    close(): void {\n      for (const id of pending.keys()) resolved(id, \"deny\", \"system\");\n      pending.clear();\n"
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "dSettleRequestCard } from \"../shared/ask-question.ts\";\nimport { parseToolScope } from \"../shared/tool-scope.ts\";\nimport type { T",
+      "after": "dSettleRequestCard } from \"../shared/ask-question.ts\";\nimport { allowsTool, canUseMcpServer, parseToolScope } from \"../shared/tool-scope.ts\";\nimport type { T"
+    },
+    {
+      "before": "HubAutoSync } from \"./limix-skill-hub.ts\";\nimport { createPluginHub } from \"./plugin-hub.ts\";\nimport { limixBundledFor, limixSel",
+      "after": "HubAutoSync } from \"./limix-skill-hub.ts\";\nimport { createPluginStudio } from \"./routes/plugin-studio.ts\";\nimport { createPluginMcpRoutes, readPluginComponent } from \"./routes/plugin-mcp.ts\";\nimport { customMcpServers as pluginServerSpecs } from \"./config.ts\";\nimport { withMcpSignIn } from \"./mcp-oauth.ts\";\nimport { createPluginHub } from \"./plugin-hub.ts\";\nimport { limixBundledFor, limixSel"
+    },
+    {
+      "before": "ta\" | \"email\" | \"device\" | \"lent\";\n  skillAuthoring: boolean;\n  createdBots: number;\n  createdRooms?: number;\n",
+      "after": "ta\" | \"email\" | \"device\" | \"lent\";\n  skillAuthoring: boolean;\n  pluginReads?: number;\n  pluginOrigin?: string;\n  createdBots: number;\n  createdRooms?: number;\n"
+    },
+    {
+      "before": "ols; the routes behind them refuse regardless.\n  const host = { skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: bot",
+      "after": "ols; the routes behind them refuse regardless.\n  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, Object.keys(engineMcpServers(bot)))), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: bot"
+    },
+    {
+      "before": "iresExplicitApproval: event.requiresExplicitApproval,\n          commandAllowed: Boolean(command && commandAllowlist.matches(aske",
+      "after": "iresExplicitApproval: event.requiresExplicitApproval,\n          humanElicitation: event.humanElicitation,\n          commandAllowed: Boolean(command && commandAllowlist.matches(aske"
+    },
+    {
+      "before": "}));\npluginHub.pruneTeams(store.sections);\nconst skillsRoutes = createBotSkillsRoutes({ store, cfg, listBot",
+      "after": "}));\npluginHub.pruneTeams(store.sections);\nasync function resolvePluginServer(name: string, botId?: string) {\n  if (!Object.hasOwn(cfg.mcpServers ?? {}, name) || teamConnections.personMcp().includes(name)) return null;\n  const spec = managedPolicy.filterMcp(pluginServerSpecs(cfg, [name]))[name];\n  if (!spec || (\"url\" in spec && botBox.enabled())) return null;\n  await mcpKeys.warm(name, spec);\n  const keyed = mcpKeys.resolve(name, spec, botId);\n  if (!keyed.ok) return null;\n  return (await withMcpSignIn({ [name]: keyed.server }, mcpOAuth))[name] ?? null;\n}\nROUTES.push(createPluginMcpRoutes(pluginHub, resolvePluginServer, DATA_DIR), createPluginStudio(async (botId,prompt,signal) => {\n  assertWithinBudget(cfg, DATA_DIR);\n  return sideJobs.text(\"plugin-draft\",botId)?.generateText(prompt,{timeoutMs:45_000,signal});\n}));\nconst skillsRoutes = createBotSkillsRoutes({ store, cfg, listBot"
+    },
+    {
+      "before": "id, threadId)?.title,\n        });\n      }\n      if (method === \"GET\" && path === \"/api/internal/skills\") {\n",
+      "after": "id, threadId)?.title,\n        });\n      }\n      if (method === \"POST\" && path === \"/api/internal/plugin-read\") {\n        const input = await readInternalBody();\n        if ((internalCapability.pluginReads ?? 0) >= 32) return json(res, 429, { error: \"Plugin read budget exhausted for this turn\" });\n        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;\n        if (!allowsTool(internalSender.toolScope, {kind:\"mcp\",server:\"agents\",name:\"plugin_read\"}, input)) return json(res, 403, {error:\"Plugin reads disabled for this bot\"});\n        const allowed = () => Object.keys(engineMcpServers(internalSender)).filter(name => canUseMcpServer(internalSender.toolScope,name));\n        const result = await readPluginComponent(pluginHub, resolvePluginServer, internalSender, allowed, input, DATA_DIR, mcpServersHost.probeAs({bot:internalSender.id}), origin => {\n          if (internalCapability.pluginOrigin && internalCapability.pluginOrigin !== origin) return false;\n          internalCapability.pluginOrigin = origin;\n          return true;\n        });\n        requireActiveInternalCapability();\n        return json(res, result.status, result.body);\n      }\n      if (method === \"GET\" && path === \"/api/internal/skills\") {\n"
+    }
+  ],
+  "server/mcp-app-connections.ts": [
+    {
+      "before": "TE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from \"./mcp-http.ts\";\nimport { probeEnvironmen",
+      "after": "TE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, modernProtocolError, RemoteMcpClient } from \"./mcp-http.ts\";\nimport { probeEnvironmen"
+    },
+    {
+      "before": "const TOOL_PAGES = 100;\n\n",
+      "after": "const TOOL_PAGES = 100;\nconst SKILLS_MESSAGE_BYTES = 4 * 1024 * 1024;\n\n"
+    },
+    {
+      "before": "  readonly serverInfo: Json | undefined;\n  readonly closed: boolean;\n",
+      "after": "  readonly serverInfo: Json | undefined;\n  readonly capabilities?: Json;\n  readonly closed: boolean;\n"
+    },
+    {
+      "before": "  serverInfo: Json | undefined;\n\n  constructor(server: StdioMcpSpec, hooks: AppClientHooks, as: AppServerAs = {}) {\n    // With the box off `box` changes nothing, and the serve",
+      "after": "  serverInfo: Json | undefined;\n  capabilities?: Json;\n\n  constructor(server: StdioMcpSpec, hooks: AppClientHooks, as: AppServerAs = {}, maxBytes = MAX_REMOTE_MCP_BYTES) {\n    // With the box off `box` changes nothing, and the serve"
+    },
+    {
+      "before": "s.stdoutBytes += chunk.byteLength;\n      if (this.stdoutBytes > MAX_REMOTE_MCP_BYTES) { this.fail(new McpHttpError(\"protocol\", \"message too large\"))",
+      "after": "s.stdoutBytes += chunk.byteLength;\n      if (this.stdoutBytes > maxBytes) { this.fail(new McpHttpError(\"protocol\", \"message too large\"))"
+    },
+    {
+      "before": "    }\n    this.serverInfo = isRecord(result) && isRecord(result.serverInfo",
+      "after": "    }\n    if (isRecord(result) && isRecord(result.capabilities)) this.capabilities = result.capabilities;\n    this.serverInfo = isRecord(result) && isRecord(result.serverInfo"
+    },
+    {
+      "before": "  serverInfo: Json | undefined;\n  closed = false;\n\n  constructor(server: RemoteMcpSpec, hooks: AppClientHooks) {\n    this.client = new RemoteMcpClient(server, {\n      maxBytes: MAX_REMOTE_MCP_BYTES,\n      onNotification: (message) => { if (typeof message.method",
+      "after": "  serverInfo: Json | undefined;\n  capabilities?: Json;\n  closed = false;\n\n  constructor(server: RemoteMcpSpec, hooks: AppClientHooks, discover = false) {\n    this.client = new RemoteMcpClient(server, {\n      maxBytes: discover ? SKILLS_MESSAGE_BYTES : MAX_REMOTE_MCP_BYTES, discover,\n      onNotification: (message) => { if (typeof message.method"
+    },
+    {
+      "before": " extensions: { [APP_EXTENSION_KEY]: UI_EXTENSION } } : {});\n    this.serverInfo = isRecord(result) && isRecord(result.serverInfo",
+      "after": " extensions: { [APP_EXTENSION_KEY]: UI_EXTENSION } } : {});\n    if (isRecord(result) && isRecord(result.capabilities)) this.capabilities = result.capabilities;\n    this.serverInfo = isRecord(result) && isRecord(result.serverInfo"
+    },
+    {
+      "before": "    await client.close().catch(() => {});\n    throw error;\n",
+      "after": "    await client.close().catch(() => {});\n    throw error;\n  }\n}\n\nexport async function openSkillConnection(server: McpServerSpec, signal: AbortSignal, as: AppServerAs = {}) {\n  const hooks = { onNotification() {} };\n  const client = \"url\" in server ? new RemoteAppClient(server, hooks, true) : new StdioAppClient(server, hooks, as, SKILLS_MESSAGE_BYTES);\n  const modern = async (method: string, params: Json, requestSignal = signal) => {\n    const result = await client.request(method, {\n      ...params, _meta: {\n        \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n        \"io.modelcontextprotocol/clientInfo\": { name: \"Limix Bot\", version: \"1\" },\n        \"io.modelcontextprotocol/clientCapabilities\": {},\n      },\n    }, requestSignal);\n    if (!isRecord(result) || result.resultType !== \"complete\") throw new Error(\"MCP request did not return a complete result\");\n    return result;\n  };\n  try {\n    if (!(\"type\" in server && server.type === \"sse\")) {\n      const discoveryTimeout = \"url\" in server ? signal : AbortSignal.any([signal, AbortSignal.timeout(3500)]);\n      try {\n        const discovery = await modern(\"server/discover\", {}, discoveryTimeout);\n        if (!Array.isArray(discovery.supportedVersions) || !discovery.supportedVersions.includes(\"2026-07-28\") || !isRecord(discovery.capabilities)) {\n          throw new Error(\"Invalid MCP discovery result\");\n        }\n        return { capabilities: discovery.capabilities, request: modern, close: () => client.close() };\n      } catch (error) {\n        if (signal.aborted || (error instanceof McpRpcError && modernProtocolError(error.code))) throw error;\n        const legacyRequest = error instanceof McpRpcError || discoveryTimeout.aborted;\n        const legacyStatus = error instanceof McpHttpError && error.status === 400;\n        if (!legacyRequest && !legacyStatus) throw error;\n      }\n    }\n    await client.initialize(signal, false);\n    return {\n      capabilities: { ...client.capabilities, extensions: undefined },\n      request: (method: string, params: Json) => client.request(method, params, signal),\n      close: () => client.close(),\n    };\n  } catch (error) {\n    await client.close();\n    throw error;\n"
+    }
+  ],
+  "server/mcp-gate.test.ts": [
+    {
+      "before": "ents: {} }, 5)).result.content[0].text).toContain(\"TRUNCATED by OpenMausBot\");\n    expect(ran()).toEqual([\"describe_tool\", \"call_tool\", ",
+      "after": "ents: {} }, 5)).result.content[0].text).toContain(\"TRUNCATED by Limix Bot\");\n    expect(ran()).toEqual([\"describe_tool\", \"call_tool\", "
+    },
+    {
+      "before": "0);\n    expect(page.description).toMatch(/^Create a page\\.\\n\\n\\(OpenMausBot shortened this tool's parameters to fit Kimi's size limit/);",
+      "after": "0);\n    expect(page.description).toMatch(/^Create a page\\.\\n\\n\\(Limix Bot shortened this tool's parameters to fit Kimi's size limit/);"
+    }
+  ],
+  "server/mcp-gate.ts": [
+    {
+      "before": "// stdout is the MCP transport. Never log there.\n",
+      "after": "import { clientRequestsTasks, createGateTasks, taskRevision } from \"./mcp-gate-tasks.ts\";\n// stdout is the MCP transport. Never log there.\n"
+    },
+    {
+      "before": "\ntype Pending =\n  | { kind: \"call\"; tool: string; trim: boolean; params?: Json }\n  | { kind: \"list\" | \"other\" }\n  | { kind: \"initialize\"; original?: string };\n",
+      "after": "\nconst tasks = createGateTasks();\ntype HeldTask = NonNullable<ReturnType<typeof tasks.resolve>>;\ntype Pending =\n  | { kind: \"call\"; tool: string; trim: boolean; acceptsTask: boolean; params?: Json }\n  | { kind: \"list\" | \"other\" | \"discovery\" }\n  | { kind: \"task-get\"; handle: string; task: HeldTask }\n  | { kind: \"initialize\"; original?: string };\n"
+    },
+    {
+      "before": "ams = isRecord(message?.params) ? message.params : undefined;\n  // The gate's own read-only tool: it reads a held result and nev",
+      "after": "ams = isRecord(message?.params) ? message.params : undefined;\n  if (message && typeof message.method === \"string\" && message.method.startsWith(\"tasks/\")) {\n    const poll = message.method === \"tasks/get\";\n    const handle = params?.taskId;\n    const task = tasks.resolve(handle, poll);\n    if (!id || typeof handle !== \"string\" || !task || !taskRevision(params) || (!poll && message.method !== \"tasks/cancel\") || appOnly.has(task.tool)) {\n      return rejectRequest(message.id, -32602, \"This task operation is unavailable to this connection.\");\n    }\n    if (pending.has(id)) return rejectRequest(message.id, -32600, \"Duplicate in-flight request ID\");\n    pending.set(id, poll ? {kind:\"task-get\", handle, task} : {kind:\"other\"});\n    return child.stdin.write(JSON.stringify({...message,params:{...params,taskId:task.upstreamId}}) + \"\\n\");\n  }\n  // The gate's own read-only tool: it reads a held result and nev"
+    },
+    {
+      "before": "hod === \"tools/call\" && typeof params?.name === \"string\") {\n    const target = callTarget(params.name, params.arguments);\n",
+      "after": "hod === \"tools/call\" && typeof params?.name === \"string\") {\n    if (clientRequestsTasks(params) && !tasks.canRequest(params)) {\n      const meta = params._meta as Json;\n      const client = meta[\"io.modelcontextprotocol/clientCapabilities\"] as Json;\n      const extensions = { ...client.extensions as Json };\n      delete extensions[\"io.modelcontextprotocol/tasks\"];\n      params._meta = { ...meta, \"io.modelcontextprotocol/clientCapabilities\": { ...client, extensions } };\n      line = JSON.stringify(message);\n    }\n    const target = callTarget(params.name, params.arguments);\n"
+    },
+    {
+      "before": "  if (id && typeof message?.method === \"string\") {\n    if (scope && pending.has(id)) fail(\"duplicate request ID on a restricted conn",
+      "after": "  if (id && typeof message?.method === \"string\") {\n    if (pending.has(id)) fail(\"duplicate request ID on a restricted conn"
+    },
+    {
+      "before": "kind: \"call\", tool: target ?? name, trim: target !== undefined, ...(observer && params ? { params } : {}) });\n    } else if (message.method === \"initialize\" && observer)",
+      "after": "kind: \"call\", tool: target ?? name, trim: target !== undefined, acceptsTask: tasks.canRequest(params), ...(observer && params ? { params } : {}) });\n    } else if (message.method === \"server/discover\" && taskRevision(params)) {\n      pending.set(id, { kind: \"discovery\" });\n    } else if (message.method === \"initialize\" && observer)"
+    },
+    {
+      "before": "  const result = message.result;\n  if (request?.kind === \"initialize\") observer?.initialized(result);\n",
+      "after": "  const result = message.result;\n  if (message.method === \"notifications/tasks\" || message.method === \"notifications/tasks/status\") return;\n  if (request?.kind === \"discovery\") tasks.discover(result);\n  if (request?.kind === \"call\" && isRecord(result) && result.resultType === \"task\") {\n    const handle = request.acceptsTask && tasks.issue(result,request.tool);\n    if (!handle) return rejectRequest(message.id, -32603, \"The server returned an unnegotiated or invalid task handle.\");\n    result.taskId = handle;\n  }\n  if (request?.kind === \"task-get\" && message.error === undefined) {\n    if (!isRecord(result) || !tasks.polled(request.task,result)) return rejectRequest(message.id, -32603, \"Invalid task status response\");\n    result.taskId = request.handle;\n    if (result.status === \"completed\" && isRecord(result.result)) trimCallResult(result.result,request.task.tool);\n  }\n  if (request?.kind === \"initialize\") observer?.initialized(result);\n"
+    }
+  ],
+  "server/mcp-http.ts": [
+    {
+      "before": "    this.wwwAuthenticate = wwwAuthenticate;\n  }\n}\n\n",
+      "after": "    this.wwwAuthenticate = wwwAuthenticate;\n  }\n}\n\nexport function modernProtocolError(code: unknown): boolean {\n  return code === -32020 || code === -32021 || code === -32022;\n}\n\n"
+    },
+    {
+      "before": " fetch;\n  private readonly maxBytes: number;\n  private readonly onNotification: ((message: JsonRpcMessage) => void) | undefined;",
+      "after": " fetch;\n  private readonly maxBytes: number;\n  private readonly discover: boolean;\n  private readonly onNotification: ((message: JsonRpcMessage) => void) | undefined;"
+    },
+    {
+      "before": "oteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; onNotification?: (message: JsonRpcMessage) => void } = {}) {\n    this.target = target;\n    this.fetchImpl = options.fetch ?? fetch;\n    this.maxBytes",
+      "after": "oteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; discover?: boolean; onNotification?: (message: JsonRpcMessage) => void } = {}) {\n    this.target = target;\n    this.discover = options.discover === true;\n    this.fetchImpl = options.fetch ?? fetch;\n    this.maxBytes"
+    },
+    {
+      "before": "defined ? {} : { params }) };\n    const onAbort = () => {\n      void this.notify(\"notifications/cancelled\", { requestId: id, rea",
+      "after": "defined ? {} : { params }) };\n    const onAbort = () => {\n      if (this.discover && isRecord(params) && isRecord(params._meta) && params._meta[\"io.modelcontextprotocol/protocolVersion\"] === \"2026-07-28\") return;\n      void this.notify(\"notifications/cancelled\", { requestId: id, rea"
+    },
+    {
+      "before": " { method: \"DELETE\", headers, signal: AbortSignal.timeout(2_000) });\n        drain(response);\n      } catch {\n",
+      "after": " { method: \"DELETE\", headers, signal: AbortSignal.timeout(2_000), ...(this.discover ? { redirect: \"error\" as const } : {}) });\n        drain(response);\n      } catch {\n"
+    },
+    {
+      "before": "l): Promise<Response> {\n    const headers = this.headers();\n    headers.set(\"content-type\", \"application/json\");\n    let response: Response;\n    try {\n      response = await this.fetchImpl(url, { method: \"POST\", headers, body: JSON.stringify(frame), signal });\n    } catch (error) {\n      if (signal.aborted) throw error",
+      "after": "l): Promise<Response> {\n    const headers = this.headers();\n    const modern = this.discover && isRecord(frame) && isRecord(frame.params) && isRecord(frame.params._meta)\n      && frame.params._meta[\"io.modelcontextprotocol/protocolVersion\"] === \"2026-07-28\";\n    if (modern && isRecord(frame.params)) {\n      headers.set(\"mcp-protocol-version\", \"2026-07-28\");\n      headers.set(\"mcp-method\", String(frame.method));\n      if (frame.method === \"resources/read\" && typeof frame.params.uri === \"string\") {\n        const value = frame.params.uri;\n        const plain = /^[\\x21-\\x7e]+$/.test(value) && !/^=\\?base64\\?.*\\?=$/.test(value);\n        headers.set(\"mcp-name\", plain ? value : `=?base64?${Buffer.from(value).toString(\"base64\")}?=`);\n      }\n    }\n    headers.set(\"content-type\", \"application/json\");\n    let response: Response;\n    try {\n      response = await this.fetchImpl(url, { method: \"POST\", headers, body: JSON.stringify(frame), signal, ...(this.discover ? { redirect: \"error\" as const } : {}) });\n    } catch (error) {\n      if (signal.aborted) throw error"
+    },
+    {
+      "before": "    }\n    if (!response.ok) {\n      drain(response);\n      throw new McpHttpError(\"status\", `HTTP ${response.status}`, response.status, response.headers.get(\"www-authenticate\") ?? undefined);\n    }\n    const session = response.headers.get(\"mcp-session-id\");\n    if (session) this.sessionId = session;\n    return response;\n  }\n",
+      "after": "    }\n    if (!response.ok) {\n      if (modern && response.status === 400) {\n        const reply = parseMessage(await readBounded(response, 16 * 1024));\n        if (reply && !Array.isArray(reply) && isRecord(reply.error) && modernProtocolError(reply.error.code)) {\n          throw new McpRpcError(reply.error.code as number, \"MCP protocol negotiation failed\");\n        }\n      } else drain(response);\n      throw new McpHttpError(\"status\", `HTTP ${response.status}`, response.status, response.headers.get(\"www-authenticate\") ?? undefined);\n    }\n    const session = response.headers.get(\"mcp-session-id\");\n    if (session && !modern) this.sessionId = session;\n    return response;\n  }\n"
+    },
+    {
+      "before": "hImpl(this.target.url, { method: \"GET\", headers, signal: opening })\n        .then(async (response) => {\n          if (!response.",
+      "after": "hImpl(this.target.url, { method: \"GET\", headers, signal: opening, ...(this.discover ? { redirect: \"error\" as const } : {}) })\n        .then(async (response) => {\n          if (!response."
+    },
+    {
+      "before": "        settled = true;\n                try {\n                  resolveEndpoint(new URL(event.data, this.target.url).toString());\n                } catch {\n                  reject",
+      "after": "        settled = true;\n                try {\n                  const endpoint = new URL(event.data, this.target.url);\n                  if (this.discover && endpoint.origin !== new URL(this.target.url).origin) throw new Error(\"origin\");\n                  resolveEndpoint(endpoint.toString());\n                } catch {\n                  reject"
+    }
+  ],
+  "server/mcp-strict-handshake.test.ts": [
+    {
+      "before": "olVersion: \"2025-06-18\", capabilities: {}, clientInfo: { name: \"OpenMausBot tool proxy\", version: \"1\" } }]);\n  });\n",
+      "after": "olVersion: \"2025-06-18\", capabilities: {}, clientInfo: { name: \"Limix Bot tool proxy\", version: \"1\" } }]);\n  });\n"
+    },
+    {
+      "before": " 401). If it uses a sign-in, send the message again: \"\n      + \"OpenMausBot refreshes sign-ins when a message starts. If it still fails,",
+      "after": " 401). If it uses a sign-in, send the message again: \"\n      + \"Limix Bot refreshes sign-ins when a message starts. If it still fails,"
+    }
+  ],
+  "server/side-jobs.ts": [
+    {
+      "before": "for them, which must never get tools. */\nexport type SideJob = \"compaction\" | \"memory\" | \"skill-review\" | \"setup-suggestions\" | ",
+      "after": "for them, which must never get tools. */\nexport type SideJob = \"plugin-draft\" | \"compaction\" | \"memory\" | \"skill-review\" | \"setup-suggestions\" | "
+    },
+    {
+      "before": "rocess. */\nconst ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set([\"compaction\", \"setup-suggestions\", \"representative\", \"status-repl",
+      "after": "rocess. */\nconst ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set([\"plugin-draft\", \"compaction\", \"setup-suggestions\", \"representative\", \"status-repl"
+    }
+  ],
+  "shared/runtime-events.ts": [
+    {
+      "before": "        requiresExplicitApproval?: boolean;\n        /** Whether the provider's own automatic reviewer was running when i",
+      "after": "        requiresExplicitApproval?: boolean;\n        /** A server requests the person's consent, including in Full Access mode. */\n        humanElicitation?: true;\n        /** Whether the provider's own automatic reviewer was running when i"
+    }
+  ],
+  "tools/limix-bot-factory/tests/test_factory.py": [
+    {
+      "before": "class TestTemplates(unittest.TestCase):\n    def test_all_templates_validate(self):\n",
+      "after": "class TestTemplates(unittest.TestCase):\n    def test_exact_plugin_pins_reach_plan_and_export(self):\n        digest = \"a\" * 64\n        spec = make_draft(\"customer-support\", \"bot-shop\", \"store-one\", \"Store Bot\", \"\", plugin_pins=[\"limix.faq@\" + digest])\n        self.assertEqual(validate_spec(spec), [])\n        self.assertEqual(plan(spec)[\"requested_capabilities\"][-1], {\n            \"type\": \"plugin\", \"name\": \"limix.faq\", \"sha256\": digest, \"binding\": \"requires_owner_assignment\",\n        })\n        with tempfile.TemporaryDirectory() as tmp:\n            path = export_botpack(spec, Path(tmp) / \"store.zip\")\n            with zipfile.ZipFile(path) as archive:\n                self.assertEqual(json.loads(archive.read(\"spec.json\"))[\"plugins\"], spec[\"plugins\"])\n        for pins in ([\"limix.faq@latest\"], [\"limix.faq@\" + digest, \"limix.faq@\" + \"b\" * 64]):\n            with self.assertRaises(ValueError):\n                make_draft(\"customer-support\", \"bot-shop\", \"store-one\", \"Store Bot\", \"\", plugin_pins=pins)\n\n    def test_all_templates_validate(self):\n"
+    }
+  ]
+}

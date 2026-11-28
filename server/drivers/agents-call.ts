@@ -793,6 +793,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     });
     return confirmationResult(r, `the team memory entry for ${entryName}`, "entry");
   }
+  if (name === "plugin_read") {
+    const result = await api("/api/internal/plugin-read", { method: "POST", body: JSON.stringify(args) });
+    return { text: String(result.text) };
+  }
   if (member === "session_search") {
     const q = String(args.query ?? "").trim();
     const since = typeof args.since === "string" ? args.since.trim() : "";

@@ -116,7 +116,7 @@ import { DataFailure } from "./data/types.ts";
 import { TeamComputers, teamComputerOwner, type TeamComputerRecord } from "./team-computers.ts";
 import { isEffortLevel, type CardAnswerer, type ResolvedSender, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../shared/ask-question.ts";
-import { parseToolScope } from "../shared/tool-scope.ts";
+import { allowsTool, canUseMcpServer, parseToolScope } from "../shared/tool-scope.ts";
 import type { TeamComputersPayload } from "../shared/team-computer.ts";
 import { boatCreateRecoverySnapshot } from "./boat-create-idempotency.ts";
 import { boatDeletionSnapshot } from "./boat-delete-journal.ts";
@@ -605,6 +605,10 @@ import { createGroupOrderRoutes } from "./routes/group-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
 import { startHubAutoSync } from "./limix-skill-hub.ts";
+import { createPluginStudio } from "./routes/plugin-studio.ts";
+import { createPluginMcpRoutes, readPluginComponent } from "./routes/plugin-mcp.ts";
+import { customMcpServers as pluginServerSpecs } from "./config.ts";
+import { withMcpSignIn } from "./mcp-oauth.ts";
 import { createPluginHub } from "./plugin-hub.ts";
 import { limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
@@ -1618,6 +1622,8 @@ type InternalCapability = {
   depth: number;
   kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "phone" | "data" | "email" | "device" | "lent";
   skillAuthoring: boolean;
+  pluginReads?: number;
+  pluginOrigin?: string;
   createdBots: number;
   createdRooms?: number;
   openedRoomThreads?: number;
@@ -1851,7 +1857,7 @@ function agentsIntegration(
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
-  const host = { skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
+  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, Object.keys(engineMcpServers(bot)))), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
@@ -6614,6 +6620,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const verdict = permission && asker && event.requestId
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval,
+          humanElicitation: event.humanElicitation,
           commandAllowed: Boolean(command && commandAllowlist.matches(asker.id, command)),
           toolAllowed: Boolean(toolAllowKey && asker.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, asker.id, event), // never in a guest's turn: the folder holds its owner's memory
         }))
@@ -12335,6 +12342,19 @@ const pluginHub = createPluginHub(DATA_DIR, () => ({
   teams: store.sections.filter(Boolean),
 }));
 pluginHub.pruneTeams(store.sections);
+async function resolvePluginServer(name: string, botId?: string) {
+  if (!Object.hasOwn(cfg.mcpServers ?? {}, name) || teamConnections.personMcp().includes(name)) return null;
+  const spec = managedPolicy.filterMcp(pluginServerSpecs(cfg, [name]))[name];
+  if (!spec || ("url" in spec && botBox.enabled())) return null;
+  await mcpKeys.warm(name, spec);
+  const keyed = mcpKeys.resolve(name, spec, botId);
+  if (!keyed.ok) return null;
+  return (await withMcpSignIn({ [name]: keyed.server }, mcpOAuth))[name] ?? null;
+}
+ROUTES.push(createPluginMcpRoutes(pluginHub, resolvePluginServer, DATA_DIR), createPluginStudio(async (botId,prompt,signal) => {
+  assertWithinBudget(cfg, DATA_DIR);
+  return sideJobs.text("plugin-draft",botId)?.generateText(prompt,{timeoutMs:45_000,signal});
+}));
 const skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing }); ROUTES.push(skillsRoutes, pluginHub.route);
 startHubAutoSync();
 ROUTES.push(createEmailRoutes({ service: emailService }));
@@ -13783,6 +13803,20 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           text: message.text.length > SESSION_READ_MAX_CHARS ? `${message.text.slice(0, SESSION_READ_MAX_CHARS)}…` : message.text,
           task: store.taskByThread(from.id, threadId)?.title,
         });
+      }
+      if (method === "POST" && path === "/api/internal/plugin-read") {
+        const input = await readInternalBody();
+        if ((internalCapability.pluginReads ?? 0) >= 32) return json(res, 429, { error: "Plugin read budget exhausted for this turn" });
+        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
+        if (!allowsTool(internalSender.toolScope, {kind:"mcp",server:"agents",name:"plugin_read"}, input)) return json(res, 403, {error:"Plugin reads disabled for this bot"});
+        const allowed = () => Object.keys(engineMcpServers(internalSender)).filter(name => canUseMcpServer(internalSender.toolScope,name));
+        const result = await readPluginComponent(pluginHub, resolvePluginServer, internalSender, allowed, input, DATA_DIR, mcpServersHost.probeAs({bot:internalSender.id}), origin => {
+          if (internalCapability.pluginOrigin && internalCapability.pluginOrigin !== origin) return false;
+          internalCapability.pluginOrigin = origin;
+          return true;
+        });
+        requireActiveInternalCapability();
+        return json(res, result.status, result.body);
       }
       if (method === "GET" && path === "/api/internal/skills") {
         if (!skillAuthoringEnabled(cfg)) return json(res, 403, { error: "skill authoring is not enabled in Settings" });
