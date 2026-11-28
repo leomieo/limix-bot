@@ -1,3 +1,17 @@
+Limix Bot 0.3.133
+
+## Tiếng Việt
+
+- Dùng Cài trọn bộ trong Kho kỹ năng để tải tệp đã xác minh, nhập cấu hình MCP ở trạng thái tắt và cài các phụ thuộc được hỗ trợ.
+- Cài Hypit CLI từ Công cụ cho kỹ năng. Phần xác nhận cài đặt hiển thị phía trên danh sách.
+- Plugin hiển thị logo dịch vụ khi nhận diện được. Bạn có thể đổi biểu tượng trong Plugin Studio.
+
+## English
+
+- Use Install bundle in the Skill Catalog to download verified files, import MCP configurations as disabled and install supported dependencies.
+- Install the Hypit CLI from Tools for skills. The installation confirmation appears above the list.
+- Plugins show service logos when recognized. You can change the icon in Plugin Studio.
+
 Limix Bot 0.3.131
 
 ## Tiếng Việt
