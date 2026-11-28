@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inferPluginIcon } from "../../shared/plugin-hub.ts";
+import { inferPluginIcon, inferPluginServiceIcon } from "../../shared/plugin-hub.ts";
 import { manifestSchema } from "../hybrid-plugin-manifest.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -37,7 +37,9 @@ export function createPluginStudio(generate: (botId:string,prompt:string,signal:
       const { icon: _generatedIcon, ...fields } = draft as Record<string, unknown>;
       const manifest = manifestSchema.parse(fields);
       if (manifest.source || manifest.components.mcpServers.some(s=>!servers.includes(s))) throw Error();
-      const icon = inferPluginIcon(description, manifest.name.vi, manifest.name.en, manifest.id);
+      const icon = inferPluginServiceIcon(manifest.name.vi, manifest.name.en, manifest.id)
+        ?? inferPluginServiceIcon(description, ...manifest.components.mcpServers)
+        ?? inferPluginIcon(description, manifest.name.vi, manifest.name.en, manifest.id);
       return json(res,200,{manifest:{...manifest,icon}});
     } catch { return json(res,422,{error:"The engine could not produce a valid draft"}); }
     finally {busy.delete(botId);}

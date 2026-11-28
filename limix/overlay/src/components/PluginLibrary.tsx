@@ -12,7 +12,7 @@ import { HurdleReview } from "./HurdleReview";
 import { PluginHistory } from "./PluginHistory";
 import { FactoryPluginPins } from "./FactoryPluginPins";
 import { HybridPluginStudio } from "./HybridPluginStudio";
-import { pluginContentKinds, pluginEnabled, type HybridPluginManifest, type InstalledPlugin, type PluginIndexEntry, type PluginLibrary as Library } from "../../shared/plugin-hub";
+import { inferPluginServiceIcon, pluginContentKinds, pluginEnabled, type HybridPluginManifest, type InstalledPlugin, type PluginIndexEntry, type PluginLibrary as Library } from "../../shared/plugin-hub";
 
 type View = Library & { bots: { id: string; name: string; section?: string }[]; teams: string[] };
 const endpoint = "/api/limix/plugins";
@@ -147,7 +147,7 @@ export function PluginLibrary() {
       {view && !pending.length && <p className="text-sm">{line("Chưa có plugin chờ duyệt.","No plugins await review.")}</p>}
       {pending.map(p => <article key={p.sha256} className="space-y-2 border-b border-hairline pb-3">
         <div className="flex items-start gap-3">
-          <PluginBadge icon={p.manifest.icon} />
+          <PluginBadge icon={p.manifest.icon ?? inferPluginServiceIcon(p.id, p.name.en, p.name.vi, ...p.requiresMcp)} />
           <div className="min-w-0"><h3 className="font-medium">{p.name[lang]} · v{p.version}</h3>
             <p className="break-words text-sm text-ink-secondary">{p.description[lang]}</p></div>
         </div>
@@ -204,7 +204,7 @@ export function PluginLibrary() {
             <h3 className="pt-1 text-sm font-semibold text-ink">{local ? line("Đã cài đặt", "Installed") : line("Có thể tải về", "Available to install")}</h3>}
           <article className="space-y-2 rounded-xl border border-hairline/50 px-3 py-3 sm:px-4">
           <div className="flex items-start gap-3">
-            <PluginBadge icon={local?.manifest?.icon} />
+            <PluginBadge icon={local?.manifest?.icon ?? inferPluginServiceIcon(info.id, info.name.en, info.name.vi, ...info.requiresMcp)} />
             <div className="min-w-0"><h4 className="break-words font-medium">{info.name[lang]} <small className="text-ink-tertiary">v{info.version} · {typeName(local?.manifest?.type ?? info.type ?? "local")}</small></h4>
               <p className="break-words text-sm text-ink-secondary">{info.description[lang]}</p></div>
           </div>

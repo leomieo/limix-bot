@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { activeLocale } from "@/lib/i18n";
 import { api } from "@/state/store";
 import { pluginButton, pluginError, pluginField, pluginText as l } from "@/lib/hybrid-plugin-ui";
-import { inferPluginIcon, pluginIconKinds, type HybridPluginManifest } from "../../shared/plugin-hub";
+import { inferPluginIcon, inferPluginServiceIcon, isPluginServiceIcon, pluginServiceIcons, pluginIconKinds, type HybridPluginManifest } from "../../shared/plugin-hub";
 import { PluginBadge } from "./PluginBadge";
 import { useMcpServers } from "@/lib/mcp-servers";
 
@@ -21,6 +21,7 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
   const lang = activeLocale().startsWith("vi") ? "vi" : "en";
   const title = draft?.name?.[lang];
   const summary = draft?.description?.[lang];
+  const previewIcon = icon ?? inferPluginServiceIcon(...[draft?.id, draft?.name?.vi, draft?.name?.en].filter((label): label is string => typeof label === "string"));
   const [brief,setBrief] = useState("");
   const [writer,setWriter] = useState("");
   const [generating,setGenerating] = useState(false);
@@ -84,7 +85,10 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
     const components = Object.fromEntries(Object.keys(textKinds).map(key => [key, kind === "remote-mcp" ? [] : parts.filter(p => p.kind === key).map(({name, description, content}) => ({name, description, content}))]));
     const mcpServers = kind === "local" ? [] : selectedServers;
     const tools = selectedTools.filter(tool => mcpServers.some(server => toolsByServer[server]?.includes(tool)));
-    const icon = inferPluginIcon(field("nameVi"), field("nameEn"), field("id"), field("descriptionVi"), field("descriptionEn"));
+    const name = [field("nameVi"), field("nameEn"), field("id")];
+    const descriptions = [field("descriptionVi"), field("descriptionEn")];
+    const icon = inferPluginServiceIcon(...name) ?? inferPluginServiceIcon(...descriptions, ...mcpServers)
+      ?? inferPluginIcon(...name, ...descriptions);
     setRaw(JSON.stringify({ icon, schemaVersion: "1.0.0", id: field("id"), version: field("version"), name: { en: field("nameEn"), vi: field("nameVi") }, description: { en: field("descriptionEn"), vi: field("descriptionVi") }, type: kind, license: field("license"), localization: { core: "en", interface: "vi" }, components: { ...components, mcpServers, tools } }, null, 2));
     setMode("json");
     setError("");
@@ -158,7 +162,7 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
     </form>
     {mode === "json" && <div className="grid gap-3">
       {draft && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginBadge icon={icon} />
+        <PluginBadge icon={previewIcon} />
         <div className="min-w-0 flex-1">
           {typeof title === "string" && <h3 className="break-words font-semibold">{title}</h3>}
           {typeof summary === "string" && <p className="break-words text-sm text-ink-secondary">{summary}</p>}
@@ -171,7 +175,7 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
             setRaw(JSON.stringify(next ? { ...rest, icon: next } : rest, null, 2));
           }}>
             <option value="">{l("Biểu tượng mặc định", "Default icon")}</option>
-            {pluginIconKinds.map(kind => <option key={kind} value={kind}>{{
+            {pluginIconKinds.map(kind => <option key={kind} value={kind}>{isPluginServiceIcon(kind) ? pluginServiceIcons[kind].label : {
               video: l("Video", "Video"), research: l("Nghiên cứu", "Research"), support: l("Hỗ trợ", "Support"),
               commerce: l("Bán hàng", "Commerce"), data: l("Dữ liệu", "Data"), automation: l("Tự động hóa", "Automation"),
               plugin: "Plugin",

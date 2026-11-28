@@ -17,7 +17,43 @@ export interface PluginContent {
   description: string;
   content: string;
 }
-export const pluginIconKinds = ["video", "research", "support", "commerce", "data", "automation", "plugin"] as const;
+export const pluginServiceIcons = {
+  youtube: { label: "YouTube", domain: "youtube.com" },
+  github: { label: "GitHub", domain: "github.com" },
+  notion: { label: "Notion", domain: "notion.so" },
+  slack: { label: "Slack", domain: "slack.com" },
+  supabase: { label: "Supabase", domain: "supabase.com" },
+  googlecalendar: { label: "Google Calendar", domain: "calendar.google.com" },
+  googlesheets: { label: "Google Sheets", domain: "sheets.google.com" },
+  googledocs: { label: "Google Docs", domain: "docs.google.com" },
+  googledrive: { label: "Google Drive", domain: "drive.google.com" },
+  linear: { label: "Linear", domain: "linear.app" },
+  outlook: { label: "Outlook", domain: "outlook.com" },
+  hubspot: { label: "HubSpot", domain: "hubspot.com" },
+  airtable: { label: "Airtable", domain: "airtable.com" },
+  perplexity: { label: "Perplexity AI", domain: "perplexity.ai" },
+  composio: { label: "Composio", domain: "composio.dev" },
+} as const;
+
+export type PluginServiceIcon = keyof typeof pluginServiceIcons;
+const serviceIcons = Object.keys(pluginServiceIcons) as PluginServiceIcon[];
+export const pluginIconKinds = [...serviceIcons, "video", "research", "support", "commerce", "data", "automation", "plugin"] as const;
+
+export function isPluginServiceIcon(icon: string): icon is PluginServiceIcon {
+  return Object.hasOwn(pluginServiceIcons, icon);
+}
+
+export function inferPluginServiceIcon(...labels: string[]): PluginServiceIcon | undefined {
+  const services = new Set<PluginServiceIcon>();
+  for (const label of labels) {
+    const words = " " + label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+    for (const service of serviceIcons) {
+      const name = pluginServiceIcons[service].label.toLowerCase();
+      if (words.includes(" " + service + " ") || words.includes(" " + name + " ")) services.add(service);
+    }
+  }
+  if (services.size === 1) return services.values().next().value;
+}
 export type PluginIconKind = typeof pluginIconKinds[number];
 
 const pluginIconRules: ReadonlyArray<readonly [PluginIconKind, RegExp]> = [

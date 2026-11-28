@@ -30,15 +30,15 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
     const local = read("local-research.json");
     const draft = await call(endpoint+"/draft",{botId:bot.id,description:"Limix YouTube Intelligence phân tích video."});
     expect(draft.manifest.id).toBe(local.id);
-    expect(draft.manifest.icon).toBe("video");
+    expect(draft.manifest.icon).toBe("youtube");
     expect((await call(endpoint)).installed).toHaveLength(0);
     expect((await call(endpoint)).pending).toHaveLength(0);
     const pending = (await call(endpoint,{action:"import",manifest:draft.manifest})).pending[0];
-    expect(pending.manifest.icon).toBe("video");
+    expect(pending.manifest.icon).toBe("youtube");
     const {id,sha256} = pending;
     const preview = (botId:string) => call("/api/bots/"+botId+"/system-prompt").then(JSON.stringify);
     expect(await preview(bot.id)).not.toContain(sha256);
-    expect((await call(endpoint,{action:"approve",id,sha256})).installed[0].manifest.icon).toBe("video");
+    expect((await call(endpoint,{action:"approve",id,sha256})).installed[0].manifest.icon).toBe("youtube");
     await call(endpoint,{action:"assign-pins",botId:bot.id,plugins:[{id,sha256}]});
     expect(await preview(bot.id)).toContain(sha256);
     expect(await preview(bot.id)).not.toContain(local.components.skills[0].content);

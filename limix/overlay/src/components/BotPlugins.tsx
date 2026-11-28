@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { pluginButton, pluginError, pluginText as text } from "@/lib/hybrid-plugin-ui";
 import { api, useStore, type Bot } from "@/state/store";
-import { pluginEnabled, type PluginLibrary } from "../../shared/plugin-hub";
+import { inferPluginServiceIcon, pluginEnabled, type PluginLibrary } from "../../shared/plugin-hub";
 import { PluginBadge } from "./PluginBadge";
 
 const endpoint = "/api/limix/plugins";
@@ -49,7 +49,7 @@ export function BotPlugins({ bot }: { bot: Bot }) {
       const enabled = pluginEnabled(plugin, bot, library.installed);
       const needsConsent = plugin.manifest?.source && !plugin.allowHostExecution;
       return <article key={plugin.sha256} className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginBadge icon={plugin.manifest?.icon} compact />
+        <PluginBadge icon={plugin.manifest?.icon ?? inferPluginServiceIcon(plugin.id, plugin.name.en, plugin.name.vi, ...plugin.requiresMcp)} compact />
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-semibold">{plugin.name[lang]} <small className="text-ink-secondary">v{plugin.version}</small></h3>
           <p className="text-xs text-ink-secondary">{needsConsent

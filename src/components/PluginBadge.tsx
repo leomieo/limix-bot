@@ -1,5 +1,6 @@
 import { ChartNoAxesColumn, SquarePlay, Headphones, Search, ShoppingBag, Workflow } from "lucide-react";
-import type { PluginIconKind } from "../../shared/plugin-hub";
+import { isPluginServiceIcon, pluginServiceIcons, type PluginIconKind } from "../../shared/plugin-hub";
+import { ServiceIcon } from "./ServiceIcon";
 import { PluginIcon } from "./PluginIcon";
 
 const designs = {
@@ -13,7 +14,12 @@ const designs = {
 } as const;
 
 export function PluginBadge({ icon = "plugin", compact = false }: { icon?: PluginIconKind; compact?: boolean }) {
-  const [Glyph, tone] = Object.hasOwn(designs, icon) ? designs[icon] : designs.plugin;
+  if (isPluginServiceIcon(icon)) {
+    return <span aria-hidden="true" data-plugin-icon={icon} className="shrink-0">
+      <ServiceIcon key={icon} card={{ ...pluginServiceIcons[icon], logo: null }} className={compact ? "size-8" : "size-10"} />
+    </span>;
+  }
+  const [Glyph, tone] = designs[icon];
   return (
     <span aria-hidden="true" data-plugin-icon={icon} className={`grid shrink-0 place-items-center rounded-xl ${compact ? "size-8" : "size-10"} ${tone}`}>
       <Glyph size={compact ? 17 : 21} strokeWidth={1.75} />

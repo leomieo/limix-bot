@@ -25,6 +25,7 @@ it("shows permissions before download and writes scope changes for the chosen te
     expect(host.querySelector('a[href*="limix-plugin-hub"]')).toBeNull();
     expect(button("Đồng bộ kho")).toBeDefined();
     expect(host.textContent).toContain("Kết nối MCP cần có · github");
+    expect(host.querySelector("[data-plugin-icon=github] img")?.getAttribute("src")).toContain("domain=github.com");
     api.mockResolvedValue({ ...model, installed: [{ ...row, instructions: "Workflow", teams: [], bots: {} }] });
     await act(async () => button("Tải về").click());
     expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({ action: "install", id: row.id, sha256: row.sha256 });
