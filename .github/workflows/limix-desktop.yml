@@ -50,6 +50,8 @@ jobs:
           node scripts/bench-process-sampler.mjs
           node scripts/verify-process-sampler.mjs
           node scripts/bench-tool-gateway.mjs
+      - name: Verify the hybrid plugin library on an isolated server
+        run: node node_modules/vitest/vitest.mjs run server/hybrid-plugin.e2e.test.ts server/hybrid-elicitation.e2e.test.ts server/plugin-hub-hybrid.test.ts server/mcp-skills.test.ts server/mcp-gate-tasks.test.ts server/plugin-passages.test.ts src/components/PluginLibrary.dom.test.ts
       - name: Verify channel replies and Cloud move menu
         run: node node_modules/vitest/vitest.mjs run src/components/MoveToMyCloud.dom.test.ts
       - name: Verify browsing and workspace backups

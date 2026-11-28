@@ -1,3 +1,17 @@
+Limix Bot 0.3.130
+
+## Tiếng Việt
+
+- Kho Plugin kết hợp hỗ trợ plugin cục bộ, Remote MCP và Hybrid. Soạn gói trong Plugin Studio, xem nội dung, duyệt và ghim phiên bản cho bot hoặc nhóm.
+- Khám phá Skills over MCP và kiểm tra SHA-256 trước khi nạp. Limix Bot hiển thị yêu cầu xác nhận MCP cần người dùng duyệt, kể cả ở chế độ Full Access.
+- Rust tăng tốc lấy mẫu tiến trình trên Windows và macOS, xử lý phản hồi văn bản lớn qua Tool Gateway và tra cứu lặp lại trong tài nguyên plugin.
+
+## English
+
+- The Hybrid Plugin Architecture library supports local, Remote MCP and hybrid plugins. Compose packages in Plugin Studio, inspect their content, approve and pin versions for bots or teams.
+- Discover Skills over MCP and verify SHA-256 before loading. Limix Bot presents MCP requests that require human confirmation, including in Full Access mode.
+- Rust accelerates process sampling on Windows and macOS, large text responses through Tool Gateway and repeated searches in plugin resources.
+
 Limix Bot 0.3.129
 
 ## Tiếng Việt
