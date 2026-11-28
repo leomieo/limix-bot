@@ -1,3 +1,15 @@
+Limix Bot 0.3.131
+
+## Tiếng Việt
+
+- Mở Kho plugin, Kết nối ứng dụng và Máy chủ MCP từ cùng một mục Plugin trên thanh bên. Biểu tượng Plugin có nét trắng trên nền xám đậm.
+- Mở Hồ sơ bot → Thư viện → Plugin của bot để gắn phiên bản đã cài, tắt riêng cho bot hoặc dùng thiết lập của nhóm.
+
+## English
+
+- Open the plugin library, app connections and MCP servers from one Plugin entry in the sidebar. The Plugin icon has a white stroke on a dark neutral background.
+- Open a bot’s profile and go to Library → Bot plugins to attach an installed version, disable it for that bot or inherit the team setting.
+
 Limix Bot 0.3.130
 
 ## Tiếng Việt
