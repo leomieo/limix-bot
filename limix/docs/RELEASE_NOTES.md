@@ -1,3 +1,15 @@
+Limix Bot 0.3.134
+
+## Tiếng Việt
+
+- Trong chat riêng, nhấn Tab hoặc bấm Dùng văn bản vừa soạn để đưa nội dung bot viết vào ô nhập và chỉnh sửa trước khi gửi.
+- Gemini (Antigravity) tạo lại tiến trình khi thông tin xác thực hoặc cấu hình MCP thay đổi, rồi khôi phục luồng với công cụ của lượt hiện tại.
+
+## English
+
+- In a direct chat, press Tab or click Use this draft to edit the bot's written response before sending it.
+- Gemini (Antigravity) starts a fresh process when MCP credentials or configuration change and resumes the thread with the current turn's tools.
+
 Limix Bot 0.3.133
 
 ## Tiếng Việt

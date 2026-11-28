@@ -1212,7 +1212,7 @@ describe("Antigravity driver over shared ACP", () => {
     });
   });
 
-  it("runs each turn of a pooled, resumed session under that turn's own permission mode", async () => {
+  it("resumes with the current turn’s MCP credentials and permission mode", async () => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
@@ -1252,17 +1252,18 @@ describe("Antigravity driver over shared ACP", () => {
         approvalMode,
         model: "gemini-3.8-flash-high",
         cwd: fake.directory,
-          // The harness mints fresh MCP credentials every turn, so later turns resume on the pooled process.
         ...(index ? { resumeCursor: "fake-acp-session" } : {}),
         integrations: { agents: { command: "agents-mcp", args: [], env: { TOKEN: `turn-${index}` } } },
       });
       expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
       expect(promptModes()).toHaveLength(index + 1);
       expect([approvalMode, promptModes().at(-1)]).toEqual([approvalMode, native]);
+      if (index) {
+        expect(JSON.parse(readFileSync(rpcDump, "utf8"))).toContain("session/resume");
+        expect(readFileSync(`${dump}.mcp.json`, "utf8")).toContain(`"turn-${index}"`);
+      }
     }
-    expect(Number(readFileSync(launches, "utf8"))).toBe(1);
-    expect((JSON.parse(readFileSync(rpcDump, "utf8")) as string[]).filter((method) => method === "session/resume"))
-      .toHaveLength(sequence.length - 1);
+    expect(Number(readFileSync(launches, "utf8"))).toBe(sequence.length);
   });
 
   it.each(["empty", "error"] as const)(
