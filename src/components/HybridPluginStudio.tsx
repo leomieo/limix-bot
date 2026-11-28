@@ -84,7 +84,7 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
     const components = Object.fromEntries(Object.keys(textKinds).map(key => [key, kind === "remote-mcp" ? [] : parts.filter(p => p.kind === key).map(({name, description, content}) => ({name, description, content}))]));
     const mcpServers = kind === "local" ? [] : selectedServers;
     const tools = selectedTools.filter(tool => mcpServers.some(server => toolsByServer[server]?.includes(tool)));
-    const icon = inferPluginIcon([field("id"), field("nameEn"), field("nameVi"), field("descriptionEn"), field("descriptionVi")].join(" "));
+    const icon = inferPluginIcon(field("nameVi"), field("nameEn"), field("id"), field("descriptionVi"), field("descriptionEn"));
     setRaw(JSON.stringify({ icon, schemaVersion: "1.0.0", id: field("id"), version: field("version"), name: { en: field("nameEn"), vi: field("nameVi") }, description: { en: field("descriptionEn"), vi: field("descriptionVi") }, type: kind, license: field("license"), localization: { core: "en", interface: "vi" }, components: { ...components, mcpServers, tools } }, null, 2));
     setMode("json");
     setError("");

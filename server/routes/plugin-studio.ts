@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inferPluginIcon, pluginIconKinds } from "../../shared/plugin-hub.ts";
+import { inferPluginIcon } from "../../shared/plugin-hub.ts";
 import { manifestSchema } from "../hybrid-plugin-manifest.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -25,16 +25,19 @@ export function createPluginStudio(generate: (botId:string,prompt:string,signal:
         "Draft a Limix Bot plugin manifest. Return one JSON object. Produce text components only. Never include shell code, credentials or new permissions.",
         'Schema: {schemaVersion:"1.0.0",id:"kebab-case",version:"1.0.0",type:"local"|"hybrid",license:"UNLICENSED",name:{en,vi},description:{en,vi},localization:{core:"en",interface:"vi"},components:{skills:[{name,description,content}],resources:[],frameworks:[],guardrails:[],mcpServers:[],tools:[]}}.',
         "Each skill content is an English SKILL.md beginning with YAML frontmatter with its exact name and English description, then workflow instructions. Include its Vietnamese display name and description in the package labels. Only reference servers selected below. Do not invent tool identifiers.",
-        "Choose an icon for the primary purpose of the plugin. Return the icon as a string from: " + pluginIconKinds.join(", ") + ".",
+        "Leave the icon field unset. Limix Bot assigns it locally.",
         JSON.stringify({description,allowedServers:servers}),
       ].join("\n");
       const raw = await generate(botId,prompt,abort.signal);
       if (!raw) return json(res,503,{error:"No text-generation engine is available for this bot"});
       const candidate = raw.trim().replace(/^\x60\x60\x60(?:json)?\s*\n/i,"").replace(/\n\x60\x60\x60$/,"");
       if (Buffer.byteLength(candidate)>512*1024) throw Error();
-      const manifest=manifestSchema.parse(JSON.parse(candidate));
+      const draft: unknown = JSON.parse(candidate);
+      if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw Error();
+      const { icon: _generatedIcon, ...fields } = draft as Record<string, unknown>;
+      const manifest = manifestSchema.parse(fields);
       if (manifest.source || manifest.components.mcpServers.some(s=>!servers.includes(s))) throw Error();
-      const icon = manifest.icon ?? inferPluginIcon([manifest.id, manifest.name.en, manifest.name.vi, description].join(" "));
+      const icon = inferPluginIcon(description, manifest.name.vi, manifest.name.en, manifest.id);
       return json(res,200,{manifest:{...manifest,icon}});
     } catch { return json(res,422,{error:"The engine could not produce a valid draft"}); }
     finally {busy.delete(botId);}

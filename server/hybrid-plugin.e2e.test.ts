@@ -10,7 +10,7 @@ import { discoverMcpSkills, previewMcpSkill } from "./mcp-skills.ts";
 it("reviews and pins plugin content, reads it through a bot turn, and revokes a scoped stdio client", async () => {
   const scratch = mkdtempSync(join(tmpdir(),"limix-plugin-turn-"));
   const draftRoutes = join(scratch,"text-routes.json");
-  writeFileSync(draftRoutes,JSON.stringify({"Draft a Limix Bot plugin manifest":readFileSync(resolve("examples/hybrid-plugin/local-research.json"),"utf8")}));
+  writeFileSync(draftRoutes,JSON.stringify({"Draft a Limix Bot plugin manifest":JSON.stringify({ ...JSON.parse(readFileSync(resolve("examples/hybrid-plugin/local-research.json"),"utf8")), icon:"support" })}));
   const harness = process.env.LIMIX_VERIFY_PLUGIN_BUNDLE === "1" ? resolve("dist-server/index.js") : undefined;
   const fixture = await launchVerificationServer({FAKE_CLAUDE_TEXT_ROUTES:draftRoutes,FAKE_CLAUDE_MODE:"slow",FAKE_CLAUDE_SLOW_FINISH_GATE:join(scratch,"finish")}, undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, harness);
   const base = fixture.info.url, dir = fixture.info.dataDir, endpoint = "/api/limix/plugins";

@@ -20,14 +20,21 @@ export interface PluginContent {
 export const pluginIconKinds = ["video", "research", "support", "commerce", "data", "automation", "plugin"] as const;
 export type PluginIconKind = typeof pluginIconKinds[number];
 
-export function inferPluginIcon(name: string): PluginIconKind {
-  const words = name.toLowerCase();
-  if (/youtube|video|phim|dựng|cinema/.test(words)) return "video";
-  if (/support|helpdesk|hỗ trợ|chăm sóc/.test(words)) return "support";
-  if (/commerce|shop|sales|bán hàng|đơn hàng/.test(words)) return "commerce";
-  if (/research|search|nghiên cứu|tìm kiếm/.test(words)) return "research";
-  if (/analytics|database|data|dữ liệu|thống kê/.test(words)) return "data";
-  if (/automation|workflow|tự động|quy trình/.test(words)) return "automation";
+const pluginIconRules: ReadonlyArray<readonly [PluginIconKind, RegExp]> = [
+  ["video", /\b(?:youtube|video|film|cinema|livestream|phim)\b|dựng phim|dựng clip/u],
+  ["support", /\b(?:support|helpdesk)\b|hỗ trợ|chăm sóc/u],
+  ["commerce", /\b(?:commerce|shop|store|sales|orders?)\b|bán hàng|đơn hàng|thương mại/u],
+  ["data", /\b(?:analytics|database|dashboard|reporting|data)\b|dữ liệu|thống kê|báo cáo/u],
+  ["research", /\b(?:research|search|lookup)\b|nghiên cứu|tìm kiếm|tra cứu/u],
+  ["automation", /\b(?:automation|workflow|pipeline|scheduler)\b|tự động|quy trình|lập lịch/u],
+];
+
+export function inferPluginIcon(...labels: string[]): PluginIconKind {
+  for (const label of labels) {
+    const words = label.normalize("NFC").toLowerCase();
+    const match = pluginIconRules.find(([, pattern]) => pattern.test(words));
+    if (match) return match[0];
+  }
   return "plugin";
 }
 

@@ -7,7 +7,7 @@ description: Build reusable AI Bot templates and safe draft BotSpec configuratio
 
 ## English Core
 
-When drafting a Hybrid Plugin manifest for Limix Bot, include an `icon` that reflects the plugin’s primary purpose. Use one of `video`, `research`, `support`, `commerce`, `data`, `automation`, or `plugin`. The host renders this value as a bundled icon. Preserve the exact value when exporting the manifest.
+When drafting a Hybrid Plugin manifest in Plugin Studio, leave icon selection to the host. The user can pick a bundled icon during review. Preserve the selected `icon` when exporting a manifest.
 
 In the Limix assistant, use the bundled limix-bot-factory MCP tools for template discovery, draft creation, validation, planning, evaluation, policy simulation and Hybrid skill authoring. Tell the user what was drafted and what still needs review. Use the bundled CLI for botpack export. Never claim a draft is an installed bot. Respond in the user's language.
 

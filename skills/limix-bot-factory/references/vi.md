@@ -4,7 +4,7 @@
 
 ## Mục đích
 
-Khi tạo gói trong Plugin Studio, bot chọn biểu tượng phù hợp với mục đích của plugin. Bạn có thể xem và đổi biểu tượng trước khi gửi duyệt. Biểu tượng đi cùng manifest khi xuất hoặc nhập gói.
+Khi tạo gói trong Plugin Studio, Limix Bot chọn biểu tượng và màu theo nhóm chức năng bằng bảng quy tắc có sẵn. Bạn có thể xem và đổi biểu tượng trước khi gửi duyệt. Biểu tượng đi cùng manifest khi xuất hoặc nhập gói.
 
 Dùng Limix Bot Factory để tạo **Bot Mẫu** và các Skill đi kèm từ mô tả bằng ngôn ngữ tự nhiên. Bot có thể trò chuyện với khách bằng tiếng Việt, trong khi cấu trúc kỹ thuật, tên tool và quy tắc thao tác được giữ bằng tiếng Anh.
 
