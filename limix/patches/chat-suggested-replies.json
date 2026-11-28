@@ -9,8 +9,16 @@
       "after": "  const messages = group ? group.messages : bot ? visibleMessages(bot) : [];\n  const approvals = pendingApprovals(messages);\n  const latest = lastNonReceipt(messages);"
     },
     {
+      "before": "  const goal = !group?.dm",
+      "after": "  const canUseDocument = bot && !group && !busy && !locked && !approval && !recording && !replyTo\n    && !text && !attachments.length && !failedSends.length && channelMode === \"chat\"\n    && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text?.trim();\n  const writingRequest = canUseDocument && messages.findLast(message => message.role === \"user\" && message.kind === \"text\")?.text;\n  const documentText = writingRequest && /(?:soạn|viết|văn bản|bản nháp|đề xuất|bức thư|báo cáo|kế hoạch|\\b(?:draft|write|compose|rewrite|proposal|report|letter|email)\\b)/iu.test(writingRequest)\n    ? latest?.text : undefined;\n  const useDocument = () => {\n    if (!documentText) return;\n    editText(documentText);\n    inputRef.current?.focus();\n  };\n  const goal = !group?.dm"
+    },
+    {
       "before": "        {failedSends.map((failed) => (",
-      "after": "        {bot && !group && !busy && !locked && !approval && !recording && !replyTo && !text && !attachments.length && !failedSends.length && channelMode === \"chat\" && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text?.trim() && (\n          <div role=\"group\" aria-label={lx(\"Gợi ý trả lời\", \"Suggested replies\")} className=\"mb-2 flex gap-2 overflow-x-auto\">\n            {[\n              latest.text.includes(\"```\")\n                ? lx(\"Hướng dẫn tôi chạy đoạn mã này.\", \"Show me how to run this code.\")\n                : lx(\"Cho tôi một ví dụ cụ thể.\", \"Give me a concrete example.\"),\n              lx(\"Bước tiếp theo là gì?\", \"What should I do next?\"),\n            ].map(prompt => (\n              <button key={prompt} type=\"button\" className=\"shrink-0 rounded-full border border-hairline/60 bg-panel px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink\"\n                onClick={() => { editText(prompt); inputRef.current?.focus(); }}>\n                {prompt}\n              </button>\n            ))}\n          </div>\n        )}\n        {failedSends.map((failed) => ("
+      "after": "        {documentText && (\n          <button type=\"button\" onClick={useDocument} aria-keyshortcuts=\"Tab\"\n            className=\"mb-2 flex max-w-full items-center gap-2 rounded-lg border border-hairline/60 bg-panel px-3 py-2 text-[13px] text-ink hover:bg-raised\">\n            {lx(\"Dùng văn bản vừa soạn\", \"Use this draft\")}\n            <kbd aria-hidden=\"true\" className=\"rounded border border-hairline px-1 text-xs text-ink-secondary\">Tab</kbd>\n          </button>\n        )}\n        {failedSends.map((failed) => ("
+    },
+    {
+      "before": "            if (onClearReply && escapeCancelsReply",
+      "after": "            if (documentText && e.key === \"Tab\" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {\n              e.preventDefault();\n              useDocument();\n              return;\n            }\n            if (onClearReply && escapeCancelsReply"
     }
   ]
 }

@@ -417,13 +417,21 @@ describe("the Advanced composer", () => {
   });
 });
 
-it("fills an editable draft when a suggested reply is selected", () => {
-  render({ bot: { ...bot, messages: [{ id: "answer", role: "bot", kind: "text", text: "An example answer", at: 1 }] } });
-  const choice = container.querySelector<HTMLButtonElement>('[aria-label="Suggested replies"] button');
-  expect(choice?.textContent).toBe("Give me a concrete example.");
-  click(choice);
-  expect(container.querySelector("textarea")?.value).toBe("Give me a concrete example.");
-  expect(document.activeElement).toBe(container.querySelector("textarea"));
-  expect(container.querySelector('[aria-label="Suggested replies"]')).toBeNull();
+it("accepts a written document with Tab for editing without sending", () => {
+  const content = "Proposal\n\nUpdate the release notes.";
+  render({ bot: { ...bot, messages: [
+    { id: "request", role: "user", kind: "text", text: "Soạn đề xuất cập nhật", at: 1 },
+    { id: "answer", role: "bot", kind: "text", text: content, at: 2 },
+  ] } });
+  const field = container.querySelector("textarea")!;
+  const press = (shiftKey: boolean) => {
+    const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+    flushSync(() => { field.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  expect(press(true)).toBe(false);
+  expect(press(false)).toBe(true);
+  expect(field.value).toBe(content);
+  expect(press(false)).toBe(false);
   expect(fixture.dispatch).not.toHaveBeenCalled();
 });

@@ -687,6 +687,17 @@ export function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
+  const canUseDocument = bot && !group && !busy && !locked && !approval && !recording && !replyTo
+    && !text && !attachments.length && !failedSends.length && channelMode === "chat"
+    && latest?.role === "bot" && latest.kind === "text" && latest.text?.trim();
+  const writingRequest = canUseDocument && messages.findLast(message => message.role === "user" && message.kind === "text")?.text;
+  const documentText = writingRequest && /(?:soạn|viết|văn bản|bản nháp|đề xuất|bức thư|báo cáo|kế hoạch|\b(?:draft|write|compose|rewrite|proposal|report|letter|email)\b)/iu.test(writingRequest)
+    ? latest?.text : undefined;
+  const useDocument = () => {
+    if (!documentText) return;
+    editText(documentText);
+    inputRef.current?.focus();
+  };
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return (
@@ -697,20 +708,12 @@ export function Composer({
         </div>
       )}
       <div className="pointer-events-auto relative w-full">
-        {bot && !group && !busy && !locked && !approval && !recording && !replyTo && !text && !attachments.length && !failedSends.length && channelMode === "chat" && latest?.role === "bot" && latest.kind === "text" && latest.text?.trim() && (
-          <div role="group" aria-label={lx("Gợi ý trả lời", "Suggested replies")} className="mb-2 flex gap-2 overflow-x-auto">
-            {[
-              latest.text.includes("```")
-                ? lx("Hướng dẫn tôi chạy đoạn mã này.", "Show me how to run this code.")
-                : lx("Cho tôi một ví dụ cụ thể.", "Give me a concrete example."),
-              lx("Bước tiếp theo là gì?", "What should I do next?"),
-            ].map(prompt => (
-              <button key={prompt} type="button" className="shrink-0 rounded-full border border-hairline/60 bg-panel px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink"
-                onClick={() => { editText(prompt); inputRef.current?.focus(); }}>
-                {prompt}
-              </button>
-            ))}
-          </div>
+        {documentText && (
+          <button type="button" onClick={useDocument} aria-keyshortcuts="Tab"
+            className="mb-2 flex max-w-full items-center gap-2 rounded-lg border border-hairline/60 bg-panel px-3 py-2 text-[13px] text-ink hover:bg-raised">
+            {lx("Dùng văn bản vừa soạn", "Use this draft")}
+            <kbd aria-hidden="true" className="rounded border border-hairline px-1 text-xs text-ink-secondary">Tab</kbd>
+          </button>
         )}
         {failedSends.map((failed) => (
           <div
@@ -911,6 +914,11 @@ export function Composer({
                 setDismissedAt(mention?.start ?? null);
                 return;
               }
+            }
+            if (documentText && e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              e.preventDefault();
+              useDocument();
+              return;
             }
             if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
               e.preventDefault();
