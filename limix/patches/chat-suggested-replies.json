@@ -1,0 +1,16 @@
+{
+  "src/components/Composer.tsx": [
+    {
+      "before": "import { randomUuid }",
+      "after": "import { lx } from \"@/lib/limix-text\";\nimport { lastNonReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
+    },
+    {
+      "before": "  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);",
+      "after": "  const messages = group ? group.messages : bot ? visibleMessages(bot) : [];\n  const approvals = pendingApprovals(messages);\n  const latest = lastNonReceipt(messages);"
+    },
+    {
+      "before": "        {failedSends.map((failed) => (",
+      "after": "        {bot && !group && !busy && !locked && !approval && !recording && !replyTo && !text && !attachments.length && !failedSends.length && channelMode === \"chat\" && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text?.trim() && (\n          <div role=\"group\" aria-label={lx(\"Gợi ý trả lời\", \"Suggested replies\")} className=\"mb-2 flex gap-2 overflow-x-auto\">\n            {[\n              latest.text.includes(\"```\")\n                ? lx(\"Hướng dẫn tôi chạy đoạn mã này.\", \"Show me how to run this code.\")\n                : lx(\"Cho tôi một ví dụ cụ thể.\", \"Give me a concrete example.\"),\n              lx(\"Bước tiếp theo là gì?\", \"What should I do next?\"),\n            ].map(prompt => (\n              <button key={prompt} type=\"button\" className=\"shrink-0 rounded-full border border-hairline/60 bg-panel px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink\"\n                onClick={() => { editText(prompt); inputRef.current?.focus(); }}>\n                {prompt}\n              </button>\n            ))}\n          </div>\n        )}\n        {failedSends.map((failed) => ("
+    }
+  ]
+}

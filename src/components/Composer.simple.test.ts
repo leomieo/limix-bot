@@ -416,3 +416,14 @@ describe("the Advanced composer", () => {
     });
   });
 });
+
+it("fills an editable draft when a suggested reply is selected", () => {
+  render({ bot: { ...bot, messages: [{ id: "answer", role: "bot", kind: "text", text: "An example answer", at: 1 }] } });
+  const choice = container.querySelector<HTMLButtonElement>('[aria-label="Suggested replies"] button');
+  expect(choice?.textContent).toBe("Give me a concrete example.");
+  click(choice);
+  expect(container.querySelector("textarea")?.value).toBe("Give me a concrete example.");
+  expect(document.activeElement).toBe(container.querySelector("textarea"));
+  expect(container.querySelector('[aria-label="Suggested replies"]')).toBeNull();
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+});

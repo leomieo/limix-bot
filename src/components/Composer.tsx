@@ -96,6 +96,8 @@ import {
   type ComposerSlashCommand,
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
+import { lx } from "@/lib/limix-text";
+import { lastNonReceipt } from "@/lib/receipts";
 import { randomUuid } from "@/lib/random-uuid";
 
 const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
@@ -150,7 +152,9 @@ export function Composer({
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
   const composerTask = profile?.tasks?.find((task) => task.threadId === threadId);
   // Visible branch only: an approval left on an abandoned branch must not block the composer.
-  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);
+  const messages = group ? group.messages : bot ? visibleMessages(bot) : [];
+  const approvals = pendingApprovals(messages);
+  const latest = lastNonReceipt(messages);
   const approval = approvals[0];
   // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
   const blocking = Boolean(approval && !approval.message.card?.computerAsk);
@@ -693,6 +697,21 @@ export function Composer({
         </div>
       )}
       <div className="pointer-events-auto relative w-full">
+        {bot && !group && !busy && !locked && !approval && !recording && !replyTo && !text && !attachments.length && !failedSends.length && channelMode === "chat" && latest?.role === "bot" && latest.kind === "text" && latest.text?.trim() && (
+          <div role="group" aria-label={lx("Gợi ý trả lời", "Suggested replies")} className="mb-2 flex gap-2 overflow-x-auto">
+            {[
+              latest.text.includes("```")
+                ? lx("Hướng dẫn tôi chạy đoạn mã này.", "Show me how to run this code.")
+                : lx("Cho tôi một ví dụ cụ thể.", "Give me a concrete example."),
+              lx("Bước tiếp theo là gì?", "What should I do next?"),
+            ].map(prompt => (
+              <button key={prompt} type="button" className="shrink-0 rounded-full border border-hairline/60 bg-panel px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink"
+                onClick={() => { editText(prompt); inputRef.current?.focus(); }}>
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
         {failedSends.map((failed) => (
           <div
             key={failed.id}
