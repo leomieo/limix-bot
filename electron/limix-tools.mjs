@@ -154,6 +154,9 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
   };
   const installed = async (id) => Boolean(await locate(id));
 
+  const installerRequirement = req => req.kind === "bin" && req.name === "hypit"
+    ? { ...req, kind: "npm", name: "@hypit/hypit", installScope: "tool" } : req;
+
   const state = async ({ rescanPath = false } = {}) => {
     if (rescanPath || freshPath.length === 0) await rescan();
     const items = [];
@@ -162,7 +165,12 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
       const found = await locate(tool.id);
       items.push({ ...tool, installable: process.platform === "win32" && Boolean(python) || process.platform === "darwin" && tool.id === "docker", ...(process.platform === "darwin" && tool.id === "docker" ? { why: lxm("Tải Docker Desktop chính thức đúng chip Mac và mở bộ cài. Kéo Docker vào Applications rồi mở Docker để hoàn tất; macOS có thể hỏi cấp quyền. Quét lại sau khi cài.", "Downloads the official Docker Desktop installer for this Mac and opens it. Drag Docker into Applications, then open Docker to finish; macOS may request permission. Scan again after installation.") } : {}), needs: tool.needs ?? [], installed: Boolean(found), source: found?.from ?? null, where: found?.where ?? null, job: job ?? null });
     }
-    const report = skillScan ? { ...skillScan, requirements: skillScan.requirements?.map((req) => ({ ...req, id: skillRequirementId(req), installable: Boolean(skillPackageSpec(req) || skillBaseTool(req)), packages: skillPackageSpec(req) || skillBaseTool(req) ? skillInstallPackages(req) : [], job: requirementJobs.get(skillRequirementId(req)) ?? null })) } : null;
+    const report = skillScan ? { ...skillScan, requirements: skillScan.requirements?.map((row) => {
+      const req = installerRequirement(row);
+      const id = skillRequirementId(row);
+      const installable = Boolean(skillPackageSpec(req) || skillBaseTool(req));
+      return { ...row, installScope: req.installScope, id, installable, packages: installable ? skillInstallPackages(req) : [], job: requirementJobs.get(id) ?? null };
+    }) } : null;
     return { supported: process.platform === "win32" && Boolean(python), items, skillScan: report };
   };
 
@@ -339,10 +347,10 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
     if (!tool || seen.has(id)) return;
     if (process.platform !== "win32" && !(process.platform === "darwin" && id === "docker")) throw new Error("Automatic installation is unavailable for this tool on this OS");
     seen.add(id);
-    for (const need of tool.needs ?? []) if (!(await installed(need))) await installOne(need, seen);
-    if (await installed(id)) return;
+    if (await installed(id)) { jobs.delete(id); return; }
     set(id, { status: "working", step: lxm("Chuẩn bị", "Preparing"), progress: null, message: null });
     try {
+      for (const need of tool.needs ?? []) if (!(await installed(need))) await installOne(need, seen);
       await installers[id]();
       if (!(process.platform === "darwin" && id === "docker")) jobs.delete(id);
       log(`limix tools: installed ${id}`);
@@ -393,10 +401,15 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
     return state();
   };
   const installRequirement = async (id, project) => {
-    const req = skillScan?.requirements?.find((row) => skillRequirementId(row) === id);
+    const row = skillScan?.requirements?.find((row) => skillRequirementId(row) === id);
+    const req = row && installerRequirement(row);
     if (!req || !(skillPackageSpec(req) || skillBaseTool(req))) throw new Error(lxm("Hãy quét lại và chọn gói hợp lệ.", "Scan again and select a valid package."));
     if (req.installScope === "tool" || skillBaseTool(req)) {
       project = path.join(p.tools, "npm-tools");
+      await fsp.mkdir(project, { recursive: true });
+    }
+    if (project === "limix:skill-bundle") {
+      project = path.join(p.tools, "skill-bundles", crypto.createHash("sha256").update(req.directory).digest("hex"));
       await fsp.mkdir(project, { recursive: true });
     }
     if (typeof project !== "string" || !path.isAbsolute(project)) throw new Error(lxm("Chọn thư mục dự án cần cài.", "Choose the project folder to install into."));
@@ -412,6 +425,7 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
         const baseTool = skillBaseTool(req);
         if (baseTool) {
           await installOne(baseTool);
+          await scan();
           requirementJobs.set(id, { status: "done", project: cwd });
           return;
         }
@@ -424,17 +438,18 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
           node = (await locate("node"))?.where;
           npmCli = node && [path.join(path.dirname(node), "node_modules/npm/bin/npm-cli.js"), path.join(path.dirname(node), "../lib/node_modules/npm/bin/npm-cli.js")].find(fs.existsSync);
           if (!npmCli) {
-            await installers.node();
+            try { await installers.node(); } finally { jobs.delete("node"); }
             node = path.join(p.node, exe("node"));
             npmCli = path.join(p.node, "node_modules/npm/bin/npm-cli.js");
           }
         }
         await installSkillPackage({ requirement: req, project: cwd, node, npmCli, python: python ?? findOnSystem("python") ?? findOnSystem("python3"), run: (command, args, options) => run(command, args, { PATH: [node && path.dirname(node), runtime.OMB_EXTRA_PATH, process.env.PATH].filter(Boolean).join(path.delimiter) }, options) });
+        await scan();
         requirementJobs.set(id, { status: "done", project: cwd });
       } catch (error) {
         requirementJobs.set(id, { status: "error", project: cwd, message: error instanceof Error ? error.message : String(error) });
       }
-      finally { await scan(); }
+
     }).catch((error) => { requirementJobs.set(id, { status: "error", project: cwd, message: String(error) }); });
     return state();
   };
@@ -442,9 +457,10 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
     if (!Array.isArray(ids) || ids.length > 200) throw new Error("Invalid requirements list");
     const planned = new Set();
     for (const id of new Set(ids)) {
-      const req = skillScan?.requirements?.find((row) => skillRequirementId(row) === id);
+      const row = skillScan?.requirements?.find((row) => skillRequirementId(row) === id);
+      const req = row && installerRequirement(row);
       if (!req) throw new Error("Scan again before installing requirements");
-      const key = JSON.stringify([req.kind, skillInstallPackages(req).sort()]);
+      const key = JSON.stringify([req.installScope, req.kind, skillInstallPackages(req).sort()]);
       if (planned.has(key)) continue;
       planned.add(key);
       await installRequirement(id, project);

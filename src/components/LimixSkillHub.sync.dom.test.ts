@@ -75,3 +75,37 @@ it("sorts by popularity or catalog date and combines topic, stars and inclusive 
     vi.unstubAllGlobals();
   }
 });
+
+it("downloads the verified bundle, imports MCP and queues only this skill's missing packages", async () => {
+  setLocale("en");
+  const skill = { id: "sample", name: "sample", grade: "recommended", description: "Fixture", tags: [], dependencies: [], permissions: { mcp: true }, source: {}, compatibility: { runtimes: [] }, notes: [], security_status: "clean" };
+  const mcp = JSON.stringify({ mcpServers: { sample: { command: "sample" } } });
+  const fetch = vi.fn(async (path: string) => Response.json(path.endsWith("/install")
+    ? { bundle: { directory: "/library/sample", mcp: [mcp] } } : { skills: [skill], settings: {} }));
+  vi.stubGlobal("fetch", fetch);
+  const requirements = ["sample", "other"].map(id => ({ id, name: id, skill: id, directory: "/library/" + id, installable: true, status: "missing", optional: true, kind: "npm" }));
+  const snapshot = { supported: true, items: [], skillScan: { requirements } };
+  const installRequirements = vi.fn().mockResolvedValue(snapshot);
+  const original = Object.getOwnPropertyDescriptor(window, "ogb");
+  Object.defineProperty(window, "ogb", { configurable: true, value: { limixTools: { scan: async () => snapshot, installRequirements } } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(LimixSkillHub)));
+    const install = () => [...host.querySelectorAll("button")].find(node => node.textContent === "Install bundle");
+    await vi.waitFor(() => expect(install()).toBeDefined());
+    flushSync(() => install()!.click());
+    await vi.waitFor(() => expect(installRequirements).toHaveBeenCalledWith(["sample"], "limix:skill-bundle"));
+    expect(fetch).toHaveBeenCalledWith("/api/limix/hub/install", expect.objectContaining({ body: JSON.stringify({ id: "sample", allowTools: true }) }));
+    expect(fetch).toHaveBeenCalledWith("/api/mcp/servers/import", expect.objectContaining({ body: JSON.stringify({ json: mcp }) }));
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("sample"));
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("other");
+  } finally {
+    flushSync(() => root.unmount());
+    host.remove();
+    if (original) Object.defineProperty(window, "ogb", original);
+    else Reflect.deleteProperty(window, "ogb");
+    vi.unstubAllGlobals();
+  }
+});

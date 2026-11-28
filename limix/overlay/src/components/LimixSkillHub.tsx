@@ -54,6 +54,7 @@ export function LimixSkillHub() {
   const [minStars, setMinStars] = useState("");
   const [from, setFrom] = useState("");
   const [until, setUntil] = useState("");
+  const [bundleDirectory, setBundleDirectory] = useState<string>();
   const [toolsOpen, setToolsOpen] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -108,6 +109,32 @@ export function LimixSkillHub() {
     review: "bg-amber-500/15 text-amber-500", rejected: "bg-danger/15 text-danger",
   };
   const chip = "rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[11px] text-ink-secondary";
+  const installBundle = (skill: HubSkill) => run(skill.id, async () => {
+    const result = await call<{ bundle: { directory: string; mcp: string[] } }>("/api/limix/hub/install", { id: skill.id, allowTools: true });
+    const issues: string[] = [];
+    if (skill.permissions.mcp && !result.bundle.mcp.length) {
+      issues.push(lx("Nguồn khai báo MCP nhưng gói tải về thiếu tệp cấu hình máy chủ. Xem phần thiết lập MCP của kỹ năng.", "The source declares MCP but the download contains no server configuration. Check the skill’s MCP setup instructions."));
+    }
+    for (const config of result.bundle.mcp) {
+      try { await call("/api/mcp/servers/import", { json: config }); }
+      catch (cause) { issues.push(cause instanceof Error ? cause.message : String(cause)); }
+    }
+    const tools = limixTools();
+    if (tools?.scan && tools.installRequirements) {
+      const snapshot = await tools.scan();
+      if (snapshot.skillScan?.error) throw new Error(snapshot.skillScan.error);
+      const rows = snapshot.skillScan?.requirements?.filter(row => row.directory === result.bundle.directory) ?? [];
+      const ids = rows.flatMap(row => row.status === "missing" && row.installable && row.id ? [row.id] : []);
+      const runtimes = skill.compatibility.runtimes.flatMap(runtime => snapshot.items.some(item => item.id === runtime.installerId && !item.installed && item.installable) ? [runtime.installerId!] : []);
+      if (runtimes.length) await tools.install(runtimes);
+      if (snapshot.supported && ids.length) await tools.installRequirements(ids, "limix:skill-bundle");
+      setBundleDirectory(result.bundle.directory);
+      setToolsOpen(true);
+    } else {
+      issues.push(lx("Đã tải tệp kỹ năng. Mở Limix Bot Desktop để cài các công cụ trên máy.", "Skill files downloaded. Open Limix Bot Desktop to install host tools."));
+    }
+    if (issues.length) throw new Error(issues.join("\n"));
+  });
   const installRisky = (s: HubSkill) => {
     if (!window.confirm(lx(`CẢNH BÁO: "${s.name}" bị cách ly vì ${s.risky ?? "có dấu hiệu nguy hiểm"}\n\nKhông khuyến khích cài. Kỹ năng này có thể chứa mã độc hoặc lệnh nguy hiểm. Chỉ cài nếu bạn hiểu rõ và tin tưởng nguồn ${s.source.repository ?? "này"}.\n\nVẫn cài đặt (kỹ năng sẽ ở trạng thái tắt)?`,
       `WARNING: "${s.name}" is quarantined because ${s.risky ?? "it looks dangerous"}\n\nInstalling is not recommended. This skill may contain malware or dangerous commands. Only install it if you understand the risk and trust ${s.source.repository ?? "the source"}.\n\nInstall anyway (the skill will stay switched off)?`))) return;
@@ -158,21 +185,7 @@ export function LimixSkillHub() {
                 </button>
                 {guide === s.id && (
                   <ol className="mt-2 list-decimal space-y-1.5 pl-4">
-                    <li>{lx(<><b className="text-ink">Cài kỹ năng:</b> bấm "Cài đặt". Mặc định chỉ lấy phần hướng dẫn (SKILL.md). Kỹ năng được tải từ GitHub và kiểm tra SHA-256 từng file.</>, <><b className="text-ink">Install the skill:</b> press "Install". By default only the instructions (SKILL.md) are taken. The skill is downloaded from GitHub and every file is checked with SHA-256.</>)}</li>
-                    {s.compatibility.runtimes.length > 0 && (
-                      <li>
-                        <b className="text-ink">{lx("Chuẩn bị máy", "Prepare this computer")}:</b> {lx("kỹ năng cần", "the skill needs")} {s.compatibility.runtimes.map((r) => r.name).join(", ")}.
-                        {s.compatibility.runtimes.filter((r) => r.installerId).length > 0 && (<> {lx("Limix Bot cài được", "Limix Bot can install")}: {s.compatibility.runtimes.filter((r) => r.installerId).map((r) => r.name).join(", ")}. </>)}
-                        {s.compatibility.runtimes.some((r) => !r.installerId) && (<> {lx("Phải cài tay", "Install by hand")}: {s.compatibility.runtimes.filter((r) => !r.installerId).map((r) => r.name).join(", ")} ({lx('Python: tải từ python.org, tick "Add python.exe to PATH"', 'Python: download from python.org, tick "Add python.exe to PATH"')}). </>)}
-                        {limixTools() && <button type="button" className="ml-1 text-ink underline" onClick={() => setToolsOpen(true)}>{lx('Mở "Công cụ cho kỹ năng"', 'Open "Tools for skills"')}</button>}
-                      </li>
-                    )}
-                    {s.permissions.runs_code && (
-                      <li>{lx(<><b className="text-ink">Cài phần script:</b> bấm "Cài đặt kèm tool". Các file script nằm trong thư mục kỹ năng và bot có thể chạy chúng. Chỉ làm khi bạn tin nguồn {s.source.repository ?? "này"} (đã quét: {SECURITY(s.security_status) ?? s.security_status}).</>, <><b className="text-ink">Install the scripts:</b> press "Install with tools". The script files go in the skill folder and the bot can run them. Only do this if you trust {s.source.repository ?? "the source"} (scanned: {SECURITY(s.security_status) ?? s.security_status}).</>)}</li>
-                    )}
-                    {s.permissions.mcp && (
-                      <li>{lx(<><b className="text-ink">MCP:</b> file cấu hình MCP chỉ được chép vào thư mục kỹ năng, không tự bật. Muốn dùng, thêm máy chủ MCP ở Cài đặt rồi bật.</>, <><b className="text-ink">MCP:</b> the MCP config file is only copied into the skill folder and is not switched on. To use it, add the MCP server in Settings and turn it on.</>)}</li>
-                    )}
+                    <li>{lx("Cài trọn bộ tải các tệp đã xác minh, nhập cấu hình MCP và cài công cụ theo kỹ năng. Kiểm tra các mục cần tài khoản hoặc thiết lập riêng trong cửa sổ công cụ.", "Install bundle downloads verified files, imports MCP configurations and installs skill dependencies. Review any account or manual setup in the tools window.")}</li>
                     <li>{lx(<><b className="text-ink">Bật:</b> sau khi cài, gạt công tắc "Đang tắt" sang bật, rồi mở cài đặt của bot → Kỹ năng để thêm.</>, <><b className="text-ink">Switch on:</b> after installing, flip the "Off" switch to on, then add it in the bot’s Settings → Skills.</>)}</li>
                   </ol>
                 )}
@@ -191,13 +204,8 @@ export function LimixSkillHub() {
                     <Download size={14} />{lx("Cài đặt (không khuyến khích)", "Install (not recommended)")}
                   </button>
                 ) : (
-                  <button type="button" className={`${button} justify-center`} disabled={Boolean(s.blocked) || busy !== null} onClick={() => void run(s.id, () => call("/api/limix/hub/install", { id: s.id }))}>
-                    <Download size={14} />{lx("Cài đặt", "Install")}
-                  </button>
-                )}
-                {s.permissions.runs_code && !s.blocked && !s.risky && (
-                  <button type="button" className={`${button} justify-center`} disabled={busy !== null} onClick={() => { if (window.confirm(lx(`Cài cả script của "${s.name}"? Bot có thể chạy các script này. Chỉ làm khi bạn tin nguồn.`, `Install the scripts of "${s.name}" too? Bots can run these scripts. Only do this if you trust the source.`))) void run(s.id, () => call("/api/limix/hub/install", { id: s.id, allowTools: true })); }}>
-                    <Download size={14} />{lx("Cài đặt kèm tool", "Install with tools")}
+                  <button type="button" className={`${button} justify-center`} disabled={Boolean(s.blocked) || busy !== null} onClick={() => void installBundle(s)}>
+                    <Download size={14} />{lx("Cài trọn bộ", "Install bundle")}
                   </button>
                 )}
               </>
@@ -207,7 +215,7 @@ export function LimixSkillHub() {
                   {s.enabled ? lx("Đang bật", "On") : lx("Đang tắt", "Off")}
                   <Switch checked={s.enabled} disabled={busy !== null} onClick={() => toggleEnabled(s)} />
                 </label>
-                {s.updateAvailable && <button type="button" className={`${button} justify-center`} disabled={busy !== null} onClick={() => void run(s.id, () => call("/api/limix/hub/update", { id: s.id, allowRisky: Boolean(s.risky) }))}><RefreshCw size={14} />{lx("Cập nhật", "Update")}</button>}
+                {!s.risky && !s.blocked && <button type="button" className={button} disabled={busy !== null} onClick={() => void installBundle(s)}><Download size={14} />{s.updateAvailable ? lx("Cập nhật trọn bộ", "Update bundle") : lx("Cài bổ sung trọn bộ", "Complete bundle setup")}</button>}
                 <button type="button" className={`${button} justify-center`} disabled={busy !== null} onClick={() => void run(s.id, () => call("/api/limix/hub/remove", { id: s.id }))}><Trash2 size={14} />{lx("Gỡ", "Remove")}</button>
               </>
             )}
@@ -292,7 +300,7 @@ export function LimixSkillHub() {
           </>
         )}
       </div>
-      {toolsOpen && <LimixToolsDialog onClose={() => setToolsOpen(false)} />}
+      {toolsOpen && <LimixToolsDialog directory={bundleDirectory} bundleIssue={bundleDirectory ? error : null} onClose={() => { setToolsOpen(false); setBundleDirectory(undefined); }} />}
     </Card>
   );
 }

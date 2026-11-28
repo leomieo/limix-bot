@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { isSkillName } from "../shared/skill-md.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { installLibrarySkill, readSkillLibraryIndex, retireLibrarySkill, setLibrarySkillReviewState } from "./skill-library.ts";
+import { librarySkillDirectory, skillsLibraryRoot, installLibrarySkill, readSkillLibraryIndex, retireLibrarySkill, setLibrarySkillReviewState } from "./skill-library.ts";
 import { lxs } from "./limix-lang.ts";
 
 export const HUB_REPO = "leomieo/limix-skill-hub";
@@ -186,7 +186,7 @@ export function hubSkills(): HubSkillWire[] {
   });
 }
 
-export async function installHubSkill(id: string, options: { allowTools?: boolean; allowRisky?: boolean } = {}): Promise<{ ok: true; skipped: string[] } | { error: string; missingFile?: string }> {
+export async function installHubSkill(id: string, options: { allowTools?: boolean; allowRisky?: boolean } = {}): Promise<{ ok: true; skipped: string[]; bundle?: { directory: string; mcp: string[] } } | { error: string; missingFile?: string }> {
   if (!isSkillName(id)) return { error: lxs("Tên kỹ năng không hợp lệ", "Invalid skill name") };
   const entry = hubCatalog().find((e) => e.id === id);
   if (!entry) return { error: lxs("Không thấy kỹ năng này trong danh mục Hub. Hãy đồng bộ lại.", "This skill is not in the hub catalog. Sync again.") };
@@ -233,11 +233,11 @@ export async function installHubSkill(id: string, options: { allowTools?: boolea
     ...(entry.tags.length ? { tags: entry.tags } : {}),
     warnings: entry.notes,
     skippedFiles: skipped,
-    reviewState: blocked ? "disabled" : "approved",
+    reviewState: blocked || installed?.reviewState === "disabled" ? "disabled" : "approved",
     ...(files.length ? { files } : {}),
   });
   if ("error" in result) return { error: result.error };
-  return { ok: true, skipped };
+  return { ok: true, skipped, ...(options.allowTools ? { bundle: { directory: librarySkillDirectory(skillsLibraryRoot(), id), mcp: files.filter(file => MCP_FILE.test(file.path)).map(file => new TextDecoder().decode(file.content)) } } : {}) };
 }
 
 export function setHubSkillEnabled(id: string, enabled: boolean): { ok: true } | { error: string } {

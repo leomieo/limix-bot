@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join, resolve, relative, isAbsolute, delimiter } from "node:path";
+import { basename, dirname, join, resolve, relative, isAbsolute, delimiter } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { parseDocument } from "yaml";
@@ -109,7 +110,7 @@ export function extractSkillRequirements(text: string): SkillRequirement[] {
 
 export function findSkillBinary(name: string, dirs: string[], platform = process.platform): string | null {
   if (!BIN.test(name)) return null;
-  for (const dir of dirs) for (const ext of platform === "win32" ? ["", ".exe", ".cmd", ".bat", ".com"] : [""]) {
+  for (const dir of dirs) for (const ext of platform === "win32" ? [".exe", ".cmd", ".bat", ".com", ""] : [""]) {
     const file = join(dir, name + ext);
     try { if (statSync(file).isFile()) return file; } catch {}
   }
@@ -176,12 +177,16 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
   if (process.platform === "win32") {
     try {
       const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')"], { windowsHide: true, timeout: 8000 });
+      if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, "npm"));
       dirs.push(...stdout.trim().split(";").map((p) => p.replace(/%([^%]+)%/g, (_m, key) => process.env[key] ?? "")));
     } catch { warnings.push("Could not refresh Windows PATH"); }
   }
+  const python = process.env.LIMIX_PYTHON ?? findSkillBinary("python", dirs) ?? findSkillBinary("python3", dirs);
   const requirements: SkillRequirementResult[] = [];
   for (const source of sources.values()) {
-    const documents: Array<{ file: string; text: string }> = [];
+    const bundleKey = createHash("sha256").update(source.directory).digest("hex");
+    const matchingProjects = projects.filter(project => basename(dirname(project)) !== "skill-bundles" || basename(project) === bundleKey);
+    const documents: Array<{ file: string; path: string; text: string }> = [];
     const readDocuments = (dir: string, depth = 0) => {
       if (depth > 4) { warnings.push(`Document depth limit: ${source.name}`); return; }
       try {
@@ -193,7 +198,7 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
           const rel = relative(source.directory, realpathSync(file));
           if (isAbsolute(rel) || rel.startsWith("..")) continue;
           if (statSync(file).size > 256 * 1024) { warnings.push(`Document too large: ${source.name}/${entry.name}`); continue; }
-          documents.push({ file: entry.name, text: readFileSync(file, "utf8") });
+          documents.push({ file: entry.name, path: file, text: readFileSync(file, "utf8") });
         }
       } catch { warnings.push(`Could not read documents: ${source.name}`); }
     };
@@ -205,7 +210,7 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
       if (doc.file === "package.json") {
         try {
           const pkg = JSON.parse(doc.text);
-          for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies })) found.push({ kind: "npm", name, required: String(version), evidence: "package.json" });
+          for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies })) found.push({ kind: "npm", name, required: String(version), evidence: "package.json" });
         } catch { warnings.push(`Invalid package.json: ${source.name}`); }
       }
       if (doc.file === "requirements.txt") for (const line of doc.text.split(/\r?\n/).filter((s) => s.trim() && !s.startsWith("#"))) {
@@ -213,8 +218,17 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
         found.push(match ? { kind: "python", name: match[1]!, required: match[2] || undefined, evidence: "requirements.txt" } : { kind: "review", name: line, evidence: "requirements.txt" });
       }
       if (doc.file === "pyproject.toml") {
-        const declarations = doc.text.match(/(?:dependencies|requires)\s*=\s*\[[\s\S]*?\]/g) ?? ["Python project dependencies need review"];
-        for (const declaration of declarations) found.push({ kind: "review", name: "pyproject.toml", evidence: declaration });
+        try {
+          if (!python) throw new Error("Python unavailable");
+          const code = "import json,sys,tomllib\nwith open(sys.argv[1],'rb') as f: data=tomllib.load(f)\np=data.get('project',{})\nprint(json.dumps([*p.get('dependencies',[]),*(s for group in p.get('optional-dependencies',{}).values() for s in group),*data.get('build-system',{}).get('requires',[])]))";
+          const { stdout } = await run(python, ["-I", "-c", code, doc.path], { timeout: 5000, windowsHide: true });
+          const specs: string[] = JSON.parse(stdout);
+          for (const spec of specs) {
+            const match = /^([\w.-]+)\s*((?:[<>=~!].*)?)$/.exec(spec);
+            found.push(match ? { kind: "python", name: match[1]!, required: match[2] || undefined, evidence: "pyproject.toml" } : { kind: "review", name: spec, evidence: "pyproject.toml" });
+          }
+          if (!specs.length) found.push({ kind: "review", name: "pyproject.toml", evidence: "Check project-specific dependency configuration" });
+        } catch { found.push({ kind: "review", name: "pyproject.toml", evidence: "Python project dependencies need review" }); }
       }
     }
     if (!found.length) found.push({ kind: "review", name: "SKILL.md", evidence: "No machine-checkable requirements declared; review skill instructions" });
@@ -223,24 +237,24 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
     for (const req of unique.values()) {
       const result: SkillRequirementResult = { ...req, skill: source.name, directory: source.directory, status: "review" };
       if (req.kind === "bin") {
-        const where = findSkillBinary(req.name, dirs);
+        const where = findSkillBinary(req.name, [...dirs, ...source.projects.map(project => join(project, "node_modules", ".bin"))]);
         result.status = where ? req.required ? "review" : "found" : "missing";
         if (where) result.where = where;
       } else if (req.kind === "npm") {
-        const pkg = findSkillNpmPackage(req.name, [source.directory, ...source.projects, ...projects, ...bots.filter((b) => !b.computer || b.computer === "local").map((b) => b.cwd ?? workspaceDir(b.id)), join(process.env.APPDATA ?? home, "npm")]);
+        const pkg = findSkillNpmPackage(req.name, [source.directory, ...source.projects, ...matchingProjects, ...bots.filter((b) => !b.computer || b.computer === "local").map((b) => b.cwd ?? workspaceDir(b.id)), join(process.env.APPDATA ?? home, "npm")]);
         result.status = pkg ? req.required && req.required !== "*" ? "review" : "found" : "missing";
         if (pkg) Object.assign(result, pkg);
         if (req.installScope === "tool" && BIN.test(req.name) && !findSkillBinary(req.name, dirs)) result.status = "missing";
       } else if (req.kind === "env") result.status = process.env[req.name] ? "found" : "missing";
       else if (req.kind === "python") {
-        const pkg = findSkillPythonPackage(req.name, [source.directory, ...source.projects, ...projects, ...bots.filter((b) => !b.computer || b.computer === "local").map((b) => b.cwd ?? workspaceDir(b.id))]);
+        const pkg = findSkillPythonPackage(req.name, [source.directory, ...source.projects, ...matchingProjects, ...bots.filter((b) => !b.computer || b.computer === "local").map((b) => b.cwd ?? workspaceDir(b.id))]);
         if (pkg) { Object.assign(result, pkg); result.status = req.required ? "review" : "found"; }
       }
       else if (req.kind === "mcp") result.where = Object.hasOwn(mcpServers, req.name) ? "Configured; connection needs checking" : "No matching MCP configuration";
       requirements.push(result);
     }
   }
-  const python = process.env.LIMIX_PYTHON ?? findSkillBinary("python", dirs) ?? findSkillBinary("python3", dirs);
+
   const pythonRows = requirements.filter((r) => r.kind === "python" && !r.version && PACKAGE.test(r.name));
   if (python && pythonRows.length) {
     try {
