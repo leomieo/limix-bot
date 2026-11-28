@@ -111,6 +111,7 @@ shutil.copy(ASSETS / "limix-docker.yml", wf / "limix-docker.yml")
 def npm_package(s):
     s = s.replace("https://github.com/milind-soni/OpenMausBot.git", f"{REPO_URL}.git")
     s = s.replace("https://github.com/milind-soni/OpenMausBot#readme", f"{REPO_URL}#readme")
+    s = re.sub(r"https://github\.com/milind-soni/(?:OpenMausBot|Limix Bot)(?=/blob/)", REPO_URL, s)
     s = s.replace('"cli.js", "dist-server", "dist", "skills", "enterprise", "LICENSE", "README.md"', '"cli.js", "dist-server", "dist", "skills", "LICENSE", "README.md"')
     s = s.replace("openmausbot.js", "\0BUNDLE\0")
     s = re.sub(r"(?<![\w.-])openmausbot(?![\w-])", "limixbot", s)

@@ -11,6 +11,16 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "release", "npm");
 const app = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const repository = app.repository.url.replace(/\.git$/, "");
+const docs = [
+  ["Setup guide", "docs/cli-onboarding.md"],
+  ["Scripts and CI", "docs/headless-cli.md"],
+  ["Hosting guide", "docs/self-hosting.md"],
+];
+const docsLinks = docs.map(([label, path]) => {
+  if (!existsSync(join(root, path))) throw new Error("Missing npm guide " + path);
+  return "[" + label + "](" + new URL("blob/main/" + path, repository + "/") + ")";
+}).join(" · ");
 
 for (const required of ["dist-server/index.js", "dist-server/limixbot.js", "dist/index.html"]) {
   if (!existsSync(join(root, required))) {
@@ -23,7 +33,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true });
 cpSync(join(root, "dist"), join(out, "dist"), { recursive: true });
-if (existsSync(join(root, "skills"))) cpSync(join(root, "skills"), join(out, "skills"), { recursive: true });
+if (existsSync(join(root, "skills"))) cpSync(join(root, "skills"), join(out, "skills"), { recursive: true, filter: path => !/(?:^|[\\/])__pycache__(?:[\\/]|$)|\.pyc$/.test(path) });
 // The enterprise layer, under the path the server loads it from.
 // Source-available under its own license; inert without OMB_LICENSE_KEY.
 const enterpriseBundle = join(root, "dist-server", "enterprise", "server", "index.js");
@@ -34,7 +44,9 @@ if (existsSync(enterpriseBundle)) {
     if (existsSync(join(root, "enterprise", file))) copyFileSync(join(root, "enterprise", file), join(out, "enterprise", file));
   }
 }
-cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
+for (const notice of ["LICENSE", "NOTICE"]) {
+  copyFileSync(join(root, notice), join(out, notice));
+}
 
 // The bin lives next to the bundle so serverEntry() finds index.js by path.
 writeFileSync(join(out, "cli.js"), `#!/usr/bin/env node\nimport "./dist-server/limixbot.js";\n`);
@@ -58,10 +70,11 @@ writeFileSync(
         "@duckdb/node-api": app.dependencies["@duckdb/node-api"],
         "@resvg/resvg-js": app.dependencies["@resvg/resvg-js"],
       },
-      files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "README.md"],
+      files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "NOTICE", "README.md"],
       engines: { node: ">=24" },
-      repository: { type: "git", url: "https://github.com/leomieo/limix-bot.git" },
-      homepage: "https://github.com/leomieo/limix-bot#readme",
+      repository: app.repository,
+      homepage: repository + "#readme",
+      bugs: { url: repository + "/issues" },
       keywords: ["limixbot", "agents", "self-hosted", "server"],
     },
     null,
@@ -138,14 +151,14 @@ ChatGPT/Claude subscriptions. New API keys in config.json and managed
 account credentials in tunnel-account.json are plaintext, not encrypted,
 with owner-only permissions (0600 on Unix). Keep these files private.
 
-Ctrl-C before saving AI setup leaves its pending OMB changes unapplied.
+Ctrl-C before saving AI setup leaves its unsaved AI changes unapplied.
 During the later phone step, it keeps the AI setup already saved and exits
 without starting a server. Completed installs and sign-ins remain; run
 \`limixbot setup\` to continue without deleting your data.
 
 For a service, use \`serve --tunnel\` after \`login\` for managed HTTPS,
 \`serve --tailscale\` for your tailnet, or your own reverse proxy. The
-\`login\` command signs in to an Limix Bot account, not an AI provider;
+\`login\` command signs in to a Limix Bot account, not an AI provider;
 it does not start the tunnel itself.
 
 Scripts, CI and other agents can drive a running workspace without a screen:
@@ -158,9 +171,7 @@ limixbot run "Room Lead" "Rehearse the launch of https://example.com" --export .
 limixbot help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
 \`\`\`
 
-[Setup guide](https://github.com/milind-soni/Limix Bot/blob/main/docs/cli-onboarding.md)
-· [Scripts and CI](https://github.com/milind-soni/Limix Bot/blob/main/docs/headless-cli.md)
-· [Hosting guide](https://github.com/milind-soni/Limix Bot/blob/main/docs/self-hosting.md)
+${docsLinks}
 `,
 );
 console.log(`npm package assembled at ${out} (limixbot@${app.version})`);

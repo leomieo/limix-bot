@@ -54,6 +54,7 @@ jobs:
           grep -q '"limixbot": "cli.js"' release/npm/package.json
           cd release/npm && npm pack --silent && cd ../..
           rm -rf /tmp/limix-pack && mkdir -p /tmp/limix-pack && tar -xzf release/npm/limixbot-*.tgz -C /tmp/limix-pack
+          node scripts/verify-limix-npm.mjs /tmp/limix-pack/package
           cd /tmp/limix-pack/package
           trap 'echo "--- serve.log"; cat serve.log 2>/dev/null' ERR
           test ! -d node_modules
