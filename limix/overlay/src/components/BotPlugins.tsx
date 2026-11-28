@@ -49,7 +49,7 @@ export function BotPlugins({ bot }: { bot: Bot }) {
       const enabled = pluginEnabled(plugin, bot, library.installed);
       const needsConsent = plugin.manifest?.source && !plugin.allowHostExecution;
       return <article key={plugin.sha256} className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginIcon size={20} className="shrink-0 text-accent-text" aria-hidden="true"/>
+        <PluginIcon size={20} className="shrink-0" aria-hidden="true"/>
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-semibold">{plugin.name[lang]} <small className="text-ink-secondary">v{plugin.version}</small></h3>
           <p className="text-xs text-ink-secondary">{needsConsent

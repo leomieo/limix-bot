@@ -478,7 +478,7 @@ export function PluginsPanel() {
         <header className="shrink-0 border-b border-hairline/50 px-5 pb-3 pt-5 sm:px-7">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-accent/10 text-accent-text"><PluginIcon size={24} aria-hidden="true" /></span>
+              <span className="grid size-10 place-items-center rounded-xl bg-control"><PluginIcon size={24} aria-hidden="true" /></span>
               <h2 id="plugins-title" className="text-xl font-semibold text-ink">Plugin</h2>
             </div>
             <button type="button" data-tour="apps-close" onClick={close} aria-label={t("connectors.closeAria")} className="rounded-lg p-2 text-ink-secondary hover:bg-raised">

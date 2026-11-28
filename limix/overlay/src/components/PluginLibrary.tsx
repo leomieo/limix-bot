@@ -37,7 +37,7 @@ export function SidebarPluginButton({ iconOnly = false }: { iconOnly?: boolean }
         iconOnly ? "size-9 shrink-0 justify-center" : "w-full px-3 py-1.5 text-left",
         active ? "bg-raised text-accent" : "text-ink")}
       onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "library" })}>
-      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent-text">
+      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-control">
         <PluginIcon size={18} strokeWidth={1.75} aria-hidden="true" />
       </span>
       {!iconOnly && <span>{label}</span>}
