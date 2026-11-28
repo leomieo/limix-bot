@@ -2,11 +2,11 @@
   "src/components/Composer.tsx": [
     {
       "before": "import { randomUuid }",
-      "after": "import { lx } from \"@/lib/limix-text\";\nimport { lastNonReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
+      "after": "import { lx } from \"@/lib/limix-text\";\nimport { isReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
     },
     {
       "before": "  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);",
-      "after": "  const messages = group ? group.messages : bot ? visibleMessages(bot) : [];\n  const approvals = pendingApprovals(messages);\n  const latest = lastNonReceipt(messages);"
+      "after": "  const messages = group ? group.messages : bot ? visibleMessages(bot) : [];\n  const approvals = pendingApprovals(messages);\n  const latest = messages.findLast(message => message.kind !== \"activity\" && !isReceipt(message));"
     },
     {
       "before": "  const goal = !group?.dm",

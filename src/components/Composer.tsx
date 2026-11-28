@@ -97,7 +97,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { lx } from "@/lib/limix-text";
-import { lastNonReceipt } from "@/lib/receipts";
+import { isReceipt } from "@/lib/receipts";
 import { randomUuid } from "@/lib/random-uuid";
 
 const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
@@ -154,7 +154,7 @@ export function Composer({
   // Visible branch only: an approval left on an abandoned branch must not block the composer.
   const messages = group ? group.messages : bot ? visibleMessages(bot) : [];
   const approvals = pendingApprovals(messages);
-  const latest = lastNonReceipt(messages);
+  const latest = messages.findLast(message => message.kind !== "activity" && !isReceipt(message));
   const approval = approvals[0];
   // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
   const blocking = Boolean(approval && !approval.message.card?.computerAsk);

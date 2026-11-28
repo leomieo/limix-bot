@@ -422,6 +422,8 @@ it("accepts a written document with Tab for editing without sending", () => {
   render({ bot: { ...bot, messages: [
     { id: "request", role: "user", kind: "text", text: "Soạn đề xuất cập nhật", at: 1 },
     { id: "answer", role: "bot", kind: "text", text: content, at: 2 },
+    { id: "activity", role: "bot", kind: "activity", tool: { name: "fixture", ok: true }, at: 3 },
+    { id: "digest", role: "bot", kind: "digest", at: 4 },
   ] } });
   const field = container.querySelector("textarea")!;
   const press = (shiftKey: boolean) => {

@@ -1,3 +1,13 @@
+Limix Bot 0.3.135
+
+## Tiếng Việt
+
+- Trong chat riêng, nút Dùng văn bản vừa soạn và phím Tab hoạt động cả khi bản ghi công cụ xuất hiện sau câu trả lời của bot.
+
+## English
+
+- In a direct chat, Use this draft and the Tab shortcut remain available when a tool activity entry follows the bot's written response.
+
 Limix Bot 0.3.134
 
 ## Tiếng Việt
