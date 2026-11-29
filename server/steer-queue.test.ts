@@ -403,6 +403,7 @@ describe("steer-queue module", () => {
       const held = holdSteeredQueue(bot.id, bot.threadId, queued.id);
       expect(held?.items.map((item) => item.text)).toEqual(["steer me", "second"]);
       expect(_queuedCount(bot.threadId)).toBe(0);
+      expect(queuedSteerSnapshot((id) => id === bot.id)[bot.threadId].map((item) => item.text)).toEqual(["steer me", "second"]);
       drainSteeredMessages(store, run);
       expect(run).not.toHaveBeenCalled();
 
@@ -420,6 +421,10 @@ describe("steer-queue module", () => {
     try {
       const held = holdSteeredQueue("bot-hold-merge", "thread-hold-merge", queued.id)!;
       const later = queueSteeredMessage("bot-hold-merge", "thread-hold-merge", "queued during the hold");
+      const run = vi.fn();
+      drainSteeredMessages(fakeStore([fakeBot(held.botId, held.threadId, false)]), run);
+      expect(run).not.toHaveBeenCalled();
+      expect(queuedSteerSnapshot(() => true)[held.threadId].map((item) => item.queueId)).toEqual([queued.id, later.id]);
       restoreHeldSteeredQueue(held);
       const snapshot = queuedSteerSnapshot(() => true);
       expect(snapshot["thread-hold-merge"].map((item) => item.text)).toEqual([

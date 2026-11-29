@@ -50,6 +50,7 @@ interface QueueEntry {
 export type SteerQueueHead = Pick<QueueEntry["items"][number], "trigger" | "sender" | "peerAsk" | "origin" | "mentions">;
 
 const queues = new Map<string, QueueEntry>();
+const heldQueues = new Map<string, HeldSteerQueue>();
 
 export interface HeldSteerQueue {
   botId: string;
@@ -59,6 +60,7 @@ export interface HeldSteerQueue {
 
 export function restoreSteeredMessages(): void {
   queues.clear();
+  heldQueues.clear();
   for (const row of chatFollowups("bot")) {
     if (row.status !== "pending") continue;
     const entry = queues.get(row.threadId) ?? { botId: row.ownerId, items: [] };
@@ -88,7 +90,11 @@ const changed = () => {
  * whose each chip is. */
 export function queuedSteerSnapshot(ownsThread: (botId: string, threadId: string) => boolean, whyHeld: (threadId: string, reason: SteerQueueReason | undefined) => string | undefined = () => undefined,
   shownSender: (threadId: string, sender: ResolvedSender) => ResolvedSender | undefined = () => undefined): BotQueuedMessages {
-  return Object.fromEntries([...queues]
+  const visible = new Map<string, QueueEntry>(queues);
+  for (const [threadId, held] of heldQueues) {
+    visible.set(threadId, { botId: held.botId, items: [...held.items, ...(queues.get(threadId)?.items ?? [])] });
+  }
+  return Object.fromEntries([...visible]
     .filter(([threadId, entry]) => ownsThread(entry.botId, threadId))
     .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId).map((item) => ({
       queueId: item.messageId, text: item.text, ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
@@ -198,7 +204,7 @@ export function drainSteeredMessages(
       changed();
       continue;
     }
-    if (bot.busy || isBlocked?.(entry.botId, threadId, entry.items[0])) continue;
+    if (bot.busy || heldQueues.has(threadId) || isBlocked?.(entry.botId, threadId, entry.items[0])) continue;
     // isBlocked can re-enter this drain; if a nested drain took this entry, it is stale.
     if (queues.get(threadId) !== entry) continue;
     const group = drainCoalesceHead(entry.items, coalesceIdentity, (item) => item.queuedAt);
@@ -207,7 +213,6 @@ export function drainSteeredMessages(
     const rest = entry.items.slice(group.length);
     if (rest.length > 0) queues.set(threadId, { botId: entry.botId, items: rest });
     else queues.delete(threadId);
-    changed();
     const appended: Message[] = [];
     for (const item of group) {
       const recorded = item.rowId ? store.messagesFor?.(threadId).find((message) => message.id === item.rowId) : undefined;
@@ -229,6 +234,7 @@ export function drainSteeredMessages(
         }),
       );
     }
+    changed();
     const last = appended.at(-1);
     if (!last) continue;
     // A blank line keeps each message its own Markdown block; otherwise a trailing attachment tag merges into the next and stops being an image.
@@ -268,9 +274,8 @@ export function queuedSteeredMessage(
   threadId: string,
   sendId: string,
 ): { id: string; text: string; replyToId?: string; reason?: SteerQueueReason } | null {
-  const entry = queues.get(threadId);
-  if (!entry || entry.botId !== botId) return null;
-  const item = entry.items.find((candidate) => candidate.sendId === sendId);
+  const matchingSend = (entry?: QueueEntry) => entry?.botId === botId ? entry.items.find((candidate) => candidate.sendId === sendId) : undefined;
+  const item = matchingSend(heldQueues.get(threadId)) ?? matchingSend(queues.get(threadId));
   return item ? { id: item.messageId, text: item.text, replyToId: item.replyToId, ...(item.reason ? { reason: item.reason } : {}) } : null;
 }
 
@@ -298,24 +303,30 @@ export function cancelSteeredMessage(botId: string, messageId: string, expectedT
 /** The entry leaves first, so a racing settle cannot also dispatch these words; the caller must restore or settle it. */
 export function holdSteeredQueue(botId: string, threadId: string, queueId: string): HeldSteerQueue | null {
   const entry = queues.get(threadId);
-  if (!entry || entry.botId !== botId || !entry.items.some((item) => item.messageId === queueId)) return null;
+  if (heldQueues.has(threadId) || !entry || entry.botId !== botId || !entry.items.some((item) => item.messageId === queueId)) return null;
+  const held = { botId, threadId, items: entry.items };
+  heldQueues.set(threadId, held);
   queues.delete(threadId);
-  changed();
-  return { botId, threadId, items: entry.items };
+  return held;
 }
 
 export function restoreHeldSteeredQueue(held: HeldSteerQueue): void {
+  if (heldQueues.get(held.threadId) !== held) return;
   const existing = queues.get(held.threadId);
   if (existing && existing.botId !== held.botId) throw new Error("queued task belongs to another bot");
   queues.set(held.threadId, {
     botId: held.botId,
     items: existing ? [...held.items, ...existing.items] : held.items,
   });
+  heldQueues.delete(held.threadId);
   changed();
 }
 
 export function settleHeldSteeredQueue(held: HeldSteerQueue): void {
+  if (heldQueues.get(held.threadId) !== held) return;
   settleChatFollowups(held.items.map((item) => item.messageId), null);
+  heldQueues.delete(held.threadId);
+  changed();
 }
 
 export function _queuedCount(threadId: string): number {
