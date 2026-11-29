@@ -69,6 +69,34 @@
     {
       "before": "    }\n    const route = codexBackgroundRoute(models, smallModelsUsable(), options.fallback, openaiUnreachable);\n    if (!route) { authBridge?.close(); throw new Error(\"Codex lists no model for background calls. Refresh models in Settings → Model providers → Codex.\"); }\n",
       "after": "    }\n    const route = options.model ? { model: options.model } : codexBackgroundRoute(models, smallModelsUsable(), options.fallback, openaiUnreachable);\n    if (!route) { authBridge?.close(); throw new Error(\"Codex lists no model for background calls. Refresh models in Settings → Model providers → Codex.\"); }\n"
+    },
+    {
+      "before": "  SendTurnInput,\n  StdioMcpSpec,\n",
+      "after": "  SendTurnInput,\n  TurnImageInput,\n  StdioMcpSpec,\n"
+    },
+    {
+      "before": "  }\n  return record.method === \"turn/start\" ? withoutInlineImages(message) : message;\n}\n",
+      "after": "  }\n  return record.method === \"turn/start\" || record.method === \"turn/steer\" ? withoutInlineImages(message) : message;\n}\n"
+    },
+    {
+      "before": "      stop: () => Promise<boolean>;\n      steer?: (text: string) => Promise<SteerOutcome>;\n      turnId: string;\n",
+      "after": "      stop: () => Promise<boolean>;\n      steer?: (text: string, images?: readonly TurnImageInput[]) => Promise<SteerOutcome>;\n      turnId: string;\n"
+    },
+    {
+      "before": "\n      const steerActiveTurn = async (text: string): Promise<SteerOutcome> => {\n        if (state.settled || abandoned || stopRequested || !codexThreadId || !codexTurnId) return \"refused\";\n",
+      "after": "\n      const steerActiveTurn = async (text: string, images?: readonly TurnImageInput[]): Promise<SteerOutcome> => {\n        if (state.settled || abandoned || stopRequested || !codexThreadId || !codexTurnId) return \"refused\";\n"
+    },
+    {
+      "before": "            threadId: codexThreadId,\n            input: [{ type: \"text\", text }],\n            expectedTurnId: codexTurnId,\n",
+      "after": "            threadId: codexThreadId,\n            input: [...await codexImageInputs(images), ...(text || !images?.length ? [{ type: \"text\", text }] : [])],\n            expectedTurnId: codexTurnId,\n"
+    },
+    {
+      "before": "        nativeImageInput: true,\n        effortLevels: [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"],\n",
+      "after": "        nativeImageInput: true,\n        steerImages: true,\n        effortLevels: [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"],\n"
+    },
+    {
+      "before": "      },\n      steer: async (threadId, text) => {\n        const turn = active.get(threadId);\n        return turn?.steer ? await turn.steer(text) : \"refused\";\n      },\n",
+      "after": "      },\n      steer: async (threadId, text, images) => {\n        const turn = active.get(threadId);\n        return turn?.steer ? await turn.steer(text, images) : \"refused\";\n      },\n"
     }
   ],
   "src/components/AppSettingsRows.tsx": [

@@ -1,3 +1,15 @@
+Limix Bot 0.3.139
+
+## Tiếng Việt
+
+- Gợi ý tin nhắn tiếp theo dùng lời nhắc ngắn hơn và chỉ sinh câu cần hiển thị. Gợi ý vẫn xét tối đa tám tin nhắn gần nhất. Nhấn Tab để chèn và chỉnh sửa.
+- Khi bot dùng Codex đang làm việc, nút Gửi ngay có thể đưa ảnh đang chờ vào lượt hiện tại trong cả chat riêng và phòng nhóm.
+
+## English
+
+- Next-message predictions use a shorter prompt and generate only the suggestion while retaining up to eight recent messages. Press Tab to insert and edit.
+- Send now can deliver queued images into a running Codex turn in direct and group chats.
+
 Limix Bot 0.3.138
 
 ## Tiếng Việt
