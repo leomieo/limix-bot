@@ -132,17 +132,20 @@ edit("src/lib/app-links.ts", app_links)
 # Limix Bot keeps its own data so it never shares (or fights over) an OpenMausBot install's folder.
 edit("server/config.ts", lambda s: must(s, 'join(dataHome(), ".openmausbot");', 'join(dataHome(), ".limixbot");'))
 edit("electron/main.mjs", lambda s: must(s, 'path.join(app.getPath("home"), ".openmausbot");', 'path.join(app.getPath("home"), ".limixbot");'))
-# MausBot Cloud is Supamaus's hosted service: Limix Bot does not offer it.
 def cloud_switch(s):
-    gated = "  return LIMIX_CLOUD_ENABLED && app.isPackaged && !desktopRemoteAccess;"
-    for old in ("  return app.isPackaged && !desktopRemoteAccess && brandedBuild === false;", "function cloudOffersAllowed() {\n  return false;\n}"):
-        s = s.replace(old, gated if old.startswith("  return app") else "function cloudOffersAllowed() {\n" + gated + "\n}")
+    def offer_gate(condition):
+        return f"function cloudOffersAllowed() {{\n  return {condition};\n}}"
+
+    gated = offer_gate("LIMIX_CLOUD_SALES && app.isPackaged && !desktopRemoteAccess")
+    for condition in ("app.isPackaged && !desktopRemoteAccess && brandedBuild === false",
+                      "false", "LIMIX_CLOUD_ENABLED && app.isPackaged && !desktopRemoteAccess"):
+        s = s.replace(offer_gate(condition), gated)
     if gated not in s:
         raise SystemExit("rebrand: cloudOffersAllowed not found in electron/main.mjs")
-    imp = 'import { LIMIX_CLOUD_ENABLED } from "./limix-features.mjs";\n'
-    if not re.search(r"import \{[^}]*LIMIX_CLOUD_ENABLED[^}]*\} from \"\./limix-features\.mjs\"", s):
+    sales_import = r'import \{[^}]*\bLIMIX_CLOUD_SALES\b[^}]*\} from "\./limix-features\.mjs"'
+    if not re.search(sales_import, s):
         first = s.index("\nimport ") + 1
-        s = s[:first] + imp + s[first:]
+        s = s[:first] + 'import { LIMIX_CLOUD_SALES } from "./limix-features.mjs";\n' + s[first:]
     return s
 edit("electron/main.mjs", cloud_switch)
 edit("electron/main.mjs", lambda s: s.replace('app.setDesktopName("com.openmausbot.app.desktop")', f'app.setDesktopName("{APP_ID}.desktop")'))
@@ -244,7 +247,7 @@ def tech(s):
     return s
 for rel in TECH_FILES:
     edit(rel, tech)
-LEFTOVER = re.compile(r"[\w-]Limix Bot|Limix Bot-[A-Z]")
+LEFTOVER = re.compile(r"(?<!\\[nrt])(?<=[\w-])Limix Bot|Limix Bot-[A-Z]")
 for folder in ("src", "server", "shared", "electron", "companion"):
     for p in sorted((ROOT / folder).rglob("*")):
         if p.is_file() and p.suffix in (".ts", ".tsx", ".mjs", ".cjs", ".js") and not TEST.search(p.as_posix()) and "/locales/" not in p.as_posix():
@@ -441,9 +444,10 @@ edit("electron/menu.mjs", lambda s: must(s,
      '      { id: "organization-sign-in", label: t("native.menu.orgSignIn"), click: onOrganizationSignIn },',
      '      ...(onOrganizationSignIn ? [{ id: "organization-sign-in", label: t("native.menu.orgSignIn"), click: onOrganizationSignIn }] : []),'))
 def org_main(s):
-    if "LIMIX_ORGANIZATION_ENABLED }" not in s and "LIMIX_ORGANIZATION_ENABLED," not in s:
-        s = must(s, 'import { LIMIX_CLOUD_ENABLED } from "./limix-features.mjs";',
-                 'import { LIMIX_CLOUD_ENABLED, LIMIX_ORGANIZATION_ENABLED } from "./limix-features.mjs";')
+    organization_import = r'import \{[^}]*\bLIMIX_ORGANIZATION_ENABLED\b[^}]*\} from "\./limix-features\.mjs"'
+    if not re.search(organization_import, s):
+        first = s.index("\nimport ") + 1
+        s = s[:first] + 'import { LIMIX_ORGANIZATION_ENABLED } from "./limix-features.mjs";\n' + s[first:]
     return must(s, '      onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),',
                 '      onOrganizationSignIn: LIMIX_ORGANIZATION_ENABLED ? () => queueOrganizationEntry("openmausbot://organization") : undefined,')
 edit("electron/main.mjs", org_main)
@@ -580,12 +584,12 @@ edit("src/components/SettingsModal.tsx", settings_cloud)
 
 # 8d. Every other way into Limix Cloud follows the same switch: the plan/offer rows in Settings (General, Usage &
 # billing), routine notes, onboarding chips, "more pages" buttons, and the Add-a-Cloud dialog itself.
-def cloud_gate(rel, pairs):
+def cloud_gate(rel, pairs, flag="LIMIX_CLOUD_SALES"):
     depth = rel.count("/")
-    imp = 'import { LIMIX_CLOUD_ENABLED } from "' + "../" * depth + 'shared/limix-features";\n'
+    imp = 'import { ' + flag + ' } from "' + "../" * depth + 'shared/limix-features";\n'
     def fn(s):
         for old, new in pairs:
-            s = must(s, old, new)
+            s = must(s.replace(new.replace("LIMIX_CLOUD_SALES", "LIMIX_CLOUD_ENABLED"), new), old, new)
         if imp not in s:
             first = s.index("import ")
             s = s[:first] + imp + s[first:]
@@ -593,22 +597,22 @@ def cloud_gate(rel, pairs):
     edit(rel, fn)
 cloud_gate("src/lib/cloud-plan.ts", [(
     '  return view.kind === "signed-out" || (view.kind === "free" && !view.invited);',
-    '  return LIMIX_CLOUD_ENABLED && (view.kind === "signed-out" || (view.kind === "free" && !view.invited));')])
+    '  return LIMIX_CLOUD_SALES && (view.kind === "signed-out" || (view.kind === "free" && !view.invited));')])
 cloud_gate("src/components/ProIntroduction.tsx", [(
     '  return bridge ? { view: cloudPlanView(account), account } : null;',
-    '  return bridge && LIMIX_CLOUD_ENABLED ? { view: cloudPlanView(account), account } : null;')])
+    '  return bridge && LIMIX_CLOUD_ENABLED ? { view: cloudPlanView(account), account } : null;')], "LIMIX_CLOUD_ENABLED")
 cloud_gate("src/lib/default-bot.ts", [(
     '    ...(fresh && !input.onCloud && !input.remote ? ["cloud" as const] : []),',
-    '    ...(LIMIX_CLOUD_ENABLED && fresh && !input.onCloud && !input.remote ? ["cloud" as const] : []),')])
+    '    ...(LIMIX_CLOUD_SALES && fresh && !input.onCloud && !input.remote ? ["cloud" as const] : []),')])
 cloud_gate("src/components/app/PageTools.tsx", [(
     '{state.card?.upgrade && window.ogb?.cloudAccount',
-    '{LIMIX_CLOUD_ENABLED && state.card?.upgrade && window.ogb?.cloudAccount')])
+    '{LIMIX_CLOUD_SALES && state.card?.upgrade && window.ogb?.cloudAccount')])
 cloud_gate("src/components/PublishedPageCard.tsx", [(
     '{card.upgrade && bridge && <button',
-    '{LIMIX_CLOUD_ENABLED && card.upgrade && bridge && <button')])
+    '{LIMIX_CLOUD_SALES && card.upgrade && bridge && <button')])
 cloud_gate("src/state/store.tsx", [(
     '    case "openCloudAdd":\n      return {',
-    '    case "openCloudAdd":\n      if (!LIMIX_CLOUD_ENABLED) return state.cloudHowTo ? { ...state, cloudHowTo: false } : state;\n      return {')])
+    '    case "openCloudAdd":\n      if (!LIMIX_CLOUD_SALES) return state.cloudHowTo ? { ...state, cloudHowTo: false } : state;\n      return {')])
 
 # 8e. Sign-in gate: before the splash, the computer must be signed in to a Limix account (limix/docs/MODULE_ACCOUNT.md).
 def account_gate(s):
@@ -2355,7 +2359,7 @@ for feature in ("unified-plugin-ui", "hybrid-plugins", "fleet-unit-name", "windo
             return source
         edit(rel, preceding_layer)
 
-for feature in ("industry-customer-care", "assistant-template-suggestions", "hybrid-factory", "industry-specialists", "channel-admin-video", "windows-branding-channel-model", "fleet-unit-name", "channel-guest-model", "superpowers", "plugin-library", "hybrid-plugins", "unified-plugin-ui", "chat-suggested-replies", "offline-bot-import"):
+for feature in ("industry-customer-care", "assistant-template-suggestions", "hybrid-factory", "industry-specialists", "channel-admin-video", "windows-branding-channel-model", "fleet-unit-name", "channel-guest-model", "superpowers", "plugin-library", "hybrid-plugins", "unified-plugin-ui", "chat-suggested-replies", "offline-bot-import", "workspace-read"):
     for rel, edits in json.loads((ROOT / f"limix/patches/{feature}.json").read_text(encoding="utf-8")).items():
         def apply_feature(s, edits=edits, rel=rel):
             for patch in edits:
