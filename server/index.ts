@@ -233,6 +233,7 @@ import {
 import { FACTORY, factoryMount } from "./limix-factory.ts";
 import { industryGuestFacts, isIndustryCareBot, withIndustryCareMcp } from "./industry-care.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts"; import { mcpToolProblem } from "./mcp-failure.ts";
+import { bindWorkspaceRead, sameWorkspacePath, workspaceReadRootCurrent, workspaceReadRpc, WORKSPACE_READ, WORKSPACE_READ_PATH } from "./workspace-read.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
 import {
   GROUP_GOAL_WAIT_MAX_MS,
@@ -1621,7 +1622,9 @@ type InternalCapability = {
   threadId: string;
   generation: string;
   depth: number;
-  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "phone" | "data" | "email" | "device" | "lent";
+  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "phone" | "data" | "email" | "device" | "lent" | "workspace-read";
+  workspaceReadRoot?: NonNullable<Awaited<ReturnType<typeof bindWorkspaceRead>>>;
+  workspaceReadMounted?: boolean;
   skillAuthoring: boolean;
   pluginReads?: number;
   pluginOrigin?: string;
@@ -1707,7 +1710,7 @@ function beginInternalCapabilityGeneration(threadId: string, generation = random
 // from the engine, so a person's message and a teammate's report keep one bearer.
 const sessionCredentials = new Map<string, Map<string, { grants: string; token: string }>>();
 
-function sessionGrants({ generation: _turn, depth: _depth, roomHandoffId: _handoff, skillAuthoring: _skills, ...grants }: Omit<InternalCapability, "orphanExpiresAt">): string {
+function sessionGrants({ generation: _turn, depth: _depth, roomHandoffId: _handoff, skillAuthoring: _skills, workspaceReadRoot: _workspace, ...grants }: Omit<InternalCapability, "orphanExpiresAt">): string {
   const thread = botForThread(grants.botId, grants.threadId);
   return JSON.stringify({ ...grants, approval: thread ? approvalModeFor(thread) : null });
 }
@@ -1854,15 +1857,31 @@ function agentsIntegration(
   skillAuthoring: boolean,
   generation: string,
   roomHandoffId?: string,
-  hostFiles = false, automated = false,
+  hostFiles = false, automated = false, workspaceRead = false,
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
-  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, Object.keys(engineMcpServers(bot)))), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
+  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
-    (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
+    (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn, ...(workspaceRead ? { workspaceReadMounted: true } : {}) }), `http://127.0.0.1:${PORT}`) };
+}
+
+function workspaceReadAllowed(bot: BotRecord, threadId: string, cwd: string): boolean {
+  return sameWorkspacePath(bot.cwd, cwd) && sameWorkspacePath(store.taskByThread(bot.id, threadId)?.cwd, cwd)
+    && !CLOUD_HOME && !CLOUD_TEAM && !HOSTED_WORKSPACE && !botBox.enabled()
+    && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId)
+    && managedPolicy.mcpAllowed(WORKSPACE_READ)
+    && canUseMcpServer(bot.toolScope, WORKSPACE_READ) && pluginHub.requiresServer(bot, WORKSPACE_READ);
+}
+
+function liveWorkspaceRead(capability: InternalCapability): boolean {
+  const bot = store.bot(capability.botId);
+  const switching = computerSelectionTurns.get(capability.threadId);
+  return Boolean(bot && capability.workspaceReadRoot && internalCapabilityIsActive(capability)
+    && !(switching?.generation === capability.generation && switching.selected)
+    && workspaceReadAllowed(bot, capability.threadId, capability.workspaceReadRoot.path));
 }
 
 
@@ -8380,8 +8399,21 @@ async function beginTurn(
       }
       // One reachability rule: a bot is never told about a peer that coordinate_bots would refuse.
       const sectionPeers = personalReach.peers(store.bots, bot, threadId);
+      const workspaceBot = store.bot(bot.id);
+      const workspaceReadRoot = cwd && workspaceBot && !guestConfined && (computerKind === null || computerKind === "local")
+        && instance.adapter.capabilities.customMcp === true && workspaceReadAllowed(workspaceBot, threadId, cwd)
+        ? await bindWorkspaceRead(cwd, DATA_DIR) : undefined;
+      if (workspaceReadRoot && directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
+        const token = mintInternalCapability({
+          botId: bot.id, threadId, generation: dispatchClaimId, kind: "workspace-read", depth: 0, skillAuthoring: false,
+          workspaceReadRoot, createdBots: 0, openedThreads: 0,
+        }, { perTurn: true });
+        integrations.custom = { ...integrations.custom, [WORKSPACE_READ]: {
+          type: "http", url: `http://127.0.0.1:${PORT}${WORKSPACE_READ_PATH}`, headers: { Authorization: `Bearer ${token}` },
+        } };
+      }
       if (agentsMounted) {
-        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, opts?.automationSource !== undefined);
+        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, opts?.automationSource !== undefined, Boolean(integrations.custom?.[WORKSPACE_READ]));
       }
       if (instance.adapter.capabilities.hooks === true && hooksEnabled()) {
         integrations.hooks = hooksIntegration(bot.id, threadId, dispatchClaimId);
@@ -13125,6 +13157,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         ? "hooks"
         : path === "/api/internal/browser/mcp"
         ? "browser"
+        : path === WORKSPACE_READ_PATH ? "workspace-read"
         : path === DATA_INTERNAL_MCP_PATH
         ? "data"
         : path === EMAIL_INTERNAL_MCP_PATH ? "email"
@@ -13152,8 +13185,8 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (claimedThread !== null && claimedThread !== internalCapability.threadId) {
         return json(res, 403, { error: "the internal capability belongs to a different conversation" });
       }
-      const readInternalBody = async () => {
-        const body = await readBody(req);
+      const readInternalBody = async (maxBytes?: number) => {
+        const body = await readBody(req, maxBytes);
         // Authorization at header time is not a lease: if the owning turn settled meanwhile, die before any side effect.
         if (!internalCapabilityIsActive(internalCapability)) {
           throw Object.assign(new Error(TURN_ENDED_REFUSAL), { status: 401 });
@@ -13172,6 +13205,21 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         }
         return body;
       };
+      if (path === WORKSPACE_READ_PATH) {
+        const root = internalCapability.workspaceReadRoot;
+        if (!root || !liveWorkspaceRead(internalCapability) || !await workspaceReadRootCurrent(root) || !liveWorkspaceRead(internalCapability)) {
+          return json(res, 403, { error: "Workspace access is unavailable for this turn." });
+        }
+        if (method !== "POST") { res.writeHead(405, { allow: "POST" }); res.end(); return; }
+        const frame = await readInternalBody(16 * 1024);
+        if (!liveWorkspaceRead(internalCapability)) return json(res, 403, { error: "Workspace access is unavailable for this turn." });
+        const allowed = (name: string, args: Record<string, unknown>) => liveWorkspaceRead(internalCapability)
+          && allowsTool(store.bot(internalSender.id)?.toolScope, { kind: "mcp", server: WORKSPACE_READ, name }, args);
+        const result = await workspaceReadRpc(root, frame, allowed);
+        if (!liveWorkspaceRead(internalCapability)) return json(res, 403, { error: "Workspace access is unavailable for this turn." });
+        if (result === undefined) { res.writeHead(202); res.end(); return; }
+        return json(res, 200, result);
+      }
       const requireActiveInternalCapability = () => {
         if (!internalCapabilityIsActive(internalCapability)) {
           throw Object.assign(new Error(TURN_ENDED_REFUSAL), { status: 401 });
@@ -13818,7 +13866,14 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         if ((internalCapability.pluginReads ?? 0) >= 32) return json(res, 429, { error: "Plugin read budget exhausted for this turn" });
         internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
         if (!allowsTool(internalSender.toolScope, {kind:"mcp",server:"agents",name:"plugin_read"}, input)) return json(res, 403, {error:"Plugin reads disabled for this bot"});
-        const allowed = () => Object.keys(engineMcpServers(internalSender)).filter(name => canUseMcpServer(internalSender.toolScope,name));
+        const allowed = () => {
+          const bot = store.bot(internalSender.id);
+          if (!bot) return [];
+          const names = Object.keys(engineMcpServers(bot)).filter(name => canUseMcpServer(bot.toolScope, name));
+          const cwd = store.taskByThread(bot.id, internalCapability.threadId)?.cwd;
+          if (internalCapability.workspaceReadMounted && cwd && workspaceReadAllowed(bot, internalCapability.threadId, cwd)) names.push(WORKSPACE_READ);
+          return names;
+        };
         const result = await readPluginComponent(pluginHub, resolvePluginServer, internalSender, allowed, input, DATA_DIR, mcpServersHost.probeAs({bot:internalSender.id}), origin => {
           if (internalCapability.pluginOrigin && internalCapability.pluginOrigin !== origin) return false;
           internalCapability.pluginOrigin = origin;

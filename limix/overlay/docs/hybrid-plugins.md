@@ -8,7 +8,7 @@
 4. Để dùng MCP, thêm và kiểm tra server trong **Máy chủ MCP → Quản lý kết nối MCP**. Chọn server đã bật, bấm **Khám phá năng lực**, sau đó xem các công cụ, tài nguyên hoặc mẫu prompt mà server công bố. Với Skill có bản kê tệp cố định, chọn **Xem kỹ năng → Gửi bản đã xem để duyệt**. Bot có công cụ chỉ đọc được sau khi duyệt, gán và xác nhận riêng cho phép dùng nội dung từ server này trong phạm vi công cụ của bot. Bản chỉ duyệt để xem vẫn mở được trong giao diện quản trị. Mỗi lượt bot chỉ đọc Skill từ một nguồn MCP; kết quả mang nhãn server, URI và revision. Đổi nội dung, cấu hình kết nối hoặc thông tin đăng nhập có thể yêu cầu duyệt lại.
 5. Để dùng lại lựa chọn của Bot Factory, tạo bản nháp BotSpec có một hoặc nhiều tham số `--plugin ID@SHA256`. Trong kho, chọn bot, nhập BotSpec, kiểm tra danh sách và xác nhận. Máy chủ kiểm tra toàn bộ danh sách trước khi lưu. BotSpec không chứa API key.
 
-### Ba gói mẫu
+### Gói mẫu
 
 Các tệp JSON nằm trong [examples/hybrid-plugin](../examples/hybrid-plugin). Nhập từng tệp bằng Plugin Studio.
 
@@ -17,10 +17,15 @@ Các tệp JSON nằm trong [examples/hybrid-plugin](../examples/hybrid-plugin).
 | `local-research.json` | Gán cho bot và yêu cầu lập bản tóm tắt theo checklist. Nội dung nằm ở component `resources/evidence-checklist`. |
 | `remote-research.json` | Tạo MCP server dùng stdio tên `research-mcp`. Đặt lệnh là đường dẫn Node 24+, tham số là đường dẫn tuyệt đối đến `examples/hybrid-plugin/research-server.mjs`. Khám phá Skill `research-notes`, đọc tài liệu tiếng Việt đi kèm và thử công cụ `lookup_note`. |
 | `hybrid-customer-support.json` | Bật cùng server mẫu, gán gói cho bot rồi hỏi về chính sách đổi trả. Gói có Skill, quy trình chăm sóc, tài liệu chính sách và quy tắc rà soát. Dữ liệu là ví dụ. |
+| `workspace-inspection.json` | Chọn thư mục dự án cục bộ trong hồ sơ bot, nhập và duyệt gói, gán cho bot rồi mở cuộc trò chuyện tại thư mục đó. Limix tự cấp server `limix-workspace-read` theo lượt. |
+
+`limix-workspace-read` có `batch_search`, `quick_outline` và `read_slices`. Mỗi lời gọi đọc lại tệp văn bản UTF-8 trong thư mục được gán cho cả bot và cuộc trò chuyện. Kết quả có đường dẫn tương đối, số dòng và dấu hiệu khi bị giới hạn. Tệp ẩn, liên kết và các thư mục dependency hoặc build nằm ngoài phạm vi. Tìm trong toàn thư mục có giới hạn quét. Truyền đường dẫn cụ thể để đọc trực tiếp tệp đã biết.
+
+Limix cấp kết nối này cho lượt chạy cục bộ có engine hỗ trợ MCP và gói đã được duyệt, gán, bật. Quyền công cụ, gói và thư mục được kiểm tra lại khi gọi và trước khi trả dữ liệu. Lượt chạy Cloud, VM, VPS và lượt khách bị giới hạn không được cấp kết nối cục bộ này.
 
 ## Định dạng và thực thi
 
-`server/hybrid-plugin-manifest.ts` kiểm tra định dạng nội bộ `1.0.0`. Mỗi gói có ID ổn định, phiên bản, loại, giấy phép, nhãn tiếng Anh/tiếng Việt và thành phần. Lõi kỹ năng do Limix tạo dùng tiếng Anh trong `SKILL.md`; metadata giao diện cung cấp tiếng Việt. Đối với Skill do MCP cung cấp, Limix giữ nguyên văn và nguồn. Các trường cấu hình lạ bị từ chối. Tham khảo ba tệp mẫu để tạo gói mới.
+`server/hybrid-plugin-manifest.ts` kiểm tra định dạng nội bộ `1.0.0`. Mỗi gói có ID ổn định, phiên bản, loại, giấy phép, nhãn tiếng Anh/tiếng Việt và thành phần. Lõi kỹ năng do Limix tạo dùng tiếng Anh trong `SKILL.md`; metadata giao diện cung cấp tiếng Việt. Đối với Skill do MCP cung cấp, Limix giữ nguyên văn và nguồn. Các trường cấu hình lạ bị từ chối. Tham khảo các tệp mẫu để tạo gói mới.
 
 `skills`, `resources`, `frameworks` và `guardrails` chứa văn bản đã duyệt. Framework mô tả các bước. Quyền thực thi do host kiểm soát. `tools` và `mcpServers` tham chiếu công cụ và server đã cấu hình. Cài manifest không cấp quyền shell, tạo credential hoặc chạy script. Bot chỉ nhận danh mục tên ngắn trong prompt. Khi cần nội dung, bot gọi `plugin_read` với `plugin_id`, `sha256`, `kind` và `name`. Host kiểm tra bearer của lượt, bot, phạm vi công cụ, bản đã duyệt và server có thể dùng. Mỗi bearer có ngân sách 32 lượt đọc. Đối với Skill từ xa, `file_uri` hoặc `directory_uri` cho phép đọc phần hỗ trợ thuộc đúng manifest.
 

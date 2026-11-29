@@ -3,7 +3,7 @@
 // created or deleted only when it is a CNAME to that tunnel, never someone else's record with the same name.
 import { CloudflareAPI, type CloudflareFetch } from "./cloudflare-api";
 import { readConfig } from "./config";
-import { managedHomeHostname, managedHomeService } from "./managed-grant";
+import { managedHomeHostname } from "./managed-grant";
 
 export const HOST_TUNNEL_NAME = "limix-cloud-beta-host";
 
@@ -30,9 +30,12 @@ export async function hostConnectorToken(env: Env, fetcher: CloudflareFetch = fe
 export async function routedHostnames(env: Env): Promise<Set<string>> {
   const routed = await env.DB.prepare("SELECT routed, configured FROM managed_cloud_host WHERE id = 1").first<{ routed: string; configured: string | null }>();
   if (!routed?.configured) return new Set();
-  const live = new Set(routed.configured.split(",").filter(Boolean));
+  const live = new Set(routed.configured.replace(/^wake-v1:/, "").split(",").filter(Boolean));
   return new Set(Object.keys(JSON.parse(routed.routed) as Record<string, string>).filter(name => live.has(name)));
 }
+
+const RECHECK_MS = 5 * 60_000;
+const lastChecked = new Map<string, number>();
 
 /** Brings DNS and ingress in line with the workspaces; progress is saved after each step, so a failure resumes later. */
 export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher: CloudflareFetch = fetch): Promise<boolean> {
@@ -46,7 +49,18 @@ export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher:
   let complete = true;
 
   for (const hostname of desired.keys()) {
-    if (routed[hostname]) continue;
+    if (routed[hostname]) {
+      // A record we made can go missing (deleted in the dashboard) or point at an older tunnel (the host's tunnel was made
+      // again): the home then looks ready while nothing reaches it, and pairing and moves fail with "not ready". Checked
+      // again every few minutes, not on every poll.
+      if (Date.now() - (lastChecked.get(hostname) ?? 0) < RECHECK_MS) continue;
+      lastChecked.set(hostname, Date.now());
+      const record = await client.getDNSRecord(routed[hostname]!);
+      if (record && record.content.toLowerCase() === target && record.name.toLowerCase() === hostname) continue;
+      if (record && record.name.toLowerCase() === hostname) await client.deleteDNSRecord(routed[hostname]!);
+      delete routed[hostname];
+      await save();
+    }
     const records = await client.listDNSRecords(hostname);
     const ours = records.find(record => record.content.toLowerCase() === target);
     if (ours) routed[hostname] = ours.id;
@@ -55,11 +69,12 @@ export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher:
     await save();
   }
   const rules = [...desired].filter(([hostname]) => routed[hostname]).sort(([a], [b]) => a.localeCompare(b))
-    .map(([hostname, id]) => ({ hostname, service: managedHomeService(id) }));
+    .map(([hostname]) => ({ hostname, service: "http://limix-managed-wake:8080" }));
   const configured = rules.map(rule => rule.hostname).join(",");
-  if (configured !== row.configured) {
+  const wakeVersion = "wake-v1:";
+  if (wakeVersion + configured !== row.configured) {
     await client.configureTunnelIngress(tunnelId, rules);
-    await env.DB.prepare("UPDATE managed_cloud_host SET configured = ? WHERE id = 1").bind(configured).run();
+    await env.DB.prepare("UPDATE managed_cloud_host SET configured = ? WHERE id = 1").bind(wakeVersion + configured).run();
   }
   for (const [hostname, recordId] of Object.entries(routed)) {
     if (desired.has(hostname)) continue;

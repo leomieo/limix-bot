@@ -27,12 +27,12 @@
       "after": "  const cloudItem: SidebarMenuItem | null = onCloud ? { key: \"limix-cloud\", label: t(\"settings.section.cloudAccount\"), icon: <Cloud size={18} />, onSelect: onCloud } : null;\n  const settings: SidebarMenuItem ="
     },
     {
-      "before": "...present(connectItem), support, settings,",
-      "after": "...present(connectItem), ...present(cloudItem), support, settings,"
+      "before": "...phone, support, settings,",
+      "after": "...phone, ...present(cloudItem), support, settings,"
     },
     {
-      "before": "[...present(usageItem), ...present(connectItem), settings],",
-      "after": "[...present(usageItem), ...present(connectItem), ...present(cloudItem), settings],"
+      "before": "[...present(usageItem), settings],",
+      "after": "[...present(usageItem), ...present(cloudItem), settings],"
     },
     {
       "before": "    onUsage: () => dispatch({ type: \"toggleAppSettings\", open: true, section: \"usage\" }),",

@@ -75,6 +75,8 @@ For focused checks, use `pnpm exec vitest run <test-files>`. Follow [verificatio
 
 Keep reusable Limix-specific code in its existing module. Mirror overlay-managed source changes in `limix/overlay/`; maintain applicable patches and `limix/rebrand.py` transformations when changing core files. Verify reconstruction in a disposable checkout and verify that a second run makes no changes.
 
+From a Limix Bot checkout, run `python -X utf8 limix/rebrand.py . limix/brand-assets`. The rebuild uses the checkout's current core sources, reapplies the maintained core layers, copies the brand assets and full overlay, and generates the mascot catalog. The historical source conversion runs when the checkout has the upstream package identity. Pass `--from-upstream` when retrying a partial upstream conversion that has already changed the package identity.
+
 This document is maintained in `limix/overlay/CONTRIBUTING.md` and copied to the repository root by the existing overlay step. Keep both copies identical.
 
 Explain significant decisions and test results in the pull request. Keep account data and operational records out of public contributions.
@@ -181,6 +183,8 @@ Dùng `pnpm exec vitest run <test-files>` để kiểm tra tập trung. Tuân th
 ## Module Limix và khả năng tái dựng
 
 Đặt mã Limix tái sử dụng trong module tương ứng. Đồng bộ mã được quản lý bằng overlay vào `limix/overlay/`; duy trì patch và biến đổi trong `limix/rebrand.py` khi sửa lõi. Kiểm tra tái dựng ở checkout tạm và bảo đảm lượt chạy thứ hai không tạo thay đổi.
+
+Từ checkout Limix Bot, chạy `python -X utf8 limix/rebrand.py . limix/brand-assets`. Lệnh dùng mã lõi hiện tại của checkout, áp dụng các lớp vá còn được duy trì, sao chép tài nguyên thương hiệu và toàn bộ overlay, rồi sinh danh mục linh vật. Quy trình chuyển đổi nguồn lịch sử chạy khi checkout có định danh gói upstream. Dùng `--from-upstream` khi chạy lại quá trình chuyển đổi dở dang đã đổi định danh gói.
 
 Bản chuẩn tài liệu này nằm tại `limix/overlay/CONTRIBUTING.md`, được sao chép về thư mục gốc qua bước overlay. Giữ hai bản giống nhau.
 

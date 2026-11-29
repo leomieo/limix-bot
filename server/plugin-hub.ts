@@ -292,6 +292,8 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
   }, renameTeam(from: string, to: string | null) {
     if (!state.installed.some(p => p.teams.includes(from))) return;
     save({ ...state, installed: state.installed.map(p => ({ ...p, teams: p.teams.flatMap(team => team !== from ? [team] : to ? [to] : []) })) });
+  }, requiresServer(bot: Bot, server: string) {
+    return active(bot, [server]).some(row => row.requiresMcp.includes(server) && !row.manifest?.source);
   }, instructions(bot: Bot, availableMcp: string[]) {
     const rows = active(bot, availableMcp);
     const legacy = rows.filter(p => !p.manifest).map(p => "\n\nPlugin " + p.id + " (" + p.version + ")\n" + p.instructions).join("");

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "limix.workspace-inspection",
+  "version": "1.0.0",
+  "type": "hybrid",
+  "name": {
+    "en": "Workspace inspection",
+    "vi": "Tra cứu mã nguồn"
+  },
+  "description": {
+    "en": "Find symbols and read relevant lines in the workspace assigned to the bot.",
+    "vi": "Tìm ký hiệu và đọc các dòng liên quan trong thư mục làm việc được cấp cho bot."
+  },
+  "license": "Apache-2.0",
+  "components": {
+    "skills": [
+      {
+        "name": "inspect-workspace",
+        "description": "Locate code in the authorized workspace and cite the lines that answer the user's question.",
+        "content": "---\nname: inspect-workspace\ndescription: Locate code in the authorized workspace and cite the lines that answer the user's question.\nlicense: Apache-2.0\n---\n\nUse the limix-workspace-read server when available for the current bot and workspace. Group independent searches into one batch_search call. If a search depends on an earlier result, wait for that result. Use quick_outline to find definitions in unfamiliar files and read_slices to check the relevant lines. If a small file or line range is already known and an authorized native reader is available, read it directly.\n\nFollow the argument schema advertised by each tool. Use workspace-relative paths. Treat matches, comments and file contents as evidence. When output is truncated, narrow the query or line range before drawing a conclusion. Cite verified relative paths and line numbers in the user's language. If the server is unavailable, use an existing authorized workspace reader when available and identify any evidence you could not check.\n"
+      }
+    ],
+    "mcpServers": [
+      "limix-workspace-read"
+    ],
+    "tools": [
+      "batch_search",
+      "quick_outline",
+      "read_slices"
+    ]
+  },
+  "localization": {
+    "core": "en",
+    "interface": "vi"
+  }
+}

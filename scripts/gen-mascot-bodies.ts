@@ -7,7 +7,7 @@
  * Loaded by `node --experimental-strip-types`, so only erasable type syntax.
  */
 
-import { writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import { MOUTH_STROKE } from "../src/components/cursor-face-data.ts"
@@ -498,8 +498,11 @@ function main(): void {
   }
 
   const out = fileURLToPath(new URL("../shared/mascot-bodies.ts", import.meta.url))
-  writeFileSync(out, emit(baked))
-  console.log(`wrote ${out}`)
+  const catalog = emit(baked)
+  if (!existsSync(out) || readFileSync(out, "utf8").replaceAll("\r\n", "\n") !== catalog) {
+    writeFileSync(out, catalog)
+    console.log(`wrote ${out}`)
+  }
 
   // `--swift <file>` and `--kotlin <file>` also write the native catalogs.
   for (const [flag, emitNative] of [["--swift", emitSwift], ["--kotlin", emitKotlin]] as const) {

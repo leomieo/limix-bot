@@ -9,6 +9,7 @@ export const RESERVED_MCP_NAMES: ReadonlySet<string> = new Set([
   "email",
   "device",
   "phone",
+  "limix-workspace-read",
   "dweb",
   "openmausbot_connectors",
   "openmausbot_phone",
