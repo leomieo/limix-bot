@@ -1,3 +1,15 @@
+Limix Bot 0.3.140
+
+## Tiếng Việt
+
+- Trong chat riêng, Gửi ngay giữ tin nhắn trong hàng đợi cho đến khi tin xuất hiện trong cuộc trò chuyện. Tin chỉ hiện một lần nếu xác nhận gửi đến đúng lúc bot hoàn tất lượt đang chạy.
+- Plugin Tra cứu mã nguồn có thể gộp truy vấn, xem khai báo và đọc theo dòng trong thư mục dự án cục bộ được cấp cho bot.
+
+## English
+
+- In direct chats, Send now keeps a message in the queue until it appears in the conversation. The message appears once even if the acknowledgement arrives as the running turn ends.
+- The Workspace inspection plugin can batch searches, list declarations, and read line ranges in the local project folder assigned to the bot.
+
 Limix Bot 0.3.139
 
 ## Tiếng Việt

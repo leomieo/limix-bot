@@ -36,12 +36,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
-      - name: Verify Hybrid Plugins and the sidebar
+      - name: Verify chat, Hybrid Plugins, and the sidebar
         run: >-
           pnpm exec vitest run
           server/workspace-read.e2e.test.ts
           server/hybrid-plugin.e2e.test.ts
           server/plugin-hub-hybrid.test.ts
           server/mcp-registry.test.ts
+          server/send-now.e2e.test.ts
+          server/routes/bot-messages.test.ts
           src/components/SidebarProfileMenu.test.ts
           src/components/SidebarPopoverMenu.anchored.test.ts
