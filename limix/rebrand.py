@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Turns an OpenMausBot checkout into Limix Bot (Leox ৹ Limix AI).
 
-Usage: python3 rebrand.py <openmausbot-checkout> <brand-assets-dir>
+Usage: python3 rebrand.py <source-checkout> <brand-assets-dir> [--from-upstream]
 
-Idempotent: running it twice gives the same tree. It changes only what a person sees or what must
+An existing Limix Bot checkout rebuilds from its current sources. An upstream checkout runs the\nconversion below. It changes only what a person sees or what must
 differ so Limix Bot and OpenMausBot can live on one computer; internal identifiers stay put so
 upstream updates keep merging. Trademarks: the OpenMausBot/MausBot names and the cursor mascot are
 Supamaus trademarks (LICENSING.md), so all three are replaced. enterprise/ (separate licence) is removed.
@@ -17,6 +17,9 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 ASSETS = Path(sys.argv[2]).resolve()
+from_upstream = sys.argv[3:] == ["--from-upstream"]
+if sys.argv[3:] and not from_upstream:
+    raise SystemExit("rebrand: expected --from-upstream or no third argument")
 
 NAME = "Limix Bot"
 AUTHOR = "Leox ৹ Limix AI"
@@ -42,6 +45,31 @@ def must(text, old, new):
     if old not in text:
         raise SystemExit(f"rebrand: pattern not found: {old[:80]!r}")
     return text.replace(old, new)
+
+
+def cloud_switch(s):
+    def offer_gate(condition):
+        return f"function cloudOffersAllowed() {{\n  return {condition};\n}}"
+
+    gated = offer_gate("LIMIX_CLOUD_SALES && app.isPackaged && !desktopRemoteAccess")
+    for condition in ("app.isPackaged && !desktopRemoteAccess && brandedBuild === false",
+                      "false", "LIMIX_CLOUD_ENABLED && app.isPackaged && !desktopRemoteAccess"):
+        s = s.replace(offer_gate(condition), gated)
+    if gated not in s:
+        raise SystemExit("rebrand: cloudOffersAllowed not found in electron/main.mjs")
+    sales_import = r'import \{[^}]*\bLIMIX_CLOUD_SALES\b[^}]*\} from "\./limix-features\.mjs"'
+    if not re.search(sales_import, s):
+        first = s.index("\nimport ") + 1
+        s = s[:first] + 'import { LIMIX_CLOUD_SALES } from "./limix-features.mjs";\n' + s[first:]
+    return s
+
+
+package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+if not from_upstream and package.get("name") == "limixbot" and package.get("desktopName") == f"{APP_ID}.desktop":
+    from rebuild import rebuild_checkout
+
+    rebuild_checkout(ROOT, ASSETS, cloud_switch)
+    sys.exit(0)
 
 
 # 1. Licence boundary.
@@ -132,21 +160,6 @@ edit("src/lib/app-links.ts", app_links)
 # Limix Bot keeps its own data so it never shares (or fights over) an OpenMausBot install's folder.
 edit("server/config.ts", lambda s: must(s, 'join(dataHome(), ".openmausbot");', 'join(dataHome(), ".limixbot");'))
 edit("electron/main.mjs", lambda s: must(s, 'path.join(app.getPath("home"), ".openmausbot");', 'path.join(app.getPath("home"), ".limixbot");'))
-def cloud_switch(s):
-    def offer_gate(condition):
-        return f"function cloudOffersAllowed() {{\n  return {condition};\n}}"
-
-    gated = offer_gate("LIMIX_CLOUD_SALES && app.isPackaged && !desktopRemoteAccess")
-    for condition in ("app.isPackaged && !desktopRemoteAccess && brandedBuild === false",
-                      "false", "LIMIX_CLOUD_ENABLED && app.isPackaged && !desktopRemoteAccess"):
-        s = s.replace(offer_gate(condition), gated)
-    if gated not in s:
-        raise SystemExit("rebrand: cloudOffersAllowed not found in electron/main.mjs")
-    sales_import = r'import \{[^}]*\bLIMIX_CLOUD_SALES\b[^}]*\} from "\./limix-features\.mjs"'
-    if not re.search(sales_import, s):
-        first = s.index("\nimport ") + 1
-        s = s[:first] + 'import { LIMIX_CLOUD_SALES } from "./limix-features.mjs";\n' + s[first:]
-    return s
 edit("electron/main.mjs", cloud_switch)
 edit("electron/main.mjs", lambda s: s.replace('app.setDesktopName("com.openmausbot.app.desktop")', f'app.setDesktopName("{APP_ID}.desktop")'))
 edit("index.html", lambda s: s.replace('content="OpenMausBot"', f'content="{NAME}"').replace("<title>MausBot</title>", f"<title>{NAME}</title>"))
@@ -1109,31 +1122,6 @@ def gw_main(s):
 edit("electron/main.mjs", gw_main)
 edit("electron/preload.cjs", lambda s: s if "limix-gateway:open" in s else must(s, '  pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),\n', '  pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),\n  limixGateway: { open: () => ipcRenderer.invoke("limix-gateway:open") },\n'))
 edit("src/types/ogb.d.ts", lambda s: s if "limixGateway" in s else must(s, "      pickFolder?(current?: string): Promise<string | null>;\n", "      pickFolder?(current?: string): Promise<string | null>;\n      /** Limix Bot: opens the Telegram / Zalo / Discord connector window. */\n      limixGateway?: { open(): Promise<void> };\n"))
-
-def gw_menu(s):
-    if "connectItem" in s:
-        return s
-    s = must(s, "  Laptop,\n  LifeBuoy,\n", "  Laptop,\n  LifeBuoy,\n  Link2,\n")
-    s = must(s, "  const settings: SidebarMenuItem = {", 
-        "  const connectItem: SidebarMenuItem | null = typeof window !== \"undefined\" && window.ogb?.limixGateway ? {\n"
-        "    key: \"connect\", label: t(\"sidebar.menu.connect\"), icon: <Link2 size={18} />,\n"
-        "    onSelect: () => { void window.ogb?.limixGateway?.open().catch((error: unknown) => window.alert(String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']*': (Error: )?/, \"\"))); },\n"
-        "  } : null;\n  const settings: SidebarMenuItem = {")
-    s = must(s, "...phone, support, settings,", "...phone, ...present(connectItem), support, settings,")
-    return must(s, "    [...present(usageItem), settings],", "    [...present(usageItem), ...present(connectItem), settings],")
-edit("src/components/SidebarProfileMenu.tsx", gw_menu)
-
-def gw_keys(s):
-    d = json.loads(s)
-    if "sidebar.menu.connect" in d:
-        return s
-    out = {}
-    for k, v in d.items():
-        out[k] = v
-        if k == "sidebar.menu.feedback":
-            out["sidebar.menu.connect"] = "Connect Telegram, Zalo, Discord"
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
-edit("src/locales/en.json", gw_keys)
 
 # 10h. Lists of ways ("Wi-Fi, X and Y") follow the app language, not the Windows one: an English Windows printed "and".
 def list_locale(s):

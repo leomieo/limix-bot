@@ -1,0 +1,102 @@
+import json
+import subprocess
+from pathlib import Path
+from typing import Callable
+
+
+ICONS = {
+    "limix-mark.svg": ("build/icon.svg", "public/app-icon.svg"),
+    "icon-1024.png": ("build/icon-1024.png",),
+    "icon-512.png": ("public/app-icon-512.png",),
+    "icon-192.png": ("public/app-icon-192.png",),
+    "apple-touch-icon.png": ("public/apple-touch-icon.png",),
+    "app-icon.png": ("electron/resources/app-icon.png",),
+    "icon.ico": ("build/icon.ico",),
+    "icon.icns": ("build/icon.icns",),
+}
+WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
+CORE_LAYERS = ("cloud-navigation", "workspace-read")
+
+
+def apply_layer(source, edits, label):
+    for edit in edits:
+        if edit["after"] in source:
+            continue
+        if source.count(edit["before"]) != 1:
+            raise RuntimeError(f"rebrand: patch drift in {label}: {edit['before'][:100]!r}")
+        source = source.replace(edit["before"], edit["after"], 1)
+    return source
+
+
+def remove_sidebar_gateway(source, edits):
+    if "limixGateway" not in source and "present(connectItem)" not in source:
+        return source
+    for edit in edits:
+        source = source.replace(edit["before"], edit["after"], 1)
+    source = source.replace("...phone, ...present(connectItem), support, settings,", "...phone, support, settings,")
+    source = source.replace("[...present(usageItem), ...present(connectItem), settings]", "[...present(usageItem), settings]")
+    if "limixGateway" in source or "present(connectItem)" in source:
+        raise RuntimeError("rebrand: retired gateway wiring remains in SidebarProfileMenu.tsx")
+    return source
+
+
+def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str]):
+    overlay = root / "limix/overlay"
+    if not overlay.is_dir():
+        raise RuntimeError(f"rebrand: overlay directory missing from {root}")
+    planned = {}
+    for path in sorted(overlay.rglob("*")):
+        if path.is_file():
+            planned[path.relative_to(overlay).as_posix()] = path.read_bytes()
+
+    for name, destinations in ICONS.items():
+        for destination in destinations:
+            planned[destination] = (assets / name).read_bytes()
+    for size in (16, 32, 64, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            icon = f"build/icon.iconset/icon_{size}x{size}{suffix}.png"
+            planned[icon] = (assets / f"icon-{size * scale}.png").read_bytes()
+    for name in WORKFLOWS:
+        planned[f".github/workflows/{name}.yml"] = (assets / f"{name}.yml").read_bytes()
+
+    def source(rel):
+        contents = planned[rel] if rel in planned else (root / rel).read_bytes()
+        return contents.decode("utf-8").replace("\r\n", "\n")
+
+    sidebar = "src/components/SidebarProfileMenu.tsx"
+    retired = json.loads((root / "limix/patches/messaging-module.json").read_text(encoding="utf-8"))
+    planned[sidebar] = remove_sidebar_gateway(source(sidebar), retired[sidebar]).encode("utf-8")
+    main = "electron/main.mjs"
+    planned[main] = cloud_switch(source(main)).encode("utf-8")
+    for layer in CORE_LAYERS:
+        patches = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
+        for rel, edits in patches.items():
+            planned[rel] = apply_layer(source(rel), edits, f"{layer}/{rel}").encode("utf-8")
+
+    changed = []
+    for rel, contents in sorted(planned.items()):
+        target = root / rel
+        if target.is_file():
+            current = target.read_bytes()
+            if current == contents:
+                continue
+            if target.suffix not in {".png", ".icns", ".ico", ".wasm", ".zip", ".ttf", ".woff2"}:
+                try:
+                    if current.decode("utf-8").replace("\r\n", "\n") == contents.decode("utf-8").replace("\r\n", "\n"):
+                        continue
+                except UnicodeDecodeError:
+                    pass
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(contents)
+        changed.append(rel)
+
+    catalog = root / "shared/mascot-bodies.ts"
+    before = catalog.read_bytes() if catalog.is_file() else None
+    subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "scripts/gen-mascot-bodies.ts"],
+                   cwd=root, check=True, stdout=subprocess.DEVNULL)
+    if catalog.read_bytes() != before:
+        changed.append(catalog.relative_to(root).as_posix())
+
+    print(f"rebrand: {len(changed)} files changed")
+    for rel in changed:
+        print("  " + rel)

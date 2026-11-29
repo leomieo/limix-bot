@@ -11,7 +11,11 @@
 
 # Limix Bot
 
-Limix Bot giúp bạn tạo đội bot AI để trò chuyện, giao việc và tự động hóa công việc. Bạn có thể chạy bot trên máy tính của mình hoặc dùng My Cloud.
+Limix Bot là không gian làm việc với AI cho cá nhân và đội nhóm. Mỗi bot có thể dùng mô hình, chỉ dẫn và kỹ năng riêng. Bạn giao việc trong cuộc trò chuyện, phối hợp nhiều bot trong nhóm và mang bot đến các kênh nhắn tin bạn đang dùng.
+
+[Bộ cài Windows](https://github.com/leomieo/limix-bot/releases/latest/download/LimixBot-setup.exe) · [Tất cả nền tảng](#tai-va-cai-dat) · [Hướng dẫn sử dụng](docs/README.md#tieng-viet)
+
+<a id="tai-va-cai-dat"></a>
 
 ## Tải và cài đặt
 
@@ -26,20 +30,24 @@ Limix Bot giúp bạn tạo đội bot AI để trò chuyện, giao việc và t
 2. Vào **Cài đặt → AI**. Chọn nhà cung cấp rồi đăng nhập hoặc thêm khóa API.
 3. Mở **Trợ lý Limix**, chọn mẫu bot hoặc nhóm theo ngành rồi bấm **Dùng mẫu**. Bạn cũng có thể chọn **+** ở thanh bên để tự tạo bot.
 
-## Bạn có thể làm gì
+## Tính năng
 
-- Chọn từ 30 mẫu bot phòng ban và 10 nhóm theo ngành. Dùng Siêu bot CSKH để phân loại yêu cầu, tra danh mục của bạn và chuẩn bị bàn giao cho nhân viên.
-- Giao vai trò, chọn mô hình AI và thêm kỹ năng riêng cho từng bot. Cho các bot phối hợp trong nhóm hoặc lên lịch làm việc định kỳ.
-- Kết nối Telegram, Zalo, Discord và các kênh được hỗ trợ trong phần **Kênh chat** của bot. Tính năng gửi tệp phụ thuộc vào từng nền tảng.
-- Cài kỹ năng từ thư viện Limix và xem quyền, công cụ cần dùng trước khi bật.
-- Cho bot làm việc trong trình duyệt hoặc trên máy tính riêng, tùy cấu hình. Ghép nối điện thoại để truy cập khi máy chủ bot đang chạy và có mạng.
-- Khi My Cloud mất kết nối, chọn **Dùng máy tính này** để làm việc với các bot có sẵn trên máy. Đồng bộ lịch sử trò chuyện khi kết nối lại.
+| Tính năng | Bạn có thể làm gì |
+| --- | --- |
+| **Bot và nhóm mẫu** | Bắt đầu với 30 mẫu bot phòng ban và 10 nhóm theo ngành, rồi điều chỉnh mô hình, chỉ dẫn và kỹ năng theo nhu cầu. |
+| **Chăm sóc khách hàng** | Giữ ngữ cảnh riêng cho từng cuộc trò chuyện, phân loại yêu cầu, tra cứu danh mục và chuẩn bị bàn giao cho nhân viên. |
+| **Sản xuất video** | Lên kịch bản phân cảnh, soạn phụ đề và tạo dự án Hypit có thể chỉnh sửa với **Limix AI Video Creator**. |
+| **Kỹ năng và tự động hóa** | Thêm kỹ năng theo công việc, xem công cụ cần dùng và đặt lịch cho tác vụ lặp lại. |
+| **Kênh chat** | Kết nối bot với Telegram, Zalo, Discord, Facebook Page hoặc Messenger tùy cấu hình. |
+| **Môi trường làm việc** | Dùng Limix Bot trên máy tính, trong My Cloud hoặc trên hạ tầng tự quản. |
 
-## Yêu cầu và lưu ý
+## Ba công việc để bắt đầu
 
-- Bộ cài đang ở giai đoạn beta. Hãy sao lưu dữ liệu trước khi chuyển máy và chỉ tải từ trang phát hành chính thức.
-- Máy tính riêng trên máy này cần môi trường container tương thích, chẳng hạn Docker Desktop. Limix Bot hỗ trợ cài một số công cụ còn thiếu cho kỹ năng trên Windows.
-- Chỉ kết nối tài khoản bạn có quyền sử dụng. Xem lại quyền truy cập trước khi bật kỹ năng, tự động hóa hoặc kết nối kênh chat.
+- **Chăm sóc khách hàng.** Chọn Siêu bot CSKH và kết nối danh mục của bạn. Thử yêu cầu «Tóm tắt câu hỏi của khách, tìm sản phẩm liên quan và soạn nội dung để nhân viên tiếp nhận».
+- **Phối hợp một nhóm theo ngành.** Chọn nhóm mẫu, xem vai trò của từng bot rồi giao việc trong cuộc trò chuyện. Thử chia một yêu cầu thành các phần tư vấn, xử lý và theo dõi.
+- **Lên kế hoạch video ngắn.** Mở Limix AI Video Creator và giao đề bài «Lên phân cảnh và phụ đề cho video giới thiệu sản phẩm dài 30 giây». Bạn có thể tiếp tục làm việc với dự án Hypit mà bot chuẩn bị.
+
+[Khám phá tính năng](docs/README.md#tieng-viet) · [Hướng dẫn tự lưu trữ](docs/self-hosting.md)
 
 [Trang chủ](https://limixmedia.com) · [Bản phát hành](https://github.com/leomieo/limix-bot/releases) · [Thư viện kỹ năng](https://github.com/leomieo/limix-skill-hub) · [Đóng góp](https://github.com/leomieo/limix-bot/blob/main/CONTRIBUTING.md) · [Quy tắc ứng xử](https://github.com/leomieo/limix-bot/blob/main/CODE_OF_CONDUCT.md) · [Bảo mật](https://github.com/leomieo/limix-bot/blob/main/SECURITY.md) · [Giấy phép](https://github.com/leomieo/limix-bot/blob/main/LICENSE) · [Ghi công](https://github.com/leomieo/limix-bot/blob/main/NOTICE)
 
@@ -51,7 +59,11 @@ Limix Bot giúp bạn tạo đội bot AI để trò chuyện, giao việc và t
 
 # Limix Bot
 
-Limix Bot lets you build a team of AI bots to chat, delegate work and automate recurring tasks. Run bots on your computer or use My Cloud.
+Limix Bot is an AI workspace for individuals and teams. Each bot can have its own model, instructions and skills. Assign work in chat, bring several bots into a team, and connect them to the messaging channels you already use.
+
+[Download for Windows](https://github.com/leomieo/limix-bot/releases/latest/download/LimixBot-setup.exe) · [All platforms](#download-and-install) · [User guide](docs/README.md#english)
+
+<a id="download-and-install"></a>
 
 ## Download and install
 
@@ -66,19 +78,23 @@ Limix Bot lets you build a team of AI bots to chat, delegate work and automate r
 2. Open **Settings → AI**. Choose a provider, then sign in or add an API key.
 3. Open the **Limix assistant**, choose a bot or industry team, then select **Use template**. You can also select **+** in the sidebar to create your own bot.
 
-## What you can do
+## Features
 
-- Choose from 30 departmental bot templates and 10 industry teams. Use the customer support bot to triage requests, look up products in your catalog and prepare handoffs.
-- Give each bot a role, an AI model and its own skills. Let bots work together in groups or run scheduled tasks.
-- Connect Telegram, Zalo, Discord and other supported services in the bot’s **Chat channels** settings. File support varies by service.
-- Install skills from the Limix library and review the permissions and tools they need before enabling them.
-- Let your bots work in a browser or a dedicated computer, depending on your setup. Pair your phone for access while the bot’s host is running and online.
-- If My Cloud is unavailable, select **Use this computer** to keep working with bots stored locally. Sync chat history when the connection returns.
+| Feature | What you can do |
+| --- | --- |
+| **Bot and team templates** | Start with 30 departmental bot templates and 10 industry teams, then tailor their models, instructions and skills. |
+| **Customer support** | Keep context separate for each customer conversation, triage requests, look up catalog information and prepare handoffs to staff. |
+| **Video production** | Storyboard short videos, draft captions and prepare editable Hypit projects with **Limix AI Video Creator**. |
+| **Skills and automation** | Add skills for each role, review the tools they need, and schedule recurring tasks. |
+| **Chat channels** | Connect a bot to Telegram, Zalo, Discord, Facebook Page or Messenger, depending on your setup. |
+| **Workspaces** | Use Limix Bot on your computer, in My Cloud or on infrastructure you manage. |
 
-## Requirements and notes
+## Three ways to get started
 
-- The installers are in beta. Back up your data before moving to another computer and download from the official release page.
-- Dedicated local computers require a compatible container runtime such as Docker Desktop. On Windows, Limix Bot can install some of the tools required by skills.
-- Connect only accounts you’re authorized to use. Review access before enabling skills, automations or chat channels.
+- **Support customers.** Choose the customer support bot and connect your catalog. Try asking it to summarize a customer's question, find relevant products, and prepare a handoff for staff.
+- **Coordinate an industry team.** Choose a team template, review each bot's role, and assign work in chat. Try dividing a request into advice, fulfillment and follow-up.
+- **Plan a short video.** Ask Limix AI Video Creator to storyboard and caption a 30-second product introduction. You can continue editing the Hypit project it prepares.
+
+[Explore the features](docs/README.md#english) · [Self-hosting guide](docs/self-hosting.md)
 
 [Home](https://limixmedia.com) · [Releases](https://github.com/leomieo/limix-bot/releases) · [Skill library](https://github.com/leomieo/limix-skill-hub) · [Contributing](https://github.com/leomieo/limix-bot/blob/main/CONTRIBUTING.md) · [Code of Conduct](https://github.com/leomieo/limix-bot/blob/main/CODE_OF_CONDUCT.md) · [Security](https://github.com/leomieo/limix-bot/blob/main/SECURITY.md) · [License](https://github.com/leomieo/limix-bot/blob/main/LICENSE) · [Notices](https://github.com/leomieo/limix-bot/blob/main/NOTICE)

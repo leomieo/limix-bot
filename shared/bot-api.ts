@@ -22,4 +22,3 @@ export function botApiCurl(endpoint: string, key: string = BOT_API_KEY_PLACEHOLD
 export type BotApiReply =
   | { reply: string; thread: string }
   | { thread: string; status: "working" | "needs_approval" };
-
