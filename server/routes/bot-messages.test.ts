@@ -8,13 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
 import { createAgentCard } from "../chat-widgets.ts";
 import { DATA_DIR } from "../config.ts";
-import type { ModelSelection } from "../contracts.ts";
+import type { ModelSelection, SteerOutcome } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
 import { createRunOwners } from "../host/run-owner.ts";
 import { promptWithReply } from "../replies.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { acceptedSendMatch, sendFingerprint, SendSequencer } from "../send-idempotency.ts";
-import { _queuedCount, drainSteeredMessages, queuedSteeredMessage, queueSteeredMessage } from "../steer-queue.ts";
+import { _queuedCount, drainSteeredMessages, queuedSteerSnapshot, queuedSteeredMessage, queueSteeredMessage } from "../steer-queue.ts";
 import { Store, type Message } from "../store.ts";
 import { typedWords } from "../typed-sends.ts";
 import { createBotMessageRoutes, type BotMessageRouteDeps } from "./bot-messages.ts";
@@ -161,8 +161,45 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
   };
   const row = (id: string, thread = threadId): Message => store.messagesFor(thread).find((message) => message.id === id)!;
   const sent = (thread = threadId): Message[] => store.messagesFor(thread).filter((message) => message.role === "user");
-  return { store, bot, threadId, state, post, edit, cancelQueued, show, row, sent, patches: vi.spyOn(store, "patchMessage") };
+  return { store, bot, threadId, state, post, edit, cancelQueued, show, row, sent, base, patches: vi.spyOn(store, "patchMessage") };
 }
+
+it("records a queued steer exactly once when the running turn settles before acknowledgement", async () => {
+  let enterSteer!: () => void;
+  let acknowledgeSteer!: (outcome: SteerOutcome) => void;
+  const entered = new Promise<void>(resolve => { enterSteer = resolve; });
+  const acknowledgement = new Promise<SteerOutcome>(resolve => { acknowledgeSteer = resolve; });
+  const drain = vi.fn();
+  const f = await fixture({
+    runningTurnInstance: () => ({ instanceId: "fixture", adapter: { capabilities: { queueing: true },
+      steer: () => { enterSteer(); return acknowledgement; } } }),
+    engineSteersImages: () => false,
+    handoffs: { current: () => undefined, steered: vi.fn() },
+    clearUnattended: vi.fn(),
+    drainQueuedSends: drain,
+  });
+  f.store.setTaskActivity(f.bot.id, f.threadId, "working");
+  const { id } = queueSteeredMessage(f.bot.id, f.threadId, "Send during the previous turn", { sendId: SEND });
+  const reply = fetch(`${f.base}/api/bots/${f.bot.id}/queue/${id}/steer`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: f.threadId }),
+  });
+  await Promise.race([entered, reply.then(response => {
+    throw new Error(`The fixture returned ${response.status} before dispatching the steer`);
+  })]);
+  try {
+    expect(queuedSteerSnapshot((botId, threadId) => botId === f.bot.id && threadId === f.threadId)[f.threadId])
+      .toEqual([{ queueId: id, text: "Send during the previous turn" }]);
+    expect(queuedSteeredMessage(f.bot.id, f.threadId, SEND)?.id).toBe(id);
+    f.store.setTaskActivity(f.bot.id, f.threadId, "idle");
+  } finally { acknowledgeSteer("steered"); }
+  const response = await reply;
+  const receipt = await response.json();
+  expect(response.status, JSON.stringify(receipt)).toBe(200);
+  expect(receipt).toMatchObject({ steered: true, queueIds: [id] });
+  expect(f.sent()).toEqual([expect.objectContaining({ queueId: id, steered: true })]);
+  expect(_queuedCount(f.threadId)).toBe(0);
+  expect(drain).toHaveBeenCalledOnce();
+});
 
 describe("editing a message with no AI", () => {
   it("says what a Send says on a team, and starts no turn", async () => {
