@@ -35,7 +35,7 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 }
 
 /** "representative": a person's assistant answering a teammate's question for them, which must never get tools. */
-export type SideJob = "plugin-draft" | "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply";
+export type SideJob = "plugin-draft" | "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply" | "next-message-suggestion";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable"> & {
   adapter: { capabilities: Pick<ProviderAdapter["capabilities"], "agentsMcp"> };
@@ -71,16 +71,19 @@ export interface SideJobsDeps {
 
 export interface SideJobs {
   /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */
-  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance }): SideJobText | null;
+  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; task?: SideJobBot }): SideJobText | null;
 }
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
 
 /** Jobs someone is waiting on, and the representative, which must never get tools, run only on a one-off text call:
  * generateMemoryText starts a whole agent process. */
-const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["plugin-draft", "compaction", "setup-suggestions", "representative", "status-reply"]);
+const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["plugin-draft", "compaction", "setup-suggestions", "representative", "status-reply", "next-message-suggestion"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {
+  if (job === "next-message-suggestion" && instance.driverKind === "codex") {
+    return instance.generateMemoryText?.bind(instance);
+  }
   const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;
   return call?.bind(instance);
 }
@@ -184,12 +187,17 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
 
   return {
     text(job, botId, at = {}) {
-      const bot = deps.bot(botId);
+      const bot = at.task ?? deps.bot(botId);
       const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);
       if (!bot || !own || deps.refusal(own)) return null;
       // The review's changes are written with the bot's own skill tools, whoever read the conversation.
       if (job === "skill-review" && own.adapter.capabilities.agentsMcp !== true) return null;
       const call = ownCall(job, own);
+      if (job === "next-message-suggestion") {
+        const model = bot.modelSelection.model || own.models.default;
+        if (!call || !own.enabled || !model || !HELPER_MODEL_ID.test(model) || (deps.modelAllowed && !deps.modelAllowed({instanceId: own.instanceId, model}))) return null;
+        return {via: "engine", generateText: booked(job, bot, own, call, {kind: "bot", botId}, () => ({model}))};
+      }
       if (call) {
         // The summary belongs to a turn that already passed the spend limit and is not booked on its own.
         if (job === "compaction") return { via: "engine", generateText: call };

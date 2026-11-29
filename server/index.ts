@@ -344,6 +344,7 @@ import { buildRecoveryText, buildTurnContext, engineIsFresh, replaysNatively } f
 import { Handoffs, handedStateUsable, isContextMessage, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts"; import { isFreshStart, sinceFreshStart } from "./fresh-start.ts";
 import { extractReplayImages, extractTurnImages, videoFramesWithin } from "./turn-images.ts";
 import { callTitleExcerpt } from "./thread-title.ts";
+import { createMessageSuggestionRoute } from "./routes/next-message-suggestion.ts";
 import { generateThreadTitle, llmThreadTitlesEnabled } from "./thread-title-generate.ts";
 import { engineProcessGone, stallLimitMs, TurnWatchdog } from "./turn-watchdog.ts"; import { createIdleThreads } from "./host/idle-threads.ts";
 import { TurnResources, type TurnOwner } from "./turn-resources.ts";
@@ -12466,6 +12467,14 @@ ROUTES.push(createChannelRoutes({
   revokeInternalCapabilitiesForThread,
   stagedSkillCleanupsForThread,
   rejectDeletedThreadSkillStages,
+}));
+ROUTES.push(createMessageSuggestionRoute({
+  store, threadBusy,
+  canRead: (auth, botId, threadId) => {
+    const visible = visibleTo(viewerFor(auth));
+    return visible.bot(botId) && visible.thread(threadId) && !cloudThreadRefusal(auth, threadId);
+  },
+  writer: (bot) => heldKeys?.refusal(bot.modelSelection.instanceId) ? null : sideJobs.text("next-message-suggestion", bot.id, { task: bot }),
 }));
 const taskRoutes = createTaskRoutes({
   store, threadRead: teamMessages.seen,

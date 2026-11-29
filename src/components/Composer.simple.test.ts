@@ -432,7 +432,7 @@ it("shows a contextual placeholder and accepts it with Tab without sending", () 
     return event.defaultPrevented;
   };
   const suggestion = field.placeholder;
-  expect(suggestion).toBe("Write a shorter version that keeps the main points.");
+  expect(suggestion).toBe("Viết thêm một phiên bản ngắn gọn hơn, giữ nguyên các ý chính.");
   expect(field.value).toBe("");
   expect(press(true)).toBe(false);
   expect(press(false)).toBe(true);

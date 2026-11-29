@@ -627,3 +627,13 @@ describe("memory upkeep through the resolver", () => {
     expect(memory()).toBe(before);
   });
 });
+
+it("uses the selected tool-free Codex model for predictions and never crosses over to the helper", async () => {
+  const { jobs, state, codex, claude } = setup();
+  const task = {...bot("codex", "codex"), threadId: "side-thread", modelSelection: {instanceId:"codex", model:"selection-for-this-thread"}};
+  await jobs.text("next-message-suggestion", "codex", {task})!.generateText("predict");
+  expect(codex.calls[0]?.options?.model).toBe("selection-for-this-thread");
+  expect(state.booked[0]?.notificationThreadId).toBe("side-thread");
+  expect(jobs.text("next-message-suggestion", "grok")).toBeNull();
+  expect(claude.calls).toHaveLength(0);
+});

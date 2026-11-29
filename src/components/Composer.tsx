@@ -100,6 +100,7 @@ import {
   type ComposerSlashCommand,
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
+import { useChatPrediction } from "@/lib/use-chat-prediction";
 import { nextChatMessage } from "@/lib/next-chat-message";
 import { lx } from "@/lib/limix-text";
 import { isReceipt } from "@/lib/receipts";
@@ -717,11 +718,20 @@ export function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
-  const canSuggest = !busy && !locked && !approval && !recording && !replyTo && !text
+  const canSuggest = !busy && !calling && !bot?.waitingForTeammates && !locked && !approval && !recording && !replyTo && !text
     && !attachmentPending && !attachments.length && !failedSends.length && !pendingCount && channelMode === "chat"
     && latest?.role === "bot" && latest.kind === "text" && latest.text;
-  const request = canSuggest && messages.findLast(message => message.role === "user" && message.kind === "text")?.text;
-  const suggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false)) : undefined;
+  const recent = canSuggest ? messages.slice(-32) : [];
+  const divider = recent.findLastIndex(message => message.kind === "compaction" && message.compaction?.fresh);
+  const recentRequests = recent.slice(divider + 1).filter(message => message.role === "user" && message.kind === "text" && !message.queued)
+    .map(message => message.text ?? "");
+  const request = recentRequests.at(-1);
+  const localSuggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false), recentRequests.slice(0, -1)) : undefined;
+  const provider = state.instances.find(instance => instance.instanceId === bot?.modelSelection.instanceId);
+  const { suggestion, dismiss: dismissSuggestion } = useChatPrediction(
+    !group && provider?.capabilities?.backgroundText && mayStop ? bot?.id : undefined,
+    threadId, latest?.id, JSON.stringify(bot?.modelSelection), locale, Boolean(canSuggest && request), localSuggestion,
+  );
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return (
@@ -909,6 +919,11 @@ export function Composer({
                 setDismissedAt(mention?.start ?? null);
                 return;
               }
+            }
+            if (suggestion && e.key === "Escape") {
+              e.preventDefault();
+              dismissSuggestion();
+              return;
             }
             if (suggestion && e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
               e.preventDefault();

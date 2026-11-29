@@ -1,3 +1,15 @@
+Limix Bot 0.3.138
+
+## Tiếng Việt
+
+- Gợi ý tin nhắn tiếp theo trong chat riêng xét tối đa tám tin nhắn trên nhánh đang mở để giữ yêu cầu và các đính chính gần đây. Nhấn Tab để chèn bản nháp hoặc Esc để bỏ qua.
+- Trong Cài đặt, bạn có thể chọn Tự động, Chỉ dùng quy tắc cục bộ hoặc Tắt. Chat nhóm dùng quy tắc cục bộ.
+
+## English
+
+- Next-message suggestions in direct chats use up to eight messages from the current branch to account for recent instructions and corrections. Press Tab to insert an editable draft or Esc to dismiss.
+- Settings offers Automatic, Local rules only, and Off. Group chats use local rules.
+
 Limix Bot 0.3.137
 
 ## Tiếng Việt

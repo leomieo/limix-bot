@@ -22,6 +22,8 @@ import { setShowRunCard, useShowRunCard } from "@/lib/run-card-preferences";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
 import { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
+import { lx } from "@/lib/limix-text";
+import { setSuggestionMode, useSuggestionMode, type SuggestionMode } from "@/lib/suggestion-mode";
 import { Select } from "./Select";
 
 export function UpdatesRow({ title = t("settings.updates.title") }: { title?: string }) {
@@ -230,6 +232,18 @@ export function LanguageRow({ simple = false }: { simple?: boolean }) {
       </Select>
     </SettingRow>
   );
+}
+
+export function ChatSuggestionsRow() {
+  const mode = useSuggestionMode();
+  const title = lx("Gợi ý tin nhắn tiếp theo", "Next-message suggestions");
+  return <SettingRow title={title} subtitle={lx("Chế độ tự động có thể dùng lượt gọi mô hình của bot trên cuộc trò chuyện hiện tại.", "Automatic mode can use an extra model call for the current conversation.")}>
+    <Select size="sm" value={mode} aria-label={title} onChange={event => setSuggestionMode(event.target.value as SuggestionMode)}>
+      <option value="auto">{lx("Tự động", "Automatic")}</option>
+      <option value="local">{lx("Chỉ dùng quy tắc cục bộ", "Local rules only")}</option>
+      <option value="off">{lx("Tắt", "Off")}</option>
+    </Select>
+  </SettingRow>;
 }
 
 export function SendKeyRow({ simple = false }: { simple?: boolean }) {

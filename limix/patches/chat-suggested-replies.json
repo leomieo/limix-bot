@@ -2,7 +2,7 @@
   "src/components/Composer.tsx": [
     {
       "before": "import { randomUuid }",
-      "after": "import { nextChatMessage } from \"@/lib/next-chat-message\";\nimport { lx } from \"@/lib/limix-text\";\nimport { isReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
+      "after": "import { useChatPrediction } from \"@/lib/use-chat-prediction\";\nimport { nextChatMessage } from \"@/lib/next-chat-message\";\nimport { lx } from \"@/lib/limix-text\";\nimport { isReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
     },
     {
       "before": "  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);",
@@ -10,21 +10,95 @@
     },
     {
       "before": "  const goal = !group?.dm",
-      "after": "  const canSuggest = !busy && !locked && !approval && !recording && !replyTo && !text\n    && !attachmentPending && !attachments.length && !failedSends.length && !pendingCount && channelMode === \"chat\"\n    && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text;\n  const request = canSuggest && messages.findLast(message => message.role === \"user\" && message.kind === \"text\")?.text;\n  const suggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false)) : undefined;\n  const goal = !group?.dm"
+      "after": "  const canSuggest = !busy && !calling && !bot?.waitingForTeammates && !locked && !approval && !recording && !replyTo && !text\n    && !attachmentPending && !attachments.length && !failedSends.length && !pendingCount && channelMode === \"chat\"\n    && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text;\n  const recent = canSuggest ? messages.slice(-32) : [];\n  const divider = recent.findLastIndex(message => message.kind === \"compaction\" && message.compaction?.fresh);\n  const recentRequests = recent.slice(divider + 1).filter(message => message.role === \"user\" && message.kind === \"text\" && !message.queued)\n    .map(message => message.text ?? \"\");\n  const request = recentRequests.at(-1);\n  const localSuggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false), recentRequests.slice(0, -1)) : undefined;\n  const provider = state.instances.find(instance => instance.instanceId === bot?.modelSelection.instanceId);\n  const { suggestion, dismiss: dismissSuggestion } = useChatPrediction(\n    !group && provider?.capabilities?.backgroundText && mayStop ? bot?.id : undefined,\n    threadId, latest?.id, JSON.stringify(bot?.modelSelection), locale, Boolean(canSuggest && request), localSuggestion,\n  );\n  const goal = !group?.dm"
     },
     {
       "before": "            if (onClearReply && escapeCancelsReply",
-      "after": "            if (suggestion && e.key === \"Tab\" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {\n              e.preventDefault();\n              const input = e.currentTarget;\n              editText(suggestion);\n              setCaret(suggestion.length);\n              requestAnimationFrame(() => {\n                if (!input.isConnected || input.value !== suggestion) return;\n                input.focus();\n                input.setSelectionRange(suggestion.length, suggestion.length);\n              });\n              return;\n            }\n            if (onClearReply && escapeCancelsReply"
+      "after": "            if (suggestion && e.key === \"Escape\") {\n              e.preventDefault();\n              dismissSuggestion();\n              return;\n            }\n            if (suggestion && e.key === \"Tab\" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {\n              e.preventDefault();\n              const input = e.currentTarget;\n              editText(suggestion);\n              setCaret(suggestion.length);\n              requestAnimationFrame(() => {\n                if (!input.isConnected || input.value !== suggestion) return;\n                input.focus();\n                input.setSelectionRange(suggestion.length, suggestion.length);\n              });\n              return;\n            }\n            if (onClearReply && escapeCancelsReply"
     },
     {
       "before": "          placeholder={composerPlaceholder({",
-      "after": "          aria-keyshortcuts={suggestion ? \"Tab\" : undefined}\n          aria-description={suggestion ? lx(\"Nháº¥n Tab Ä‘á»ƒ dÃ¹ng gá»£i Ã½.\", \"Press Tab to use the suggestion.\") : undefined}\n          placeholder={suggestion ?? composerPlaceholder({"
+      "after": "          aria-keyshortcuts={suggestion ? \"Tab\" : undefined}\n          aria-description={suggestion ? lx(\"Nhấn Tab để dùng gợi ý.\", \"Press Tab to use the suggestion.\") : undefined}\n          placeholder={suggestion ?? composerPlaceholder({"
     }
   ],
   "src/components/MentionTextarea.tsx": [
     {
       "before": "[props.value, props.className, resize]",
       "after": "[props.value, props.placeholder, props.className, resize]"
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "import { callTitleExcerpt } from \"./thread-title.ts\";\nimport { generateThreadTitle, llmThreadTitlesEnabled } from \"./thread-title-generate.ts\";\n",
+      "after": "import { callTitleExcerpt } from \"./thread-title.ts\";\nimport { createMessageSuggestionRoute } from \"./routes/next-message-suggestion.ts\";\nimport { generateThreadTitle, llmThreadTitlesEnabled } from \"./thread-title-generate.ts\";\n"
+    },
+    {
+      "before": "}));\nconst taskRoutes = createTaskRoutes({\n",
+      "after": "}));\nROUTES.push(createMessageSuggestionRoute({\n  store, threadBusy,\n  canRead: (auth, botId, threadId) => {\n    const visible = visibleTo(viewerFor(auth));\n    return visible.bot(botId) && visible.thread(threadId) && !cloudThreadRefusal(auth, threadId);\n  },\n  writer: (bot) => heldKeys?.refusal(bot.modelSelection.instanceId) ? null : sideJobs.text(\"next-message-suggestion\", bot.id, { task: bot }),\n}));\nconst taskRoutes = createTaskRoutes({\n"
+    }
+  ],
+  "server/request-auth.ts": [
+    {
+      "before": "  { methods: [\"POST\", \"PATCH\", \"DELETE\"], path: /^\\/api\\/bots\\/[\\w-]+\\/tasks\\/[\\w-]+$/ },\n  { methods: [\"POST\"], path: /^\\/api\\/bots\\/[\\w-]+\\/tasks\\/[\\w-]+\\/title$/ },\n  { methods: [\"PATCH\"], path: /^\\/api\\/bots\\/[\\w-]+\\/profile$/ },\n",
+      "after": "  { methods: [\"POST\", \"PATCH\", \"DELETE\"], path: /^\\/api\\/bots\\/[\\w-]+\\/tasks\\/[\\w-]+$/ },\n  { methods: [\"POST\"], path: /^\\/api\\/bots\\/[\\w-]+\\/tasks\\/[\\w-]+\\/(?:title|next-message-suggestion)$/ },\n  { methods: [\"PATCH\"], path: /^\\/api\\/bots\\/[\\w-]+\\/profile$/ },\n"
+    }
+  ],
+  "server/side-jobs.ts": [
+    {
+      "before": "/** \"representative\": a person's assistant answering a teammate's question for them, which must never get tools. */\nexport type SideJob = \"plugin-draft\" | \"compaction\" | \"memory\" | \"skill-review\" | \"setup-suggestions\" | \"representative\" | \"status-reply\";\n\n",
+      "after": "/** \"representative\": a person's assistant answering a teammate's question for them, which must never get tools. */\nexport type SideJob = \"plugin-draft\" | \"compaction\" | \"memory\" | \"skill-review\" | \"setup-suggestions\" | \"representative\" | \"status-reply\" | \"next-message-suggestion\";\n\n"
+    },
+    {
+      "before": "  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */\n  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance }): SideJobText | null;\n}\n",
+      "after": "  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */\n  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; task?: SideJobBot }): SideJobText | null;\n}\n"
+    },
+    {
+      "before": " * generateMemoryText starts a whole agent process. */\nconst ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set([\"plugin-draft\", \"compaction\", \"setup-suggestions\", \"representative\", \"status-reply\"]);\n\nfunction ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {\n  const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;\n",
+      "after": " * generateMemoryText starts a whole agent process. */\nconst ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set([\"plugin-draft\", \"compaction\", \"setup-suggestions\", \"representative\", \"status-reply\", \"next-message-suggestion\"]);\n\nfunction ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {\n  if (job === \"next-message-suggestion\" && instance.driverKind === \"codex\") {\n    return instance.generateMemoryText?.bind(instance);\n  }\n  const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;\n"
+    },
+    {
+      "before": "    text(job, botId, at = {}) {\n      const bot = deps.bot(botId);\n      const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);\n",
+      "after": "    text(job, botId, at = {}) {\n      const bot = at.task ?? deps.bot(botId);\n      const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);\n"
+    },
+    {
+      "before": "      const call = ownCall(job, own);\n      if (call) {\n",
+      "after": "      const call = ownCall(job, own);\n      if (job === \"next-message-suggestion\") {\n        const model = bot.modelSelection.model || own.models.default;\n        if (!call || !own.enabled || !model || !HELPER_MODEL_ID.test(model) || (deps.modelAllowed && !deps.modelAllowed({instanceId: own.instanceId, model}))) return null;\n        return {via: \"engine\", generateText: booked(job, bot, own, call, {kind: \"bot\", botId}, () => ({model}))};\n      }\n      if (call) {\n"
+    }
+  ],
+  "server/drivers/codex.ts": [
+    {
+      "before": "    }\n    const route = codexBackgroundRoute(models, smallModelsUsable(), options.fallback, openaiUnreachable);\n    if (!route) { authBridge?.close(); throw new Error(\"Codex lists no model for background calls. Refresh models in Settings → Model providers → Codex.\"); }\n",
+      "after": "    }\n    const route = options.model ? { model: options.model } : codexBackgroundRoute(models, smallModelsUsable(), options.fallback, openaiUnreachable);\n    if (!route) { authBridge?.close(); throw new Error(\"Codex lists no model for background calls. Refresh models in Settings → Model providers → Codex.\"); }\n"
+    }
+  ],
+  "src/components/AppSettingsRows.tsx": [
+    {
+      "before": "import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from \"@/lib/send-key\";\nimport { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from \"@/lib/follow-up\";\nimport { effectiveLanguage, setLanguageChoice, useLanguageChoice } from \"@/lib/language-preference\";\nimport { Select } from \"./Select\";\n\nexport function UpdatesRow({ title = t(\"settings.updates.title\") }: { title?: string }) {\n",
+      "after": "import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from \"@/lib/send-key\";\nimport { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from \"@/lib/follow-up\";\nimport { effectiveLanguage, setLanguageChoice, useLanguageChoice } from \"@/lib/language-preference\";\nimport { lx } from \"@/lib/limix-text\";\nimport { setSuggestionMode, useSuggestionMode, type SuggestionMode } from \"@/lib/suggestion-mode\";\nimport { Select } from \"./Select\";\n\nexport function UpdatesRow({ title = t(\"settings.updates.title\") }: { title?: string }) {\n"
+    },
+    {
+      "before": "      </Select>\n    </SettingRow>\n  );\n}\n\nexport function SendKeyRow({ simple = false }: { simple?: boolean }) {\n",
+      "after": "      </Select>\n    </SettingRow>\n  );\n}\n\nexport function ChatSuggestionsRow() {\n  const mode = useSuggestionMode();\n  const title = lx(\"Gợi ý tin nhắn tiếp theo\", \"Next-message suggestions\");\n  return <SettingRow title={title} subtitle={lx(\"Chế độ tự động có thể dùng lượt gọi mô hình của bot trên cuộc trò chuyện hiện tại.\", \"Automatic mode can use an extra model call for the current conversation.\")}>\n    <Select size=\"sm\" value={mode} aria-label={title} onChange={event => setSuggestionMode(event.target.value as SuggestionMode)}>\n      <option value=\"auto\">{lx(\"Tự động\", \"Automatic\")}</option>\n      <option value=\"local\">{lx(\"Chỉ dùng quy tắc cục bộ\", \"Local rules only\")}</option>\n      <option value=\"off\">{lx(\"Tắt\", \"Off\")}</option>\n    </Select>\n  </SettingRow>;\n}\n\nexport function SendKeyRow({ simple = false }: { simple?: boolean }) {\n"
+    }
+  ],
+  "src/components/SettingsModal.tsx": [
+    {
+      "before": "import { SavedStepsRow } from \"./SavedStepsRow\";\nimport { BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, LanguageRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from \"./AppSettingsRows\";\nimport { SIMPLE_ADVANCED_ONLY, SIMPLE_MORE_LIMITS, SimpleAiPage, SimpleBillingPage, SimpleComputerPage, SimpleGeneralPage, SimpleLooksPage, SimpleMorePage, SimpleUpdatesPage, type Disclose, type SimpleDisclosureId } from \"./SettingsSimplePages\";\n",
+      "after": "import { SavedStepsRow } from \"./SavedStepsRow\";\nimport { BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, LanguageRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, ChatSuggestionsRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from \"./AppSettingsRows\";\nimport { SIMPLE_ADVANCED_ONLY, SIMPLE_MORE_LIMITS, SimpleAiPage, SimpleBillingPage, SimpleComputerPage, SimpleGeneralPage, SimpleLooksPage, SimpleMorePage, SimpleUpdatesPage, type Disclose, type SimpleDisclosureId } from \"./SettingsSimplePages\";\n"
+    },
+    {
+      "before": "            <ColorUserBubblesRow />\n            <SendKeyRow />\n",
+      "after": "            <ColorUserBubblesRow />\n            <ChatSuggestionsRow />\n            <SendKeyRow />\n"
+    }
+  ],
+  "src/components/SettingsSimplePages.tsx": [
+    {
+      "before": "import { useServerUpdateItem } from \"./SidebarProfileMenu\";\nimport { AdvancedModeRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, LanguageRow, ReplayTourRow, SendKeyRow, ToolCallsRow, UpdatesRow } from \"./AppSettingsRows\";\nimport { RoomTurnTimeoutSettings } from \"./RoomTurnTimeoutSettings\";\n",
+      "after": "import { useServerUpdateItem } from \"./SidebarProfileMenu\";\nimport { AdvancedModeRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, LanguageRow, ReplayTourRow, ChatSuggestionsRow, SendKeyRow, ToolCallsRow, UpdatesRow } from \"./AppSettingsRows\";\nimport { RoomTurnTimeoutSettings } from \"./RoomTurnTimeoutSettings\";\n"
+    },
+    {
+      "before": "            <LanguageRow simple />\n            <SendKeyRow simple />\n",
+      "after": "            <LanguageRow simple />\n            <ChatSuggestionsRow />\n            <SendKeyRow simple />\n"
     }
   ]
 }
