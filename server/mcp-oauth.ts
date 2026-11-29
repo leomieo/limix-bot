@@ -125,6 +125,7 @@ interface ClientAuth {
   id: string;
   secret?: string;
   method: TokenAuthMethod;
+  dynamicallyRegistered?: boolean;
 }
 
 /** RFC 8414 §2: an absent list means client_secret_basic. */
@@ -226,6 +227,7 @@ export class McpOAuthManager {
   private recordClient(name: string, record: McpOAuthRecord): ClientAuth | null {
     if (!record.clientId) return null;
     if (!record.tokenAuth) return { id: record.clientId, method: "none" };
+    if (record.registeredClientSecret) return { id: record.clientId, secret: record.registeredClientSecret, method: record.tokenAuth };
     const configured = this.clients(name, record.url);
     return configured?.clientId === record.clientId && configured.clientSecret
       ? { id: record.clientId, secret: configured.clientSecret, method: record.tokenAuth }
@@ -244,8 +246,7 @@ export class McpOAuthManager {
   }
 
   /** A sign-in moved here from the person's own computer, for the entry at this address. A sign-in this server already
-   * has is kept, unless `replaces` says it is the one that computer moved here before (it refreshed there since). The
-   * app's secret, when it has one, came with the entry itself. */
+   * has is kept, unless `replaces` says it is the one that computer moved here before (it refreshed there since). */
   adopt(name: string, url: string, record: McpOAuthRecord, replaces?: (current: McpOAuthRecord) => boolean): "adopted" | "kept" {
     const current = this.store.get(name, url);
     if (current && this.authState(name, url) === "signed-in" && !replaces?.(current)) return "kept";
@@ -470,11 +471,17 @@ export class McpOAuthManager {
     }
   }
 
-  /** A fresh public client per sign-in: authorization servers prune idle clients, so a cached id goes stale. */
-  private async register(meta: McpAuthMetadata, redirectUri: string): Promise<string> {
+  /** Authorization servers may prune idle client registrations. */
+  private async register(meta: McpAuthMetadata, redirectUri: string): Promise<ClientAuth> {
     if (!meta.registrationEndpoint) {
       throw new McpOAuthError("no-registration", "This server only signs in apps registered with it in advance. Edit the server and add that app's client ID under Sign-in app.");
     }
+    const supported = meta.tokenEndpointAuthMethods;
+    const method = !supported || supported.includes("none") ? "none"
+      : supported.includes("client_secret_basic") ? "client_secret_basic"
+      : supported.includes("client_secret_post") ? "client_secret_post"
+      : null;
+    if (!method) throw new RegistrationRefused("This server does not advertise an OAuth client authentication method Limix Bot can register.");
     const response = await fetch(meta.registrationEndpoint, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
@@ -483,16 +490,20 @@ export class McpOAuthManager {
         redirect_uris: [redirectUri],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
-        token_endpoint_auth_method: "none",
+        token_endpoint_auth_method: method,
       }),
       redirect: "error",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const body = await response.json().catch(() => ({})) as { client_id?: unknown };
-    if (!response.ok || typeof body.client_id !== "string" || !body.client_id) {
+    const body = await response.json().catch(() => null) as { client_id?: unknown; client_secret?: unknown } | null;
+    if (!response.ok || typeof body?.client_id !== "string" || !body.client_id) {
       throw new RegistrationRefused("This server would not register Limix Bot for sign-in. Try again later.");
     }
-    return body.client_id;
+    if (method === "none") return { id: body.client_id, method };
+    if (typeof body.client_secret !== "string" || !body.client_secret) {
+      throw new RegistrationRefused("This server did not return the client secret required for sign-in.");
+    }
+    return { id: body.client_id, method, secret: body.client_secret, dynamicallyRegistered: true };
   }
 
   private async begin(name: string, url: string, starting: StartingFlow, wwwAuthenticate?: string | null): Promise<McpSignInStatus> {
@@ -504,13 +515,13 @@ export class McpOAuthManager {
 
     if (!registered && starting.browser.remote && starting.browser.origin) {
       const redirectUri = `${starting.browser.origin}${CALLBACK_PATH}`;
-      let clientId: string | null = null;
+      let client: ClientAuth | null = null;
       try {
-        clientId = await this.register(meta, redirectUri);
+        client = await this.register(meta, redirectUri);
       } catch (error) {
         if (!(error instanceof RegistrationRefused)) throw error;
       }
-      if (clientId) return { ...this.open(name, url, starting, meta, redirectUri, { id: clientId, method: "none" }, null, meta.scopes).status };
+      if (client) return { ...this.open(name, url, starting, meta, redirectUri, client, null, meta.scopes).status };
     }
 
     const server = createServer();
@@ -528,7 +539,7 @@ export class McpOAuthManager {
       const redirectUri = `http://127.0.0.1:${address.port}${CALLBACK_PATH}`;
       const client: ClientAuth = registered
         ? { id: registered.clientId, ...(registered.clientSecret ? { secret: registered.clientSecret } : {}), method: tokenAuthMethod(meta, registered.clientSecret) }
-        : { id: await this.register(meta, redirectUri), method: "none" };
+        : await this.register(meta, redirectUri);
       const scopes = registered?.scopes?.length ? registered.scopes : meta.scopes;
       const flow = this.open(name, url, starting, meta, redirectUri, client, server, scopes);
       server.on("request", (request, response) => void this.callback(flow, request, response));
@@ -659,6 +670,7 @@ export class McpOAuthManager {
         issuer: flow.meta.issuer,
         clientId: flow.client.id,
         ...(flow.client.method !== "none" ? { tokenAuth: flow.client.method } : {}),
+        ...(flow.client.dynamicallyRegistered ? { registeredClientSecret: flow.client.secret } : {}),
         redirectUri: flow.redirectUri,
         tokenEndpoint: flow.meta.tokenEndpoint,
         ...(flow.meta.revocationEndpoint ? { revocationEndpoint: flow.meta.revocationEndpoint } : {}),

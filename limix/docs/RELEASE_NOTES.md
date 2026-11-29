@@ -1,3 +1,19 @@
+Limix Bot 0.3.136
+
+## Tiếng Việt
+
+- Trong chat riêng, gõ `/context` để xem mức sử dụng ngữ cảnh hoặc `/compact` để tóm tắt tin nhắn cũ. Cả hai lệnh chạy ngay trong chat mà không gửi tin nhắn cho bot.
+- Hỗ trợ đăng nhập vào máy chủ MCP yêu cầu xác thực OAuth bằng client secret khi đăng ký.
+- Claude Code thử kết nối lại MCP tùy chỉnh ở lượt kế tiếp nếu kết nối lúc khởi động thất bại.
+- Khi lệnh shell hết thời gian, bot được nhắc kiểm tra trạng thái thực tế trước khi chạy lại.
+
+## English
+
+- Enter `/context` to view context usage or `/compact` to summarize older messages in a direct conversation. Both commands run without sending a message to the bot.
+- Sign in to MCP servers that require OAuth client-secret authentication during registration.
+- Claude Code retries a custom MCP connection on the next turn if it failed at startup.
+- After a shell command times out, the bot is prompted to check the actual state before retrying.
+
 Limix Bot 0.3.135
 
 ## Tiếng Việt

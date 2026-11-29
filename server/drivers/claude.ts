@@ -873,8 +873,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       } | null;
       idleTimer: ReturnType<typeof setTimeout> | null;
       closing: boolean;
-      /** The engine could not start the `agents` MCP server: retired after this turn so the next one reconnects. */
-      teamToolsFailed?: boolean;
+      mcpStartupFailure?: "team" | "custom";
       stderr: string;
       costTotal: number | null | undefined;
       /** Root close can precede a failed group stop; retry its finalization. */
@@ -1400,7 +1399,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         retryState.delete(threadId);
         // `claude update` cannot change code this child already loaded, and a signed-out child can keep holding the shared OAuth refresh lock: retire both before completing.
         if (stopReason === "update_required" || stopReason === "auth_required") closeSession(threadId, stopReason === "auth_required" ? "authentication required" : "update required");
-        else if (session.teamToolsFailed) closeSession(threadId, "team tools did not connect");
+        else if (session.mcpStartupFailure) closeSession(threadId, session.mcpStartupFailure === "team" ? "team tools did not connect" : "an MCP server did not connect");
         const cost = turnCostFromRunningTotal(total, session.costTotal ?? null);
         if (total !== null) session.costTotal = total;
         emit({ ...base(threadId, t.turnId), type: "turn.completed", ok, stopReason, cost, ...(usage ? { usage } : {}) });
@@ -1461,8 +1460,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 break;
               }
               session.sawInit = true;
-              if (!session.teamToolsFailed && Array.isArray(o.mcp_servers) && o.mcp_servers.some(teamToolsFailed)) {
-                session.teamToolsFailed = true;
+              if (session.mcpStartupFailure !== "team" && Array.isArray(o.mcp_servers) && o.mcp_servers.some(teamToolsFailed)) {
+                session.mcpStartupFailure = "team";
                 emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: TEAM_TOOLS_FAILED });
               }
               if (session.turn) session.turn.awaitingInit = false;
@@ -1486,7 +1485,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 }, STEERED_CONTINUATION_SILENCE_MS * steerSilenceScale());
                 held.continuationSilence.unref?.();
               }
-              emit({ ...base(threadId, currentTurnId()), type: "session.started", sessionId: o.session_id, model: o.model, ...(retry.rebuilt ? { rebuilt: true } : {}), ...failedCustomMcp(o.mcp_servers, session.turn?.input.integrations?.custom) });
+              const failedMcp = failedCustomMcp(o.mcp_servers, session.turn?.input.integrations?.custom);
+              if (failedMcp.mcpFailed?.length) session.mcpStartupFailure ??= "custom";
+              emit({ ...base(threadId, currentTurnId()), type: "session.started", sessionId: o.session_id, model: o.model, ...(retry.rebuilt ? { rebuilt: true } : {}), ...failedMcp });
               if (retry.rebuilt) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: rebuiltSessionNotice("Claude Code") });
               retry.rebuilt = false;
             } else if (o.subtype === "compact_boundary") {

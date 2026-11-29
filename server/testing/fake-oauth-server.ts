@@ -68,7 +68,7 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
   const codes = new Map<string, { challenge: string; clientId: string; redirectUri: string }>();
   const access = new Set<string>();
   const refresh = new Set<string>();
-  const clients = new Set<string>();
+  const clients = new Map<string, { method: FakeClientAuth["method"]; secret: string | null }>();
   const counts = { register: 0, token: 0, refresh: 0, revoke: 0 };
   let issuer = "";
   const clientAuths: FakeClientAuth[] = [];
@@ -97,7 +97,8 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
       const expected = preRegistered[auth.clientId];
       return expected === null ? (secret === null ? auth.clientId : null) : (secret === expected ? auth.clientId : null);
     }
-    return clients.has(auth.clientId) && secret === null ? auth.clientId : null;
+    const registered = clients.get(auth.clientId);
+    return registered?.method === auth.method && registered.secret === secret ? auth.clientId : null;
   };
 
   const issue = () => {
@@ -130,11 +131,15 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
       if (req.method === "POST" && url.pathname === "/register") {
         counts.register += 1;
         await options.beforeRegister?.();
-        const body = JSON.parse(await readBody(req)) as { redirect_uris?: string[] };
+        const body = JSON.parse(await readBody(req)) as { redirect_uris?: string[]; token_endpoint_auth_method?: string };
         if (body.redirect_uris?.some((uri) => options.refuseRedirect?.(uri))) return json(res, 400, { error: "invalid_redirect_uri" });
         const clientId = `client_${counts.register}`;
-        clients.add(clientId);
-        return json(res, 201, { client_id: clientId, redirect_uris: body.redirect_uris });
+        const tokenAuth = body.token_endpoint_auth_method ?? "none";
+        if (options.tokenAuthMethods && !options.tokenAuthMethods.includes(tokenAuth)) return json(res, 400, { error: "invalid_client_metadata" });
+        const method = tokenAuth === "client_secret_basic" ? "basic" : tokenAuth === "client_secret_post" ? "post" : "none";
+        const secret = method === "none" ? null : randomBytes(16).toString("hex");
+        clients.set(clientId, { method, secret });
+        return json(res, 201, { client_id: clientId, redirect_uris: body.redirect_uris, ...(secret ? { client_secret: secret } : {}) });
       }
       if (req.method === "GET" && url.pathname === "/authorize") {
         fake.lastAuthorize = url.searchParams;

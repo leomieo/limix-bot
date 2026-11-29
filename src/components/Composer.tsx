@@ -2,7 +2,7 @@ import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { TeamAudienceLabel } from "./TeamSideSwitch";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
-import { Mic, Paperclip, Square, X } from "lucide-react";
+import { Mic, Paperclip, Square } from "lucide-react";
 import { useStore, visibleMessages, currentTaskBot, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -33,7 +33,11 @@ import {
   type FailedComposerSend,
 } from "@/lib/drafts";
 import { DEVS_CHOICE, MentionMenu, teammateChoices, type MentionChoice } from "./MentionMenu"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot"; import { useMayAct } from "./SharedQueueLine";
+import { ComposerDraftNotices } from "./ComposerDraftNotices";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { ComposerContextStatus, useContextAction } from "./ContextWarning";
+import { compactedSinceReading } from "@/lib/context-warning";
+import { contextShare } from "@/lib/usage";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, pathForFile } from "./ComposerAttachments";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
@@ -96,7 +100,6 @@ import {
   type ComposerSlashCommand,
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
-import { lx } from "@/lib/limix-text";
 import { isReceipt } from "@/lib/receipts";
 import { randomUuid } from "@/lib/random-uuid";
 
@@ -151,6 +154,8 @@ export function Composer({
   const canSteer =
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
   const composerTask = profile?.tasks?.find((task) => task.threadId === threadId);
+  const contextAction = useContextAction();
+  const [contextThread, setContextThread] = useState<string | null>(null);
   // Visible branch only: an approval left on an abandoned branch must not block the composer.
   const messages = group ? group.messages : bot ? visibleMessages(bot) : [];
   const approvals = pendingApprovals(messages);
@@ -326,9 +331,13 @@ export function Composer({
       label: "/setup",
       description: t("composer.command.setupDesc"),
     }, { kind: "command", id: "burst", label: "/burst", description: t("composer.command.burstDesc") });
+    if (builtIns && !group && bot && threadId) available.push(
+      { kind: "command", id: "context", label: "/context", description: t("composer.command.contextDesc") },
+      { kind: "command", id: "compact", label: "/compact", description: t("composer.command.compactDesc") },
+    );
     available.push(...skillSlashCommands(slashSkills));
     return available.filter((command) => slashCommandMatches(command, slash.query));
-  }, [slash, dismissedSlashAt, group, bot, canLearn, state.instances, locale, slashSkills]);
+  }, [slash, dismissedSlashAt, group, bot, threadId, canLearn, state.instances, locale, slashSkills]);
   const commandPickerOpen = commandCandidates.length > 0;
 
   const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail();
@@ -389,6 +398,7 @@ export function Composer({
 
   const pickCommand = (command: ComposerSlashCommand | undefined) => {
     if (!slash || !command) return;
+    if (command.kind === "command" && !text.slice(slash.end).trim() && runContextCommand(command.label)) return;
     const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
     const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
       : builtInCommandText(command.id);
@@ -550,8 +560,26 @@ export function Composer({
       dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...retry });
     }
   };
+  const runContextCommand = (command: string) => {
+    if (group || !bot || !threadId || (command !== "/context" && command !== "/compact")) return false;
+    if (!locked && !attachmentPending) {
+      if (command === "/context") setContextThread(draftId);
+      else if (busy || blocking || contextAction.pending) {
+        dispatch({ type: "error", message: t("composer.command.compactUnavailable") });
+        return true;
+      } else {
+        setContextThread(null);
+        contextAction.run(`/api/bots/${bot.id}/compact`, { threadId });
+      }
+      stopDictation();
+      setText("");
+    }
+    return true;
+  };
+
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
-    if (locked || attachmentPending) return;
+    if (locked || attachmentPending || runContextCommand(text.trim().toLowerCase())) return;
+    setContextThread(null);
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText, effectiveChannelMode)
@@ -708,41 +736,12 @@ export function Composer({
         </div>
       )}
       <div className="pointer-events-auto relative w-full">
-        {documentText && (
-          <button type="button" onClick={useDocument} aria-keyshortcuts="Tab"
-            className="mb-2 flex max-w-full items-center gap-2 rounded-lg border border-hairline/60 bg-panel px-3 py-2 text-[13px] text-ink hover:bg-raised">
-            {lx("Dùng văn bản vừa soạn", "Use this draft")}
-            <kbd aria-hidden="true" className="rounded border border-hairline px-1 text-xs text-ink-secondary">Tab</kbd>
-          </button>
-        )}
-        {failedSends.map((failed) => (
-          <div
-            key={failed.id}
-            className="mb-2 flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger"
-          >
-            <span className="min-w-0 flex-1 truncate">
-              {t("composer.failed.notSent", {
-                text: failed.text.trim() || t("composer.failed.attachment"),
-              })}
-            </span>
-            <button
-              type="button"
-              onClick={() => retryFailedSend(failed)}
-              className="shrink-0 rounded px-2 py-1 font-medium hover:bg-danger/10"
-            >
-              {t("chat.retry")}
-            </button>
-            <button
-              type="button"
-              onClick={() => forgetFailedComposerSend(draftId, failed.id)}
-              aria-label={t("composer.failed.dismissAria")}
-              title={t("composer.failed.dismiss")}
-              className="flex size-5 shrink-0 items-center justify-center rounded hover:bg-danger/10"
-            >
-              <X size={13} strokeWidth={2.5} />
-            </button>
-          </div>
-        ))}
+        <ComposerDraftNotices hasDocument={Boolean(documentText)} onUseDocument={useDocument} failedSends={failedSends}
+          onRetry={retryFailedSend} onDismiss={(id) => forgetFailedComposerSend(draftId, id)} />
+        {contextThread === draftId && <ComposerContextStatus
+          percent={compactedSinceReading(messages) || !composerTask?.usage ? undefined : contextShare(composerTask.usage)?.percent}
+          onDismiss={() => setContextThread(null)}
+        />}
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}

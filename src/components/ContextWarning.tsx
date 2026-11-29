@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gauge } from "lucide-react";
+import { Gauge, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { roomContextWarnings, threadContextWarning } from "@/lib/context-warning";
@@ -20,6 +20,17 @@ export function useContextAction() {
       .finally(() => setPending(false));
   };
   return { pending, run };
+}
+
+export function ComposerContextStatus({ percent, onDismiss }: { percent: number | undefined; onDismiss: () => void }) {
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-panel px-3 py-2 text-sm text-ink">
+      <span role="status">{percent === undefined ? t("composer.command.contextUnavailable") : t("contextWarning.short", { percent })}</span>
+      <button type="button" onClick={onDismiss} aria-label={t("composer.command.dismissContext")} className="rounded p-1 hover:bg-app">
+        <X size={13} />
+      </button>
+    </div>
+  );
 }
 
 export function ThreadContextWarningView({ name, percent, busy, pending, onCompact }: {

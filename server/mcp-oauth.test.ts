@@ -74,6 +74,23 @@ describe("McpOAuthManager sign-in", () => {
     expect(oauth.isValid(`Bearer ${token}`)).toBe(true);
   });
 
+  it.each(["basic", "post"] as const)("registers a confidential %s client and refreshes after restart", async (method) => {
+    await setup({ expiresIn: 60, tokenAuthMethods: [`client_secret_${method}`] });
+    const started = await manager.start("docs", mcp.url);
+    expect(new URL(started.authorizationUrl!).searchParams.has("client_secret")).toBe(false);
+    expect((await approve(started)).status).toBe(200);
+    expect((await settled("docs", started.flowId)).phase).toBe("succeeded");
+
+    manager.dispose();
+    manager = new McpOAuthManager({ file: join(dir, "mcp-oauth.json") });
+    const token = await manager.accessToken("docs", mcp.url);
+    expect(oauth.isValid(`Bearer ${token}`)).toBe(true);
+    expect(oauth.counts.refresh).toBe(1);
+    await manager.signOut("docs", mcp.url);
+    expect(oauth.clientAuths).toEqual(Array.from({ length: 3 }, () => ({ clientId: "client_1", method })));
+    expect(manager.authState("docs", mcp.url)).toBe("none");
+  });
+
   it("reuses the waiting flow when sign-in is started twice", async () => {
     await setup();
     const [a, b] = await Promise.all([manager.start("docs", mcp.url), manager.start("docs", mcp.url)]);
@@ -635,7 +652,7 @@ describe("McpOAuthManager with a failing onSettled", () => {
     const started = await manager.start("docs", mcp.url);
     const page = await approve(started);
     expect(page.status).toBe(200);
-    expect(await page.text()).toBe("Signed in. You can close this tab and return to OpenMausBot.");
+    expect(await page.text()).toBe("Signed in. You can close this tab and return to Limix Bot.");
     expect(manager.authState("docs", mcp.url)).toBe("signed-in");
     await manager.start("docs", mcp.url);
     await expect.poll(() => heard).toEqual(["succeeded", "expired"]);
@@ -655,6 +672,16 @@ describe("McpOAuthManager sign-in from a browser on another computer", () => {
     probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
   });
 
+  it("uses a dynamically registered confidential client with a public callback", async () => {
+    await setup({ expiresIn: 60, tokenAuthMethods: ["client_secret_post"] });
+    const started = await manager.start("docs", mcp.url, undefined, "alice", elsewhere);
+    const callback = await returnAddress(started);
+    expect((await manager.publicCallback("cloud.example", callback.search)).status).toBe(200);
+    expect(manager.status("docs", started.flowId, "alice")?.phase).toBe("succeeded");
+    expect(oauth.isValid(`Bearer ${await manager.accessToken("docs", mcp.url)}`)).toBe(true);
+    expect(oauth.clientAuths.map(({ method }) => method)).toEqual(["post", "post"]);
+  });
+
   it("registers for this server's https address and listens on no loopback port", async () => {
     await setup();
     mcp = { ...mcp, url: await withFreeSignInPort(mcp.url) };
@@ -667,7 +694,7 @@ describe("McpOAuthManager sign-in from a browser on another computer", () => {
     const callback = await returnAddress(started);
     expect(callback.origin + callback.pathname).toBe("https://cloud.example/mcp-oauth/callback");
     const page = await manager.publicCallback("cloud.example", callback.search);
-    expect(page).toEqual({ status: 200, text: "Signed in. You can close this tab and return to OpenMausBot." });
+    expect(page).toEqual({ status: 200, text: "Signed in. You can close this tab and return to Limix Bot." });
     expect(manager.status("docs", started.flowId, "alice")?.phase).toBe("succeeded");
     expect(oauth.isValid(`Bearer ${await manager.accessToken("docs", mcp.url)}`)).toBe(true);
 
@@ -684,7 +711,7 @@ describe("McpOAuthManager sign-in from a browser on another computer", () => {
     const forged = new URLSearchParams(callback.search);
     forged.set("state", "forged");
     for (const [host, search] of [["cloud.example", `?${forged}`], ["attacker.example", callback.search], [undefined, callback.search], ["cloud.example", ""]] as const) {
-      expect(await manager.publicCallback(host, search)).toEqual({ status: 400, text: "Invalid sign-in callback. Return to OpenMausBot and try again." });
+      expect(await manager.publicCallback(host, search)).toEqual({ status: 400, text: "Invalid sign-in callback. Return to Limix Bot and try again." });
     }
     expect(manager.status("docs", started.flowId, "alice")?.phase).toBe("waiting");
     expect(oauth.counts.token).toBe(0);

@@ -9,10 +9,11 @@ export function shellTimeoutHint(toolName: unknown, toolInput: unknown, error: u
   const command = toolInput && typeof toolInput === "object" ? (toolInput as { command?: unknown }).command : undefined;
   const scan = typeof command === "string" && DISK_SCAN.test(command);
   return [
-    "That command hit the shell time limit and its output was lost. Do not rerun it the same way.",
+    "That command hit the shell time limit and its output was lost. The outcome is unknown and the command may already have taken effect.",
+    "Check the current state before retrying. Run it again only if that check confirms the operation still needs to be done.",
     scan
       ? "Do not search the whole disk: use `mdfind -name <name>` on macOS, or `find` in a specific folder (your workspace, home, /Applications) with -maxdepth."
-      : `If it needs longer, rerun it with a larger \`timeout\` (in milliseconds, up to ${BASH_MAX_TIMEOUT_MS}) and keep it in the foreground until it exits. Split very long media jobs into shorter pieces.`,
+      : `If a retry is needed, use a larger \`timeout\` (in milliseconds, up to ${BASH_MAX_TIMEOUT_MS}) and keep it in the foreground until it exits. Split very long media jobs into shorter pieces.`,
   ].join(" ");
 }
 

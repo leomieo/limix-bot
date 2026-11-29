@@ -8,7 +8,8 @@ const TIMED_OUT = "Exit code 143\nCommand timed out after 2m 0s";
 describe("shellTimeoutHint", () => {
   it("tells a timed-out media command to rerun with a longer timeout in the foreground", () => {
     const hint = shellTimeoutHint("Bash", { command: "ffmpeg -i in.mp3 -ar 16000 out.wav" }, TIMED_OUT)!;
-    expect(hint).toContain("Do not rerun it the same way");
+    expect(hint).toContain("The outcome is unknown");
+    expect(hint).toContain("Check the current state before retrying");
     expect(hint).toContain("`timeout`");
     expect(hint).toContain("600000");
     expect(hint).toContain("foreground");
@@ -20,6 +21,7 @@ describe("shellTimeoutHint", () => {
   it("points a timed-out whole-disk find at mdfind or a scoped folder", () => {
     for (const command of ["find / -iname '*.bin'", "ls; find / -name model.bin", "sudo find / -name x", "(find / -type f)"]) {
       const hint = shellTimeoutHint("Bash", { command }, TIMED_OUT)!;
+      expect(hint, command).toContain("The outcome is unknown");
       expect(hint, command).toContain("mdfind -name");
       expect(hint, command).toContain("-maxdepth");
     }

@@ -12,6 +12,9 @@ const files = [
   "src/lib/sidebar-room-drop.test.ts", "src/components/SidebarRoomDrag.test.ts",
   "src/components/MarkdownFilePreview.dom.test.ts", "src/components/ModelPicker.usage.test.ts",
   "src/components/ChatMoreMenu.test.ts", "server/engine-limits.e2e.test.ts",
+  "src/components/Composer.slash.test.ts", "src/components/Composer.simple.test.ts",
+  "server/context-compaction.e2e.test.ts", "server/mcp-oauth.test.ts",
+  "server/mcp-oauth-store.test.ts", "server/shell-timeout-hint.test.ts",
 ];
 
 function verify(args) {
@@ -22,3 +25,4 @@ function verify(args) {
 
 verify(files);
 verify(["server/index.test.ts", "-t", "stores the room order|streams shared documents safely"]);
+verify(["server/drivers/claude.test.ts", "-t", "configured MCP server|own MCP servers|team tools did not start|reuses the live process"]);
