@@ -100,6 +100,8 @@ import {
   type ComposerSlashCommand,
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
+import { nextChatMessage } from "@/lib/next-chat-message";
+import { lx } from "@/lib/limix-text";
 import { isReceipt } from "@/lib/receipts";
 import { randomUuid } from "@/lib/random-uuid";
 
@@ -715,17 +717,11 @@ export function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
-  const canUseDocument = bot && !group && !busy && !locked && !approval && !recording && !replyTo
-    && !text && !attachments.length && !failedSends.length && channelMode === "chat"
-    && latest?.role === "bot" && latest.kind === "text" && latest.text?.trim();
-  const writingRequest = canUseDocument && messages.findLast(message => message.role === "user" && message.kind === "text")?.text;
-  const documentText = writingRequest && /(?:soạn|viết|văn bản|bản nháp|đề xuất|bức thư|báo cáo|kế hoạch|\b(?:draft|write|compose|rewrite|proposal|report|letter|email)\b)/iu.test(writingRequest)
-    ? latest?.text : undefined;
-  const useDocument = () => {
-    if (!documentText) return;
-    editText(documentText);
-    inputRef.current?.focus();
-  };
+  const canSuggest = !busy && !locked && !approval && !recording && !replyTo && !text
+    && !attachmentPending && !attachments.length && !failedSends.length && !pendingCount && channelMode === "chat"
+    && latest?.role === "bot" && latest.kind === "text" && latest.text;
+  const request = canSuggest && messages.findLast(message => message.role === "user" && message.kind === "text")?.text;
+  const suggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false)) : undefined;
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return (
@@ -736,7 +732,7 @@ export function Composer({
         </div>
       )}
       <div className="pointer-events-auto relative w-full">
-        <ComposerDraftNotices hasDocument={Boolean(documentText)} onUseDocument={useDocument} failedSends={failedSends}
+        <ComposerDraftNotices failedSends={failedSends}
           onRetry={retryFailedSend} onDismiss={(id) => forgetFailedComposerSend(draftId, id)} />
         {contextThread === draftId && <ComposerContextStatus
           percent={compactedSinceReading(messages) || !composerTask?.usage ? undefined : contextShare(composerTask.usage)?.percent}
@@ -914,9 +910,16 @@ export function Composer({
                 return;
               }
             }
-            if (documentText && e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            if (suggestion && e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
               e.preventDefault();
-              useDocument();
+              const input = e.currentTarget;
+              editText(suggestion);
+              setCaret(suggestion.length);
+              requestAnimationFrame(() => {
+                if (!input.isConnected || input.value !== suggestion) return;
+                input.focus();
+                input.setSelectionRange(suggestion.length, suggestion.length);
+              });
               return;
             }
             if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
@@ -947,7 +950,9 @@ export function Composer({
           // is pending.
           disabled={blocking || locked}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
-          placeholder={composerPlaceholder({
+          aria-keyshortcuts={suggestion ? "Tab" : undefined}
+          aria-description={suggestion ? lx("Nhấn Tab để dùng gợi ý.", "Press Tab to use the suggestion.") : undefined}
+          placeholder={suggestion ?? composerPlaceholder({
             simple: !advanced, locked: setupLocked, approval: blocking, attaching: attachmentPending, listening: recording,
             replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],
             jevOn: jevRoomRoutingOn(state.config), goal: channelMode === "goal", botName: bot?.name ?? "",

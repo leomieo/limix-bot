@@ -115,10 +115,10 @@ export function parseBotListing(value: unknown): LibraryBotListing[] {
   return out;
 }
 
-export function parseLibraryBot(value: unknown, expectedId: string): LibraryBot {
+export function parseLibraryBot(value: unknown, expectedId?: string): LibraryBot {
   if (!isRecord(value) || value.format !== "limix.bot" || value.version !== 1) throw new Error(lxs("Tệp bot mẫu không đúng định dạng", "The template bot file has the wrong format"));
   const id = text(value.id, "id", 64);
-  if (id !== expectedId) throw new Error(lxs("Tệp bot mẫu không khớp với danh sách", "The template bot file does not match the list"));
+  if (!ID.test(id) || (expectedId !== undefined && id !== expectedId)) throw new Error(lxs("ID bot mẫu không hợp lệ", "Invalid template bot ID"));
   if (!Array.isArray(value.tryAsking) || value.tryAsking.length === 0 || value.tryAsking.length > 6) throw new Error("tryAsking is invalid");
   const bot: LibraryBot = {
     id, category: category(value.category, "category"), name: text(value.name, "name", 40), title: text(value.title, "title", 80),
@@ -157,6 +157,13 @@ export function parseLibraryBot(value: unknown, expectedId: string): LibraryBot 
   }
   if (isCodingTemplate(id)) bot.skills = [...new Set([...(bot.skills ?? []), "superpowers"])];
   return bot;
+}
+
+export function parseUploadedLibraryBot(value: unknown): LibraryBot {
+  if (Buffer.byteLength(JSON.stringify(value) ?? "") > MAX_BOT_BYTES) {
+    throw new Error(lxs("Tệp mẫu quá lớn", "The template file is too large"));
+  }
+  return parseLibraryBot(value);
 }
 
 async function fetchJson(url: string, maxBytes: number, fetcher: typeof fetch = fetch): Promise<unknown> {

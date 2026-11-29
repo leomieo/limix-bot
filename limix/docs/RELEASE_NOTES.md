@@ -1,3 +1,15 @@
+Limix Bot 0.3.137
+
+## Tiếng Việt
+
+- Sau khi bot trả lời, gợi ý tin nhắn tiếp theo hiện bằng chữ mờ trong ô nhập trống. Nhấn Tab để chèn gợi ý, rồi chỉnh sửa trước khi gửi. Tính năng này thay thế nút Dùng văn bản vừa soạn.
+- Trong Bản mẫu → Nhập, chọn tệp Limix Skill/MCP offline và bấm Thêm bot để nhập một bot riêng. Lịch định kỳ được nhập ở trạng thái tạm dừng. Có thể nhập trực tiếp trong ứng dụng mà không cần chạy Python.
+
+## English
+
+- After the bot replies, a contextual follow-up appears as faint text in the empty composer. Press Tab to insert it and edit it before sending. This replaces Use this draft.
+- In Templates → Import, select the offline Limix Skill/MCP file and choose Add bot to import a standalone bot. Imported routines start paused. The app handles the import directly without Python.
+
 Limix Bot 0.3.136
 
 ## Tiếng Việt

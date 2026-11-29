@@ -265,6 +265,16 @@ export function TeamLibraryPanel({
         throw cause;
       }
     }
+    if (manifest && typeof manifest === "object" && "format" in manifest && manifest.format === "limix.bot") {
+      const bot = await api<{ name: string; title: string; description: string; routines: number }>("/api/limix/bots/preview", {
+        method: "POST", body: JSON.stringify(manifest),
+      });
+      previewManifest({
+        manifest, kind: "bot", name: bot.name, description: bot.description,
+        members: [{ name: bot.name, title: bot.title }], rooms: 0, playbooks: 0, routines: bot.routines, apps: [],
+      }, "file");
+      return;
+    }
     previewManifest(teamImportPreview(manifest), "file");
   };
 
@@ -316,6 +326,12 @@ export function TeamLibraryPanel({
     setImporting(true);
     setError("");
     try {
+      if (pending.kind === "bot") {
+        const { bot } = await api<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify({ botTemplate: pending.manifest }) });
+        dispatch({ type: "botAdded", bot });
+        onClose();
+        return;
+      }
       const response = await addTemplate(pending.manifest, dispatch, pending.builtInTeam);
       track("team_imported", { members: response.bots.length, source, mode: "add", format: pending.kind });
       onImported({
@@ -514,7 +530,9 @@ export function TeamLibraryPanel({
             </div>
             <p className={cn("mt-1 text-[13px] text-ink-secondary", pending && "ml-9")}>
                 {pending
-                  ? pending.kind === "backup"
+                  ? pending.kind === "bot"
+                    ? pending.members[0]?.title
+                    : pending.kind === "backup"
                     ? t("templates.backupSummary", { bots: pending.members.length, conversations: pending.conversations ?? 0 })
                     : pending.kind === "package"
                     ? pending.library
@@ -552,7 +570,10 @@ export function TeamLibraryPanel({
         {pending ? (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6 sm:px-8">
-              <TeamImportDetails pending={pending} importedNames={importedNames} org={pendingOrg !== null} />
+              {pending.kind === "bot" ? <>
+                <p className="max-w-2xl text-[14px] leading-relaxed text-ink-secondary">{pending.description}</p>
+                {pending.routines > 0 && <p className="mt-5 text-[13px] text-ink-secondary">{t("teamImport.routinesPaused", { count: pending.routines })}</p>}
+              </> : <TeamImportDetails pending={pending} importedNames={importedNames} org={pendingOrg !== null} />}
               {pending.builtInTeam && <p className="mt-3 text-[13px] text-ink-secondary">{catalog?.teams.find(team => team.slug === pending.builtInTeam)?.skills.map(industrySkillLabel).join(" · ")}<br />{lx("Mỗi thành viên có kỹ năng CSKH, công cụ phân loại yêu cầu và tra danh mục công khai riêng. Kết nối kênh và nạp dữ liệu của doanh nghiệp sau khi tạo.", "Each member gets the customer-care skill, ticket triage and its own public catalog lookup. Set up your business data and channels after creation.")}</p>}
               {error && <div role="alert" className="mt-4 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
             </div>
@@ -560,7 +581,9 @@ export function TeamLibraryPanel({
             <footer className="flex flex-col gap-3 border-t border-hairline/35 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
               <div className="text-[13px] text-ink-secondary">
                 {t(currentBotCount === 0 ? "templates.existingNone" : currentBotCount === 1 ? "templates.existingOne" : "templates.existingMany", { count: currentBotCount })}
-                {" "}{pending.kind === "backup"
+                {" "}{pending.kind === "bot"
+                  ? lx("Thêm bot riêng vào danh sách bot.", "Adds a standalone bot to your bot list.")
+                  : pending.kind === "backup"
                   ? t("teamImport.backupCopies")
                   : pending.library
                   ? t("teamImport.libraryAdds")
@@ -592,7 +615,7 @@ export function TeamLibraryPanel({
                 {importing && <Loader2 size={15} className="animate-spin" />}
                 {importing
                   ? t("templates.importing")
-                  : pending.kind === "backup" ? t("templates.importBackup") : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
+                  : pending.kind === "bot" ? lx("Thêm bot", "Add bot") : pending.kind === "backup" ? t("templates.importBackup") : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
               </button>}
             </footer>
           </>

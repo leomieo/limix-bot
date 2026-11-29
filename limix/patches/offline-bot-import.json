@@ -1,0 +1,32 @@
+{
+  "server/routes/bot-skills.ts": [
+    {
+      "before": "import { isAbsolute } from \"node:path\";\n\nimport { handleLimixBotLibrary } from \"../limix-bot-library.ts\";\nimport type { SkillsLibrarySkillWire } from \"../../shared/wire.ts\";\nimport type { AppConfig } from \"../config.ts\";\n",
+      "after": "import { isAbsolute } from \"node:path\";\n\nimport { handleLimixBotLibrary, parseUploadedLibraryBot } from \"../limix-bot-library.ts\";\nimport type { SkillsLibrarySkillWire } from \"../../shared/wire.ts\";\nimport type { AppConfig } from \"../config.ts\";\n"
+    },
+    {
+      "before": "      if (!input.success) return json(res, 400, { error: \"Choose valid project folders\" });\n      return json(res, 200, await scanSkillRequirements(store.bots, cfg.mcpServers, input.data.projects));\n    }\n    if (path.startsWith(\"/api/limix/bots\")) {\n",
+      "after": "      if (!input.success) return json(res, 400, { error: \"Choose valid project folders\" });\n      return json(res, 200, await scanSkillRequirements(store.bots, cfg.mcpServers, input.data.projects));\n    }\n    if (method === \"POST\" && path === \"/api/limix/bots/preview\") {\n      const input = await readBody(req);\n      try {\n        const { name, title, description, routines } = parseUploadedLibraryBot(input);\n        return json(res, 200, { name, title, description, routines: routines?.length ?? 0 });\n      } catch (error) {\n        return json(res, 400, { error: error instanceof Error ? error.message : String(error) });\n      }\n    }\n    if (path.startsWith(\"/api/limix/bots\")) {\n"
+    }
+  ],
+  "server/routes/bots-create.ts": [
+    {
+      "before": "import { enableIndustryCare } from \"../industry-care.ts\";\nimport { freshLook } from \"../bot-look.ts\";\nimport { validateBotCwd } from \"../bot-cwd.ts\";\nimport { parseBotProfilePatch } from \"../bot-profile.ts\";\n",
+      "after": "import { enableIndustryCare } from \"../industry-care.ts\";\nimport { freshLook } from \"../bot-look.ts\";\nimport { parseUploadedLibraryBot, type LibraryBot } from \"../limix-bot-library.ts\";\nimport { validateBotCwd } from \"../bot-cwd.ts\";\nimport { parseBotProfilePatch } from \"../bot-profile.ts\";\n"
+    },
+    {
+      "before": "      if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: \"Invalid coding template\" });\n      if (coding && auth.kind === \"session\" && !auth.scopes.includes(\"admin\")) return json(res, 403, { error: \"Installing a coding template requires admin access\" });\n      const video = body.videoTemplate === true;\n      if (video && (industry || body.preset !== undefined)) return json(res, 400, { error: \"Choose one bot template\" });\n",
+      "after": "      if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: \"Invalid coding template\" });\n      if (coding && auth.kind === \"session\" && !auth.scopes.includes(\"admin\")) return json(res, 403, { error: \"Installing a coding template requires admin access\" });\n      let uploaded: LibraryBot | undefined;\n      if (Object.hasOwn(body, \"botTemplate\")) {\n        if (auth.kind === \"session\" && !auth.scopes.includes(\"admin\")) {\n          return json(res, 403, { error: \"Importing a bot template requires the admin scope\" });\n        }\n        try {\n          uploaded = parseUploadedLibraryBot(body.botTemplate);\n        } catch (error) {\n          return json(res, 400, { error: error instanceof Error ? error.message : String(error) });\n        }\n        body = {\n          useDefaults: false, name: uploaded.name, title: uploaded.title, description: uploaded.description,\n          settings: { soul: uploaded.soul, ...uploaded.look, approvalMode: \"ask\", mcpServers: [] },\n        };\n      }\n      const video = body.videoTemplate === true;\n      if (video && (industry || body.preset !== undefined)) return json(res, 400, { error: \"Choose one bot template\" });\n"
+    },
+    {
+      "before": "        },\n      } : body);\n      const settings = template.profile;\n      if (video) settings.soul = VIDEO_WORKFLOW.soul;\n",
+      "after": "        },\n      } : body);\n      if (uploaded) {\n        template.memory = uploaded.notes ?? {};\n        template.routines = uploaded.routines ?? [];\n      }\n      const settings = template.profile;\n      if (video) settings.soul = VIDEO_WORKFLOW.soul;\n"
+    }
+  ],
+  "src/lib/team-import.ts": [
+    {
+      "before": "export interface PendingTeamImport {\n  manifest: unknown;\n  kind: \"team\" | \"package\" | \"backup\";\n  name: string;\n  description: string;\n",
+      "after": "export interface PendingTeamImport {\n  manifest: unknown;\n  kind: \"team\" | \"package\" | \"backup\" | \"bot\";\n  name: string;\n  description: string;\n"
+    }
+  ]
+}

@@ -417,7 +417,7 @@ describe("the Advanced composer", () => {
   });
 });
 
-it("accepts a written document with Tab for editing without sending", () => {
+it("shows a contextual placeholder and accepts it with Tab without sending", () => {
   const content = "Proposal\n\nUpdate the release notes.";
   render({ bot: { ...bot, messages: [
     { id: "request", role: "user", kind: "text", text: "Soạn đề xuất cập nhật", at: 1 },
@@ -431,9 +431,12 @@ it("accepts a written document with Tab for editing without sending", () => {
     flushSync(() => { field.dispatchEvent(event); });
     return event.defaultPrevented;
   };
+  const suggestion = field.placeholder;
+  expect(suggestion).toBe("Write a shorter version that keeps the main points.");
+  expect(field.value).toBe("");
   expect(press(true)).toBe(false);
   expect(press(false)).toBe(true);
-  expect(field.value).toBe(content);
+  expect(field.value).toBe(suggestion);
   expect(press(false)).toBe(false);
   expect(fixture.dispatch).not.toHaveBeenCalled();
 });

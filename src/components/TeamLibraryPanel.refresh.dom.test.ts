@@ -74,3 +74,25 @@ it("reports partial failures and lets the user retry", async () => {
   await vi.waitFor(() => expect(document.body.textContent).toContain("Bot and team templates updated."));
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
+
+it("previews a local bot file and creates it outside the team import flow", async () => {
+  const template = { format: "limix.bot", version: 1, id: "scout" };
+  const created = { id: "added-scout", name: "Limix Skill/MCP offline" };
+  const processRequest = fixture.api.getMockImplementation()!;
+  fixture.api.mockImplementation(async (path: string, init) => {
+    if (path === "/api/limix/bots/preview") return { name: created.name, title: "Skill reviewer", description: "Local review", routines: 1 };
+    if (path === "/api/bots") return { bot: created };
+    return processRequest(path, init);
+  });
+  click("Import");
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const file = new File([JSON.stringify(template)], "scout.json", { type: "application/json" });
+  Object.defineProperty(input, "files", { value: [file] });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(button("Add bot")).toBeDefined());
+  expect(button("Add team")).toBeUndefined();
+  click("Add bot");
+  await vi.waitFor(() => expect(fixture.dispatch).toHaveBeenCalledWith({ type: "botAdded", bot: created }));
+  expect(fixture.api).toHaveBeenCalledWith("/api/bots", { method: "POST", body: JSON.stringify({ botTemplate: template }) });
+  expect(fixture.api.mock.calls.some(([path]) => path.startsWith("/api/teams/import"))).toBe(false);
+});

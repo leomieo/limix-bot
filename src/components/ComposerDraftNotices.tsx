@@ -1,24 +1,14 @@
 import { X } from "lucide-react";
 import type { FailedComposerSend } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
-import { lx } from "@/lib/limix-text";
 
-export function ComposerDraftNotices({ hasDocument, onUseDocument, failedSends, onRetry, onDismiss }: {
-  hasDocument: boolean;
-  onUseDocument: () => void;
+export function ComposerDraftNotices({ failedSends, onRetry, onDismiss }: {
   failedSends: readonly FailedComposerSend[];
   onRetry: (failed: FailedComposerSend) => void;
   onDismiss: (id: string) => void;
 }) {
   return (
     <>
-      {hasDocument && (
-        <button type="button" onClick={onUseDocument} aria-keyshortcuts="Tab"
-          className="mb-2 flex max-w-full items-center gap-2 rounded-lg border border-hairline/60 bg-panel px-3 py-2 text-[13px] text-ink hover:bg-raised">
-          {lx("Dùng văn bản vừa soạn", "Use this draft")}
-          <kbd aria-hidden="true" className="rounded border border-hairline px-1 text-xs text-ink-secondary">Tab</kbd>
-        </button>
-      )}
       {failedSends.map((failed) => (
         <div
           key={failed.id}

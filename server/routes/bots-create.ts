@@ -5,6 +5,7 @@ import { VIDEO_WORKFLOW } from "../../shared/ready-bots.ts";
 import { enableCodingWorkflow, limixBundledSwitch } from "../limix-skill-store.ts";
 import { enableIndustryCare } from "../industry-care.ts";
 import { freshLook } from "../bot-look.ts";
+import { parseUploadedLibraryBot, type LibraryBot } from "../limix-bot-library.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { parseVisibility } from "../bot-visibility.ts";
@@ -110,6 +111,21 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       const coding = isCodingTemplate(body.codingTemplate);
       if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: "Invalid coding template" });
       if (coding && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a coding template requires admin access" });
+      let uploaded: LibraryBot | undefined;
+      if (Object.hasOwn(body, "botTemplate")) {
+        if (auth.kind === "session" && !auth.scopes.includes("admin")) {
+          return json(res, 403, { error: "Importing a bot template requires the admin scope" });
+        }
+        try {
+          uploaded = parseUploadedLibraryBot(body.botTemplate);
+        } catch (error) {
+          return json(res, 400, { error: error instanceof Error ? error.message : String(error) });
+        }
+        body = {
+          useDefaults: false, name: uploaded.name, title: uploaded.title, description: uploaded.description,
+          settings: { soul: uploaded.soul, ...uploaded.look, approvalMode: "ask", mcpServers: [] },
+        };
+      }
       const video = body.videoTemplate === true;
       if (video && (industry || body.preset !== undefined)) return json(res, 400, { error: "Choose one bot template" });
       if (video && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a video template requires the admin scope" });
@@ -123,6 +139,10 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           ...industry.look, ...industryBotSettings(),
         },
       } : body);
+      if (uploaded) {
+        template.memory = uploaded.notes ?? {};
+        template.routines = uploaded.routines ?? [];
+      }
       const settings = template.profile;
       if (video) settings.soul = VIDEO_WORKFLOW.soul;
       if (auth.kind === "session" && !auth.scopes.includes("admin")) {

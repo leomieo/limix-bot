@@ -33,7 +33,7 @@ export function MentionTextarea({ inputRef, peers, everyone = false, wrapperClas
     input.scrollTop = scrollTop;
     sync();
   }, [inputRef, sync]);
-  useLayoutEffect(resize, [props.value, props.className, resize]);
+  useLayoutEffect(resize, [props.value, props.placeholder, props.className, resize]);
   useLayoutEffect(() => {
     let width = inputRef.current?.clientWidth;
     const observer = new ResizeObserver(() => {

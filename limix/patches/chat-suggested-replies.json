@@ -2,7 +2,7 @@
   "src/components/Composer.tsx": [
     {
       "before": "import { randomUuid }",
-      "after": "import { lx } from \"@/lib/limix-text\";\nimport { isReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
+      "after": "import { nextChatMessage } from \"@/lib/next-chat-message\";\nimport { lx } from \"@/lib/limix-text\";\nimport { isReceipt } from \"@/lib/receipts\";\nimport { randomUuid }"
     },
     {
       "before": "  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);",
@@ -10,15 +10,21 @@
     },
     {
       "before": "  const goal = !group?.dm",
-      "after": "  const canUseDocument = bot && !group && !busy && !locked && !approval && !recording && !replyTo\n    && !text && !attachments.length && !failedSends.length && channelMode === \"chat\"\n    && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text?.trim();\n  const writingRequest = canUseDocument && messages.findLast(message => message.role === \"user\" && message.kind === \"text\")?.text;\n  const documentText = writingRequest && /(?:soạn|viết|văn bản|bản nháp|đề xuất|bức thư|báo cáo|kế hoạch|\\b(?:draft|write|compose|rewrite|proposal|report|letter|email)\\b)/iu.test(writingRequest)\n    ? latest?.text : undefined;\n  const useDocument = () => {\n    if (!documentText) return;\n    editText(documentText);\n    inputRef.current?.focus();\n  };\n  const goal = !group?.dm"
-    },
-    {
-      "before": "        {failedSends.map((failed) => (",
-      "after": "        {documentText && (\n          <button type=\"button\" onClick={useDocument} aria-keyshortcuts=\"Tab\"\n            className=\"mb-2 flex max-w-full items-center gap-2 rounded-lg border border-hairline/60 bg-panel px-3 py-2 text-[13px] text-ink hover:bg-raised\">\n            {lx(\"Dùng văn bản vừa soạn\", \"Use this draft\")}\n            <kbd aria-hidden=\"true\" className=\"rounded border border-hairline px-1 text-xs text-ink-secondary\">Tab</kbd>\n          </button>\n        )}\n        {failedSends.map((failed) => ("
+      "after": "  const canSuggest = !busy && !locked && !approval && !recording && !replyTo && !text\n    && !attachmentPending && !attachments.length && !failedSends.length && !pendingCount && channelMode === \"chat\"\n    && latest?.role === \"bot\" && latest.kind === \"text\" && latest.text;\n  const request = canSuggest && messages.findLast(message => message.role === \"user\" && message.kind === \"text\")?.text;\n  const suggestion = request && latest?.text ? nextChatMessage(request, latest.text, lx(true, false)) : undefined;\n  const goal = !group?.dm"
     },
     {
       "before": "            if (onClearReply && escapeCancelsReply",
-      "after": "            if (documentText && e.key === \"Tab\" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {\n              e.preventDefault();\n              useDocument();\n              return;\n            }\n            if (onClearReply && escapeCancelsReply"
+      "after": "            if (suggestion && e.key === \"Tab\" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {\n              e.preventDefault();\n              const input = e.currentTarget;\n              editText(suggestion);\n              setCaret(suggestion.length);\n              requestAnimationFrame(() => {\n                if (!input.isConnected || input.value !== suggestion) return;\n                input.focus();\n                input.setSelectionRange(suggestion.length, suggestion.length);\n              });\n              return;\n            }\n            if (onClearReply && escapeCancelsReply"
+    },
+    {
+      "before": "          placeholder={composerPlaceholder({",
+      "after": "          aria-keyshortcuts={suggestion ? \"Tab\" : undefined}\n          aria-description={suggestion ? lx(\"Nháº¥n Tab Ä‘á»ƒ dÃ¹ng gá»£i Ã½.\", \"Press Tab to use the suggestion.\") : undefined}\n          placeholder={suggestion ?? composerPlaceholder({"
+    }
+  ],
+  "src/components/MentionTextarea.tsx": [
+    {
+      "before": "[props.value, props.className, resize]",
+      "after": "[props.value, props.placeholder, props.className, resize]"
     }
   ]
 }

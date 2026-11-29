@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAbsolute } from "node:path";
 
-import { handleLimixBotLibrary } from "../limix-bot-library.ts";
+import { handleLimixBotLibrary, parseUploadedLibraryBot } from "../limix-bot-library.ts";
 import type { SkillsLibrarySkillWire } from "../../shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { setImportedSkillEnabled } from "../imported-skills.ts";
@@ -41,6 +41,15 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const input = z.object({ projects: z.array(z.string().max(4096).refine(isAbsolute)).max(200) }).safeParse(await readBody(req));
       if (!input.success) return json(res, 400, { error: "Choose valid project folders" });
       return json(res, 200, await scanSkillRequirements(store.bots, cfg.mcpServers, input.data.projects));
+    }
+    if (method === "POST" && path === "/api/limix/bots/preview") {
+      const input = await readBody(req);
+      try {
+        const { name, title, description, routines } = parseUploadedLibraryBot(input);
+        return json(res, 200, { name, title, description, routines: routines?.length ?? 0 });
+      } catch (error) {
+        return json(res, 400, { error: error instanceof Error ? error.message : String(error) });
+      }
     }
     if (path.startsWith("/api/limix/bots")) {
       const library = await handleLimixBotLibrary(method, path);

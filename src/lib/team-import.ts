@@ -5,7 +5,7 @@ import { PACKAGE_VERSION, parsePackageDocument, type PackageDocument } from "../
 
 export interface PendingTeamImport {
   manifest: unknown;
-  kind: "team" | "package" | "backup";
+  kind: "team" | "package" | "backup" | "bot";
   name: string;
   description: string;
   members: Array<{ name: string; title: string }>;
