@@ -1,3 +1,13 @@
+Limix Bot 0.3.142
+
+## Tiếng Việt
+
+- Trong Thiết lập nhóm → Thư mục làm việc, bấm vào tên bot để chọn thư mục cho riêng bot đó. Có thể dùng lại thư mục một bot trong nhóm đang dùng hoặc chọn một thư mục khác. Chọn Tất cả thành viên để áp dụng cùng một thư mục cho cả nhóm.
+
+## English
+
+- In Team settings → Working folder, select a bot to set its working folder. Reuse a folder already in use by a team bot or choose another one. Select All team members to apply one folder to the whole team.
+
 Limix Bot 0.3.141
 
 ## Tiếng Việt
