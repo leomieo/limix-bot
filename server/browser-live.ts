@@ -25,7 +25,6 @@ const BUSY_RETRY_MS = [1_000, 2_000, 5_000];
 const BUSY_LIMIT_MS = 10 * 60_000;
 // agent-browser's native press resolver supplies the virtual key codes and Enter/Tab text its raw input_keyboard relay omits.
 const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
-const RESTART_NEEDED = "A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.";
 const restartedNote = (keepsSignIns: boolean) => `The page stopped responding, so the browser was restarted. ${keepsSignIns ? "Your sign-ins are kept; open" : "It is a temporary browser, so its sign-ins are gone; open"} the page again.`;
 const INPUT_RELAY = { timeoutMs: 30_000, maxBytes: 65_536 };
 /** Frames a view may have on its way without acknowledging them: over a slow link one acknowledgement round trip per frame
@@ -38,10 +37,17 @@ const ENDED_PROBE = { timeoutMs: 5_000, maxBytes: 65_536 };
 export const BROWSER_ASLEEP_ERROR = { type: "error", retryable: false, asleep: true, message: "This browser closed after it sat unused, to save memory. Reconnect to open it again." };
 /** What a view hears while its browser cannot show it yet; it keeps waiting. */
 export const BROWSER_WAITING = { type: "waiting", reason: "busy" };
+const streamDisconnected = userError("serverError.browser.streamDisconnected");
+export const BROWSER_STREAM_DISCONNECTED = { type: "error", retryable: true, message: streamDisconnected.error, ...userErrorFields(streamDisconnected) };
 
 export class BrowserLiveError extends Error {
   readonly status: number;
   constructor(message: string, status = 400) { super(message); this.name = "BrowserLiveError"; this.status = status; }
+}
+
+export function browserRestartNeeded(): BrowserLiveError {
+  const error = userError("serverError.browser.restartNeeded");
+  return Object.assign(new BrowserLiveError(error.error, 409), userErrorFields(error));
 }
 
 export class BrowserActionFailedError extends BrowserLiveError {
@@ -800,10 +806,8 @@ export class BrowserLive {
       if (!this.current(viewer)) throw new BrowserLiveError("This browser view is no longer available.", 409);
       const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=15`);
       viewer.socket = socket;
+      viewer.waiting = true;
       this.startEvents(viewer);
-      viewer.waiting = false;
-      this.send(viewer, { type: "ready", viewerId: viewer.id, inputBatch: INPUT_BATCH_LIMIT });
-      this.control(viewer.session);
       socket.addEventListener("message", (event) => {
         if (!this.current(viewer)) { this.close(viewer, true, true); return; }
         if (typeof event.data !== "string" || event.data.length > MAX_BUFFER) { this.close(viewer); return; }
@@ -816,15 +820,29 @@ export class BrowserLive {
         if (message.type === "frame") this.frame(viewer, message);
         else this.send(viewer, message);
       });
-      socket.addEventListener("error", () => { if (!viewer.restarting) { this.send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." }); this.close(viewer); } });
-      socket.addEventListener("close", () => { if (!viewer.restarting) this.close(viewer); });
+      socket.addEventListener("error", () => {
+        if (viewer.closed || viewer.restarting) return;
+        this.send(viewer, BROWSER_STREAM_DISCONNECTED);
+        this.close(viewer, true, true);
+      });
+      socket.addEventListener("close", (event) => {
+        if (!viewer.restarting) this.close(viewer, true, !event.wasClean || event.code !== 1000);
+      });
       // Handlers go on before awaiting the upgrade: upstream sends its cached status, tabs and first frame right after opening.
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(new BrowserLiveError("The browser stream did not connect. Reopen the browser panel.", 503)), 10_000);
         const failed = () => { clearTimeout(timer); reject(new BrowserLiveError("The browser stream did not connect. Reopen the browser panel.", 503)); };
         socket.addEventListener("error", failed, { once: true });
         socket.addEventListener("close", failed, { once: true });
-        socket.addEventListener("open", () => { clearTimeout(timer); socket.removeEventListener("error", failed); socket.removeEventListener("close", failed); resolve(); }, { once: true });
+        socket.addEventListener("open", () => {
+          clearTimeout(timer);
+          socket.removeEventListener("error", failed);
+          socket.removeEventListener("close", failed);
+          viewer.waiting = false;
+          this.send(viewer, { type: "ready", viewerId: viewer.id, inputBatch: INPUT_BATCH_LIMIT });
+          this.control(viewer.session);
+          resolve();
+        }, { once: true });
       });
       if (!this.current(viewer)) { this.close(viewer); return; }
       viewer.heartbeat = setInterval(() => {
@@ -841,9 +859,9 @@ export class BrowserLive {
         const busy = error instanceof BrowserBusyError;
         const explained = busy || error instanceof BrowserUnresponsiveError;
         this.send(viewer, { type: "error", retryable: !busy, message: explained ? error.message : "The browser stream could not start.", ...userErrorFields(error) });
-        this.close(viewer); return;
+        this.close(viewer, true, true); return;
       }
-      this.close(viewer, options.res.headersSent);
+      this.close(viewer, false, true);
       throw error instanceof BrowserLiveError ? error : new BrowserLiveError("The browser stream could not start. Reopen the browser panel.", 503);
     }
   }
@@ -956,7 +974,7 @@ export class BrowserLive {
   private refusal(viewer: Viewer, otherwise: string): BrowserLiveError {
     const holder = this.runtime.heldBy(viewer.session);
     if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);
-    return new BrowserLiveError(this.runtime.interrupted(viewer.session) ? RESTART_NEEDED : otherwise, 409);
+    return this.runtime.interrupted(viewer.session) ? browserRestartNeeded() : new BrowserLiveError(otherwise, 409);
   }
 
   /** Done on a sign-in card, from any window or device: whoever holds this browser hands it back. */

@@ -9813,6 +9813,8 @@
   "activity.tool.team.waitUntil": "Chờ đến khi",
   "serverError.request.bodyTimeout": "Yêu cầu mất quá nhiều thời gian. Kiểm tra kết nối rồi thử lại.",
   "serverError.browser.restartingUnresponsive": "Trình duyệt ngừng phản hồi nên đang được khởi động lại. Màn hình trực tiếp sẽ tự kết nối lại.",
+  "serverError.browser.restartNeeded": "Thao tác trình duyệt bị gián đoạn. Mở menu ⋮ và chọn Khởi động lại trình duyệt… để tiếp tục.",
+  "serverError.browser.streamDisconnected": "Màn hình trình duyệt đã mất kết nối.",
   "serverError.computer.desktopOnly": "Chỉ ứng dụng Limix Bot trên máy tính này mới cho bot dùng máy được. Hãy mở ứng dụng ở đây, hoặc để bot làm việc trong trình duyệt riêng hay trên máy tính đám mây.",
   "serverError.computer.permissionsThenRestart": "Limix Bot chưa dùng được máy tính này — hãy cấp các quyền Limix Bot yêu cầu, rồi khởi động lại",
   "serverError.computer.notReadyDetail": "Limix Bot chưa dùng được máy tính này — {reason}",

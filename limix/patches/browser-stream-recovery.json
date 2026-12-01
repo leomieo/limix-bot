@@ -1,0 +1,110 @@
+{
+  "server/browser-live.ts": [
+    {
+      "before": "// agent-browser's native press resolver supplies the virtual key codes and Enter/Tab text its raw input_keyboard relay omits.\nconst DISCRETE_KEYS = new Set([\"Backspace\", \"Enter\", \"Tab\", \"Escape\", \"Delete\", \"ArrowUp\", \"ArrowDown\", \"ArrowLeft\", \"ArrowRight\", \"Home\", \"End\", \"PageUp\", \"PageDown\"]);\nconst RESTART_NEEDED = \"A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.\";\nconst restartedNote = (keepsSignIns: boolean) => `The page stopped responding, so the browser was restarted. ${keepsSignIns ? \"Your sign-ins are kept; open\" : \"It is a temporary browser, so its sign-ins are gone; open\"} the page again.`;\nconst INPUT_RELAY = { timeoutMs: 30_000, maxBytes: 65_536 };\n",
+      "after": "// agent-browser's native press resolver supplies the virtual key codes and Enter/Tab text its raw input_keyboard relay omits.\nconst DISCRETE_KEYS = new Set([\"Backspace\", \"Enter\", \"Tab\", \"Escape\", \"Delete\", \"ArrowUp\", \"ArrowDown\", \"ArrowLeft\", \"ArrowRight\", \"Home\", \"End\", \"PageUp\", \"PageDown\"]);\nconst restartedNote = (keepsSignIns: boolean) => `The page stopped responding, so the browser was restarted. ${keepsSignIns ? \"Your sign-ins are kept; open\" : \"It is a temporary browser, so its sign-ins are gone; open\"} the page again.`;\nconst INPUT_RELAY = { timeoutMs: 30_000, maxBytes: 65_536 };\n"
+    },
+    {
+      "before": "/** What a view hears while its browser cannot show it yet; it keeps waiting. */\nexport const BROWSER_WAITING = { type: \"waiting\", reason: \"busy\" };\n\nexport class BrowserLiveError extends Error {\n  readonly status: number;\n  constructor(message: string, status = 400) { super(message); this.name = \"BrowserLiveError\"; this.status = status; }\n}\n\n",
+      "after": "/** What a view hears while its browser cannot show it yet; it keeps waiting. */\nexport const BROWSER_WAITING = { type: \"waiting\", reason: \"busy\" };\nconst streamDisconnected = userError(\"serverError.browser.streamDisconnected\");\nexport const BROWSER_STREAM_DISCONNECTED = { type: \"error\", retryable: true, message: streamDisconnected.error, ...userErrorFields(streamDisconnected) };\n\nexport class BrowserLiveError extends Error {\n  readonly status: number;\n  constructor(message: string, status = 400) { super(message); this.name = \"BrowserLiveError\"; this.status = status; }\n}\n\nexport function browserRestartNeeded(): BrowserLiveError {\n  const error = userError(\"serverError.browser.restartNeeded\");\n  return Object.assign(new BrowserLiveError(error.error, 409), userErrorFields(error));\n}\n\n"
+    },
+    {
+      "before": "      const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=15`);\n      viewer.socket = socket;\n      this.startEvents(viewer);\n      viewer.waiting = false;\n      this.send(viewer, { type: \"ready\", viewerId: viewer.id, inputBatch: INPUT_BATCH_LIMIT });\n      this.control(viewer.session);\n      socket.addEventListener(\"message\", (event) => {\n        if (!this.current(viewer)) { this.close(viewer, true, true); return; }\n",
+      "after": "      const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=15`);\n      viewer.socket = socket;\n      viewer.waiting = true;\n      this.startEvents(viewer);\n      socket.addEventListener(\"message\", (event) => {\n        if (!this.current(viewer)) { this.close(viewer, true, true); return; }\n"
+    },
+    {
+      "before": "        else this.send(viewer, message);\n      });\n      socket.addEventListener(\"error\", () => { if (!viewer.restarting) { this.send(viewer, { type: \"error\", retryable: true, message: \"The browser stream disconnected.\" }); this.close(viewer); } });\n      socket.addEventListener(\"close\", () => { if (!viewer.restarting) this.close(viewer); });\n      // Handlers go on before awaiting the upgrade: upstream sends its cached status, tabs and first frame right after opening.\n      await new Promise<void>((resolve, reject) => {\n",
+      "after": "        else this.send(viewer, message);\n      });\n      socket.addEventListener(\"error\", () => {\n        if (viewer.closed || viewer.restarting) return;\n        this.send(viewer, BROWSER_STREAM_DISCONNECTED);\n        this.close(viewer, true, true);\n      });\n      socket.addEventListener(\"close\", (event) => {\n        if (!viewer.restarting) this.close(viewer, true, !event.wasClean || event.code !== 1000);\n      });\n      // Handlers go on before awaiting the upgrade: upstream sends its cached status, tabs and first frame right after opening.\n      await new Promise<void>((resolve, reject) => {\n"
+    },
+    {
+      "before": "        socket.addEventListener(\"error\", failed, { once: true });\n        socket.addEventListener(\"close\", failed, { once: true });\n        socket.addEventListener(\"open\", () => { clearTimeout(timer); socket.removeEventListener(\"error\", failed); socket.removeEventListener(\"close\", failed); resolve(); }, { once: true });\n      });\n      if (!this.current(viewer)) { this.close(viewer); return; }\n",
+      "after": "        socket.addEventListener(\"error\", failed, { once: true });\n        socket.addEventListener(\"close\", failed, { once: true });\n        socket.addEventListener(\"open\", () => {\n          clearTimeout(timer);\n          socket.removeEventListener(\"error\", failed);\n          socket.removeEventListener(\"close\", failed);\n          viewer.waiting = false;\n          this.send(viewer, { type: \"ready\", viewerId: viewer.id, inputBatch: INPUT_BATCH_LIMIT });\n          this.control(viewer.session);\n          resolve();\n        }, { once: true });\n      });\n      if (!this.current(viewer)) { this.close(viewer); return; }\n"
+    },
+    {
+      "before": "        const explained = busy || error instanceof BrowserUnresponsiveError;\n        this.send(viewer, { type: \"error\", retryable: !busy, message: explained ? error.message : \"The browser stream could not start.\", ...userErrorFields(error) });\n        this.close(viewer); return;\n      }\n      this.close(viewer, options.res.headersSent);\n      throw error instanceof BrowserLiveError ? error : new BrowserLiveError(\"The browser stream could not start. Reopen the browser panel.\", 503);\n    }\n",
+      "after": "        const explained = busy || error instanceof BrowserUnresponsiveError;\n        this.send(viewer, { type: \"error\", retryable: !busy, message: explained ? error.message : \"The browser stream could not start.\", ...userErrorFields(error) });\n        this.close(viewer, true, true); return;\n      }\n      this.close(viewer, false, true);\n      throw error instanceof BrowserLiveError ? error : new BrowserLiveError(\"The browser stream could not start. Reopen the browser panel.\", 503);\n    }\n"
+    },
+    {
+      "before": "    const holder = this.runtime.heldBy(viewer.session);\n    if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);\n    return new BrowserLiveError(this.runtime.interrupted(viewer.session) ? RESTART_NEEDED : otherwise, 409);\n  }\n\n",
+      "after": "    const holder = this.runtime.heldBy(viewer.session);\n    if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);\n    return this.runtime.interrupted(viewer.session) ? browserRestartNeeded() : new BrowserLiveError(otherwise, 409);\n  }\n\n"
+    }
+  ],
+  "server/browser-live.test.ts": [
+    {
+      "before": "  }\n  send(value: string) { this.messages.push(JSON.parse(value)); }\n  close() { this.readyState = 3; this.dispatchEvent(new Event(\"close\")); }\n  receive(value: unknown) { this.dispatchEvent(new MessageEvent(\"message\", { data: JSON.stringify(value) })); }\n}\n",
+      "after": "  }\n  send(value: string) { this.messages.push(JSON.parse(value)); }\n  close() { this.readyState = 3; this.dispatchEvent(new CloseEvent(\"close\", { code: 1000, wasClean: true })); }\n  receive(value: unknown) { this.dispatchEvent(new MessageEvent(\"message\", { data: JSON.stringify(value) })); }\n}\n"
+    },
+    {
+      "before": "    SocketFixture.initialMessages = [{ type: \"status\", connected: true }, { type: \"tabs\", tabs: [] }, frame];\n    const a = await open();\n    expect(a.res.events(\"status\")).toHaveLength(1);\n    expect(a.res.events(\"tabs\")).toHaveLength(1);\n",
+      "after": "    SocketFixture.initialMessages = [{ type: \"status\", connected: true }, { type: \"tabs\", tabs: [] }, frame];\n    const a = await open();\n    expect(a.res.chunks[0]).toMatch(/^event: ready\\n/);\n    expect(a.res.events(\"status\")).toHaveLength(1);\n    expect(a.res.events(\"tabs\")).toHaveLength(1);\n"
+    },
+    {
+      "before": "    const a = await open();\n    expect(a.res.writableEnded).toBe(true);\n    expect(a.res.events(\"error\")).toHaveLength(1);\n  });\n  it(\"does not write premature headers when another view takes control during startup\", async () => {\n",
+      "after": "    const a = await open();\n    expect(a.res.writableEnded).toBe(true);\n    expect(a.res.events(\"ready\")).toEqual([]);\n    expect(a.res.events(\"control\")).toEqual([]);\n    expect(a.res.events(\"error\")).toEqual([{ retryable: true, message: \"The browser stream disconnected.\", errorKey: \"serverError.browser.streamDisconnected\" }]);\n  });\n  it(\"does not write premature headers when another view takes control during startup\", async () => {\n"
+    },
+    {
+      "before": "  });\n\n  it(\"lets go of a key and button it held in the page instead of asking for a restart\", async () => {\n    const a = await open(); await a.action({ type: \"take\" });\n    // Alt+Tab to another app: Alt went down here, its key-up never reached the server.\n",
+      "after": "  });\n\n  it.each([\"response close\", \"socket error\", \"abnormal socket close\"])(\"lets go of a held key and button after %s, and resumes control\", async (loss) => {\n    const a = await open(); await a.action({ type: \"take\" });\n    // Alt+Tab to another app: Alt went down here, its key-up never reached the server.\n"
+    },
+    {
+      "before": "    await a.action({ type: \"input_mouse\", eventType: \"mousePressed\", x: 12, y: 20, button: \"left\", clickCount: 1 });\n    nativeInput.mockClear();\n    a.res.destroy();\n    await vi.waitFor(() => expect(bodies()).toHaveLength(2));\n    expect(bodies()).toEqual([\n",
+      "after": "    await a.action({ type: \"input_mouse\", eventType: \"mousePressed\", x: 12, y: 20, button: \"left\", clickCount: 1 });\n    nativeInput.mockClear();\n    if (loss === \"response close\") a.res.destroy();\n    else if (loss === \"socket error\") a.socket.dispatchEvent(new Event(\"error\"));\n    else a.socket.dispatchEvent(new CloseEvent(\"close\", { code: 1006 }));\n    await vi.waitFor(() => expect(bodies()).toHaveLength(2));\n    expect(bodies()).toEqual([\n"
+    },
+    {
+      "before": "    const b = await open({ resume: a.res.id });\n    expect(b.res.events(\"control\").at(-1)).toEqual({ held: true, owned: true, controlling: true });\n    await b.action({ type: \"release\" });\n    await expect(botWorks()).resolves.toBe(true);\n  });\n\n  it(\"keeps the restart barrier when the browser does not confirm that release\", async () => {\n    const a = await open(); await a.action({ type: \"take\" });\n    await a.action({ type: \"input_keyboard\", eventType: \"keyDown\", key: \"Shift\", code: \"ShiftLeft\", modifiers: 8 });\n    nativeInput.mockRejectedValue(new Error(\"relay closed\"));\n    a.res.destroy();\n    await vi.waitFor(() => expect(runtime.interrupted(\"profile-a\")).toBe(true));\n    const b = await open({ resume: a.res.id });\n",
+      "after": "    const b = await open({ resume: a.res.id });\n    expect(b.res.events(\"control\").at(-1)).toEqual({ held: true, owned: true, controlling: true });\n    expect(bodies()).toHaveLength(2);\n    expect(nativeClose).not.toHaveBeenCalled();\n    await b.action({ type: \"release\" });\n    await expect(botWorks()).resolves.toBe(true);\n  });\n\n  it.each([\"response close\", \"socket error\"])(\"keeps the restart barrier after a %s when the browser does not confirm release\", async (loss) => {\n    const a = await open(); await a.action({ type: \"take\" });\n    await a.action({ type: \"input_keyboard\", eventType: \"keyDown\", key: \"Shift\", code: \"ShiftLeft\", modifiers: 8 });\n    nativeInput.mockRejectedValue(new Error(\"relay closed\"));\n    if (loss === \"response close\") a.res.destroy();\n    else a.socket.dispatchEvent(new Event(\"error\"));\n    await vi.waitFor(() => expect(runtime.interrupted(\"profile-a\")).toBe(true));\n    const b = await open({ resume: a.res.id });\n"
+    }
+  ],
+  "server/browser/viewers/live-v1.ts": [
+    {
+      "before": "\nimport { BROWSER_HELD_ELSEWHERE } from \"../../../shared/browser-held.ts\";\nimport { BROWSER_ASLEEP_ERROR, BROWSER_WAITING, BrowserLiveError, parseBrowserLiveAction } from \"../../browser-live.ts\";\nimport type { BrowserService, BrowserTarget } from \"../service.ts\";\nimport type { Viewer, ViewerOutput } from \"./core.ts\";\n",
+      "after": "\nimport { BROWSER_HELD_ELSEWHERE } from \"../../../shared/browser-held.ts\";\nimport { BROWSER_ASLEEP_ERROR, BROWSER_STREAM_DISCONNECTED, BROWSER_WAITING, BrowserLiveError, browserRestartNeeded, parseBrowserLiveAction } from \"../../browser-live.ts\";\nimport type { BrowserService, BrowserTarget } from \"../service.ts\";\nimport type { Viewer, ViewerOutput } from \"./core.ts\";\n"
+    },
+    {
+      "before": "/** A start this slow (a first Chrome download) tells the viewer it waits, as a busy browser did. */\nconst WAITING_AFTER_MS = 5_000;\nconst RESTART_NEEDED = \"A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.\";\n\ntype ObjectValue = Record<string, unknown>;\n",
+      "after": "/** A start this slow (a first Chrome download) tells the viewer it waits, as a busy browser did. */\nconst WAITING_AFTER_MS = 5_000;\n\ntype ObjectValue = Record<string, unknown>;\n"
+    },
+    {
+      "before": "      case \"gone\":\n        if (!viewer.restarting) {\n          this.#send(viewer, { type: \"error\", retryable: true, message: \"The browser stream disconnected.\" });\n          this.#close(viewer);\n        }\n",
+      "after": "      case \"gone\":\n        if (!viewer.restarting) {\n          this.#send(viewer, BROWSER_STREAM_DISCONNECTED);\n          this.#close(viewer);\n        }\n"
+    },
+    {
+      "before": "    const holder = this.#service.heldBy(viewer.session);\n    if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);\n    return new BrowserLiveError(this.#service.interrupted(viewer.session) ? RESTART_NEEDED : otherwise, 409);\n  }\n\n",
+      "after": "    const holder = this.#service.heldBy(viewer.session);\n    if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);\n    return this.#service.interrupted(viewer.session) ? browserRestartNeeded() : new BrowserLiveError(otherwise, 409);\n  }\n\n"
+    }
+  ],
+  "server/user-errors.ts": [
+    {
+      "before": "  \"serverError.browser.restartingUnresponsive\": \"The browser stopped responding, so it is being restarted. The live view reconnects by itself.\",\n",
+      "after": "  \"serverError.browser.restartingUnresponsive\": \"The browser stopped responding, so it is being restarted. The live view reconnects by itself.\",\n  \"serverError.browser.restartNeeded\": \"A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.\",\n  \"serverError.browser.streamDisconnected\": \"The browser stream disconnected.\",\n"
+    }
+  ],
+  "src/lib/browser-stream-v1.ts": [
+    {
+      "before": "          // The server stops a batch at its first failure, so its later releases may never have been sent.\n          if (taken.length > 1) queue.unshift(...taken.slice(1).filter(releases));\n          halt(cause);\n        }\n      }\n",
+      "after": "          // The server stops a batch at its first failure, so its later releases may never have been sent.\n          if (taken.length > 1) queue.unshift(...taken.slice(1).filter(releases));\n          if (stopped && taken[0]!.type === \"restart\") onError(cause);\n          else halt(cause);\n        }\n      }\n"
+    },
+    {
+      "before": "          const data = JSON.parse(event.data) as { retryable?: unknown; message?: unknown; asleep?: unknown; errorKey?: unknown; errorParams?: unknown };\n          retryable = data.retryable === true;\n          if (data.asleep === true) events.onMessage?.({ type: \"asleep\" });\n          else if (typeof data.message === \"string\") events.onMessage?.({ type: \"notice\", message: data.message, ...(typeof data.errorKey === \"string\" ? { errorKey: data.errorKey, ...(data.errorParams !== undefined ? { errorParams: data.errorParams } : {}) } : {}) });\n        } catch {}\n      }\n",
+      "after": "          const data = JSON.parse(event.data) as { retryable?: unknown; message?: unknown; asleep?: unknown; errorKey?: unknown; errorParams?: unknown };\n          retryable = data.retryable === true;\n          const legacyDisconnect = data.errorKey === undefined\n            && (data.message === \"The browser stream disconnected.\" || data.message === \"The browser stream was interrupted.\");\n          const disconnect = retryable && (data.errorKey === \"serverError.browser.streamDisconnected\" || legacyDisconnect);\n          if (data.asleep === true) events.onMessage?.({ type: \"asleep\" });\n          else if (!disconnect && typeof data.message === \"string\") events.onMessage?.({ type: \"notice\", message: data.message, ...(typeof data.errorKey === \"string\" ? { errorKey: data.errorKey, ...(data.errorParams !== undefined ? { errorParams: data.errorParams } : {}) } : {}) });\n        } catch {}\n      }\n"
+    }
+  ],
+  "src/lib/browser-stream-v1.test.ts": [
+    {
+      "before": "    expect(handlers.onGone).toHaveBeenCalledOnce();\n    expect(post.mock.calls.some(([body]) => body.type === \"input_keyboard\")).toBe(false);\n  });\n\n",
+      "after": "    expect(handlers.onGone).toHaveBeenCalledOnce();\n    expect(post.mock.calls.some(([body]) => body.type === \"input_keyboard\")).toBe(false);\n  });\n\n  it(\"reconnects repeated transport drops without leaving stale notices over the page\", () => {\n    vi.useFakeTimers();\n    const { client, handlers, source } = open();\n    source.emit(\"ready\", { viewerId: \"first\" });\n    source.fail({ retryable: true, message: \"The browser stream disconnected.\" });\n    vi.advanceTimersByTime(1_000);\n    const second = FixtureEventSource.instances.at(-1)!;\n    second.emit(\"ready\", { viewerId: \"second\" });\n    second.fail({ retryable: true, message: \"The browser stream was interrupted.\" });\n    vi.advanceTimersByTime(2_000);\n    const third = FixtureEventSource.instances.at(-1)!;\n    third.emit(\"ready\", { viewerId: \"third\" });\n    third.fail({ retryable: true, errorKey: \"serverError.browser.streamDisconnected\", message: \"Connection lost\" });\n    vi.advanceTimersByTime(4_000);\n    FixtureEventSource.instances.at(-1)!.emit(\"ready\", { viewerId: \"restored\" });\n    expect(vi.mocked(handlers.onConnectedChange).mock.calls).toEqual([[true], [false], [true], [false], [true], [false], [true]]);\n    expect(handlers.onMessage).not.toHaveBeenCalled();\n    client.stop();\n  });\n\n  it(\"reports an explicit restart refusal even after a previous input halted the queue\", async () => {\n    const { client, post, handlers, source } = open();\n    source.emit(\"ready\", { viewerId: \"v1\" });\n    source.emit(\"control\", { held: true, owned: true, controlling: true });\n    post.mockRejectedValueOnce(new Error(\"Input was interrupted\"));\n    client.transport.send({ type: \"text\", text: \"first\" });\n    await client.transport.settle();\n    post.mockRejectedValueOnce(new Error(\"The browser could not restart\"));\n    expect(client.send({ type: \"restart\" })).toBe(true);\n    client.transport.send({ type: \"text\", text: \"later\" });\n    await client.transport.settle();\n    expect(vi.mocked(handlers.onMessage!).mock.calls).toEqual([\n      [{ type: \"notice\", message: \"Input was interrupted\" }],\n      [{ type: \"notice\", message: \"The browser could not restart\" }],\n    ]);\n    expect(post.mock.calls.map(([body]) => body.type)).toEqual([\"input_keyboard\", \"restart\"]);\n    expect(client.transport.stopped()).toBe(true);\n    client.stop();\n  });\n\n"
+    }
+  ],
+  "src/locales/en.json": [
+    {
+      "before": "  \"serverError.browser.restartingUnresponsive\": \"The browser stopped responding, so it is being restarted. The live view reconnects by itself.\",\n",
+      "after": "  \"serverError.browser.restartingUnresponsive\": \"The browser stopped responding, so it is being restarted. The live view reconnects by itself.\",\n  \"serverError.browser.restartNeeded\": \"A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.\",\n  \"serverError.browser.streamDisconnected\": \"The browser stream disconnected.\",\n"
+    }
+  ],
+  "src/locales/vi.json": [
+    {
+      "before": "  \"serverError.browser.restartingUnresponsive\": \"Trình duyệt ngừng phản hồi nên đang được khởi động lại. Màn hình trực tiếp sẽ tự kết nối lại.\",\n",
+      "after": "  \"serverError.browser.restartingUnresponsive\": \"Trình duyệt ngừng phản hồi nên đang được khởi động lại. Màn hình trực tiếp sẽ tự kết nối lại.\",\n  \"serverError.browser.restartNeeded\": \"Thao tác trình duyệt bị gián đoạn. Mở menu ⋮ và chọn Khởi động lại trình duyệt… để tiếp tục.\",\n  \"serverError.browser.streamDisconnected\": \"Màn hình trình duyệt đã mất kết nối.\",\n"
+    }
+  ]
+}

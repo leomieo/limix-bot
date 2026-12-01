@@ -52,7 +52,7 @@ class SocketFixture extends EventTarget {
     });
   }
   send(value: string) { this.messages.push(JSON.parse(value)); }
-  close() { this.readyState = 3; this.dispatchEvent(new Event("close")); }
+  close() { this.readyState = 3; this.dispatchEvent(new CloseEvent("close", { code: 1000, wasClean: true })); }
   receive(value: unknown) { this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(value) })); }
 }
 
@@ -175,6 +175,7 @@ describe("authenticated browser viewer relay", () => {
   it("keeps opening status, tabs and the seed frame even if they arrive immediately with the WebSocket upgrade", async () => {
     SocketFixture.initialMessages = [{ type: "status", connected: true }, { type: "tabs", tabs: [] }, frame];
     const a = await open();
+    expect(a.res.chunks[0]).toMatch(/^event: ready\n/);
     expect(a.res.events("status")).toHaveLength(1);
     expect(a.res.events("tabs")).toHaveLength(1);
     expect(a.res.events("frame")).toHaveLength(1);
@@ -183,7 +184,9 @@ describe("authenticated browser viewer relay", () => {
     SocketFixture.failOpen = true;
     const a = await open();
     expect(a.res.writableEnded).toBe(true);
-    expect(a.res.events("error")).toHaveLength(1);
+    expect(a.res.events("ready")).toEqual([]);
+    expect(a.res.events("control")).toEqual([]);
+    expect(a.res.events("error")).toEqual([{ retryable: true, message: "The browser stream disconnected.", errorKey: "serverError.browser.streamDisconnected" }]);
   });
   it("does not write premature headers when another view takes control during startup", async () => {
     const a = await open();
@@ -969,13 +972,15 @@ describe("a person's view whose stream drops while they hold the browser", () =>
     await expect(botWorks()).resolves.toBe(true);
   });
 
-  it("lets go of a key and button it held in the page instead of asking for a restart", async () => {
+  it.each(["response close", "socket error", "abnormal socket close"])("lets go of a held key and button after %s, and resumes control", async (loss) => {
     const a = await open(); await a.action({ type: "take" });
     // Alt+Tab to another app: Alt went down here, its key-up never reached the server.
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "Alt", code: "AltLeft", modifiers: 1 });
     await a.action({ type: "input_mouse", eventType: "mousePressed", x: 12, y: 20, button: "left", clickCount: 1 });
     nativeInput.mockClear();
-    a.res.destroy();
+    if (loss === "response close") a.res.destroy();
+    else if (loss === "socket error") a.socket.dispatchEvent(new Event("error"));
+    else a.socket.dispatchEvent(new CloseEvent("close", { code: 1006 }));
     await vi.waitFor(() => expect(bodies()).toHaveLength(2));
     expect(bodies()).toEqual([
       { action: "input_keyboard", type: "keyUp", key: "Alt", code: "AltLeft" },
@@ -983,15 +988,18 @@ describe("a person's view whose stream drops while they hold the browser", () =>
     ]);
     const b = await open({ resume: a.res.id });
     expect(b.res.events("control").at(-1)).toEqual({ held: true, owned: true, controlling: true });
+    expect(bodies()).toHaveLength(2);
+    expect(nativeClose).not.toHaveBeenCalled();
     await b.action({ type: "release" });
     await expect(botWorks()).resolves.toBe(true);
   });
 
-  it("keeps the restart barrier when the browser does not confirm that release", async () => {
+  it.each(["response close", "socket error"])("keeps the restart barrier after a %s when the browser does not confirm release", async (loss) => {
     const a = await open(); await a.action({ type: "take" });
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "Shift", code: "ShiftLeft", modifiers: 8 });
     nativeInput.mockRejectedValue(new Error("relay closed"));
-    a.res.destroy();
+    if (loss === "response close") a.res.destroy();
+    else a.socket.dispatchEvent(new Event("error"));
     await vi.waitFor(() => expect(runtime.interrupted("profile-a")).toBe(true));
     const b = await open({ resume: a.res.id });
     await expect(b.action({ type: "take" })).rejects.toThrow("Choose Restart browser…");

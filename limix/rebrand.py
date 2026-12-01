@@ -2347,7 +2347,7 @@ for feature in ("unified-plugin-ui", "hybrid-plugins", "fleet-unit-name", "windo
             return source
         edit(rel, preceding_layer)
 
-for feature in ("industry-customer-care", "assistant-template-suggestions", "hybrid-factory", "industry-specialists", "channel-admin-video", "windows-branding-channel-model", "fleet-unit-name", "channel-guest-model", "superpowers", "plugin-library", "hybrid-plugins", "unified-plugin-ui", "chat-suggested-replies", "offline-bot-import", "workspace-read"):
+for feature in ("browser-stream-recovery", "industry-customer-care", "assistant-template-suggestions", "hybrid-factory", "industry-specialists", "channel-admin-video", "windows-branding-channel-model", "fleet-unit-name", "channel-guest-model", "superpowers", "plugin-library", "hybrid-plugins", "unified-plugin-ui", "chat-suggested-replies", "offline-bot-import", "workspace-read"):
     for rel, edits in json.loads((ROOT / f"limix/patches/{feature}.json").read_text(encoding="utf-8")).items():
         def apply_feature(s, edits=edits, rel=rel):
             for patch in edits:

@@ -240,6 +240,46 @@ describe("the v1 live client", () => {
     expect(post.mock.calls.some(([body]) => body.type === "input_keyboard")).toBe(false);
   });
 
+  it("reconnects repeated transport drops without leaving stale notices over the page", () => {
+    vi.useFakeTimers();
+    const { client, handlers, source } = open();
+    source.emit("ready", { viewerId: "first" });
+    source.fail({ retryable: true, message: "The browser stream disconnected." });
+    vi.advanceTimersByTime(1_000);
+    const second = FixtureEventSource.instances.at(-1)!;
+    second.emit("ready", { viewerId: "second" });
+    second.fail({ retryable: true, message: "The browser stream was interrupted." });
+    vi.advanceTimersByTime(2_000);
+    const third = FixtureEventSource.instances.at(-1)!;
+    third.emit("ready", { viewerId: "third" });
+    third.fail({ retryable: true, errorKey: "serverError.browser.streamDisconnected", message: "Connection lost" });
+    vi.advanceTimersByTime(4_000);
+    FixtureEventSource.instances.at(-1)!.emit("ready", { viewerId: "restored" });
+    expect(vi.mocked(handlers.onConnectedChange).mock.calls).toEqual([[true], [false], [true], [false], [true], [false], [true]]);
+    expect(handlers.onMessage).not.toHaveBeenCalled();
+    client.stop();
+  });
+
+  it("reports an explicit restart refusal even after a previous input halted the queue", async () => {
+    const { client, post, handlers, source } = open();
+    source.emit("ready", { viewerId: "v1" });
+    source.emit("control", { held: true, owned: true, controlling: true });
+    post.mockRejectedValueOnce(new Error("Input was interrupted"));
+    client.transport.send({ type: "text", text: "first" });
+    await client.transport.settle();
+    post.mockRejectedValueOnce(new Error("The browser could not restart"));
+    expect(client.send({ type: "restart" })).toBe(true);
+    client.transport.send({ type: "text", text: "later" });
+    await client.transport.settle();
+    expect(vi.mocked(handlers.onMessage!).mock.calls).toEqual([
+      [{ type: "notice", message: "Input was interrupted" }],
+      [{ type: "notice", message: "The browser could not restart" }],
+    ]);
+    expect(post.mock.calls.map(([body]) => body.type)).toEqual(["input_keyboard", "restart"]);
+    expect(client.transport.stopped()).toBe(true);
+    client.stop();
+  });
+
   it("preserves coded error fields and English while reconnecting an unresponsive browser", () => {
     vi.useFakeTimers();
     const { client, handlers, source } = open();

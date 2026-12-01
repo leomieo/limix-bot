@@ -118,7 +118,8 @@ export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onE
           if (current !== generation) continue;
           // The server stops a batch at its first failure, so its later releases may never have been sent.
           if (taken.length > 1) queue.unshift(...taken.slice(1).filter(releases));
-          halt(cause);
+          if (stopped && taken[0]!.type === "restart") onError(cause);
+          else halt(cause);
         }
       }
     })().finally(() => { active = null; run(); });
@@ -304,8 +305,11 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
         try {
           const data = JSON.parse(event.data) as { retryable?: unknown; message?: unknown; asleep?: unknown; errorKey?: unknown; errorParams?: unknown };
           retryable = data.retryable === true;
+          const legacyDisconnect = data.errorKey === undefined
+            && (data.message === "The browser stream disconnected." || data.message === "The browser stream was interrupted.");
+          const disconnect = retryable && (data.errorKey === "serverError.browser.streamDisconnected" || legacyDisconnect);
           if (data.asleep === true) events.onMessage?.({ type: "asleep" });
-          else if (typeof data.message === "string") events.onMessage?.({ type: "notice", message: data.message, ...(typeof data.errorKey === "string" ? { errorKey: data.errorKey, ...(data.errorParams !== undefined ? { errorParams: data.errorParams } : {}) } : {}) });
+          else if (!disconnect && typeof data.message === "string") events.onMessage?.({ type: "notice", message: data.message, ...(typeof data.errorKey === "string" ? { errorKey: data.errorKey, ...(data.errorParams !== undefined ? { errorParams: data.errorParams } : {}) } : {}) });
         } catch {}
       }
       dropped(live, retryable);

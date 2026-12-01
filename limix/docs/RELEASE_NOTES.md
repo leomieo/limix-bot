@@ -1,3 +1,15 @@
+Limix Bot 0.3.141
+
+## Tiếng Việt
+
+- Trình duyệt tích hợp tự kết nối lại khi luồng hình gián đoạn. Nếu đang giữ chuột hoặc phím, Limix Bot xác nhận thao tác nhả trước khi trả lại quyền điều khiển.
+- Bảng trình duyệt bỏ thông báo mất kết nối trùng lặp, hiển thị hướng dẫn khởi động lại bằng tiếng Việt và báo lý do nếu yêu cầu khởi động lại bị từ chối.
+
+## English
+
+- The built-in browser reconnects when its live view drops. If a mouse button or key is held, Limix Bot confirms its release before restoring control.
+- The browser panel avoids duplicate disconnect notices, translates restart guidance into Vietnamese, and shows why a restart request was refused.
+
 Limix Bot 0.3.140
 
 ## Tiếng Việt
