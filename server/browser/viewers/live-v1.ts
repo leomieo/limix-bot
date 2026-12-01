@@ -4,7 +4,7 @@
 import type { ServerResponse } from "node:http";
 
 import { BROWSER_HELD_ELSEWHERE } from "../../../shared/browser-held.ts";
-import { BROWSER_ASLEEP_ERROR, BROWSER_WAITING, BrowserLiveError, parseBrowserLiveAction } from "../../browser-live.ts";
+import { BROWSER_ASLEEP_ERROR, BROWSER_STREAM_DISCONNECTED, BROWSER_WAITING, BrowserLiveError, browserRestartNeeded, parseBrowserLiveAction } from "../../browser-live.ts";
 import type { BrowserService, BrowserTarget } from "../service.ts";
 import type { Viewer, ViewerOutput } from "./core.ts";
 
@@ -17,7 +17,6 @@ const VIEWERS_PER_SESSION = 2;
 const LO_TIER = { maxWidth: 1280, maxHeight: 1280, quality: 70 } as const;
 /** A start this slow (a first Chrome download) tells the viewer it waits, as a busy browser did. */
 const WAITING_AFTER_MS = 5_000;
-const RESTART_NEEDED = "A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.";
 
 type ObjectValue = Record<string, unknown>;
 
@@ -167,7 +166,7 @@ export class LiveV1 {
         return;
       case "gone":
         if (!viewer.restarting) {
-          this.#send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." });
+          this.#send(viewer, BROWSER_STREAM_DISCONNECTED);
           this.#close(viewer);
         }
         return;
@@ -259,7 +258,7 @@ export class LiveV1 {
   #refusal(viewer: V1Viewer, otherwise: string): BrowserLiveError {
     const holder = this.#service.heldBy(viewer.session);
     if (holder && holder !== viewer.person) return new BrowserLiveError(BROWSER_HELD_ELSEWHERE, 409);
-    return new BrowserLiveError(this.#service.interrupted(viewer.session) ? RESTART_NEEDED : otherwise, 409);
+    return this.#service.interrupted(viewer.session) ? browserRestartNeeded() : new BrowserLiveError(otherwise, 409);
   }
 
   async action({ viewerId, botId, owner, body }: { viewerId: string; botId: string; owner: string; body: unknown }): Promise<unknown> {

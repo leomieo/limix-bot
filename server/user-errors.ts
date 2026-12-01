@@ -110,6 +110,8 @@ export const USER_ERROR = {
   "serverError.engineCheck.timeout": "{name} didn't answer within {seconds} seconds.",
   "serverError.request.bodyTimeout": "The request took too long. Check the connection and try again.",
   "serverError.browser.restartingUnresponsive": "The browser stopped responding, so it is being restarted. The live view reconnects by itself.",
+  "serverError.browser.restartNeeded": "A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.",
+  "serverError.browser.streamDisconnected": "The browser stream disconnected.",
   "serverError.computer.desktopOnly": "Only the Limix Bot app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.",
   "serverError.computer.permissionsThenRestart": "Limix Bot can't use this computer yet — make sure Limix Bot has the permissions it asks for, then restart it",
   "serverError.computer.notReadyDetail": "Limix Bot can't use this computer yet — {reason}",
