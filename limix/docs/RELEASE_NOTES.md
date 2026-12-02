@@ -1,3 +1,15 @@
+Limix Bot 0.3.143
+
+## Tiếng Việt
+
+- Khi tạo tác vụ lặp cho một bot, chọn **Dùng mẫu theo dõi thay đổi** để đặt nguồn cần kiểm tra và điều kiện đáng báo. Bot không báo khi kết quả không đổi. Nếu không đọc được nguồn, bot báo lỗi mà không ghi đè mốc so sánh.
+- Tác vụ đọc Gmail hoặc Google Calendar báo rõ ứng dụng nào cần kết nối lại. Các nguồn vẫn hoạt động tiếp tục được kiểm tra.
+
+## English
+
+- When creating a repeating task for one bot, choose **Use a change-watch template** to specify what to check and what is worth reporting. Unchanged results stay quiet. A source failure is reported without replacing the comparison baseline.
+- Scheduled Gmail and Google Calendar checks show which connection needs attention while continuing to check available sources.
+
 Limix Bot 0.3.142
 
 ## Tiếng Việt
