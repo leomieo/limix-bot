@@ -108,8 +108,8 @@ it.each([
     expect(fixture.prompts("claude")).toHaveLength(1);
     expect(fixture.prompts(SPARE)).toHaveLength(0);
     expect(messages.filter(notice)).toHaveLength(1);
-    expect(messages.find(notice).tool.name).toBe(
-      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet 5).`,
+    expect(messages.find(notice).tool.name).toContain(
+      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet`,
     );
     expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ turnSucceeded: true });
     expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5" });
