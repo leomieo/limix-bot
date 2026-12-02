@@ -17,16 +17,15 @@ type MenuItem = (icon: ReactNode, label: string, onClick?: () => void, opts?: { 
 
 const bridge = () => (!window.ogb?.remoteClient?.active ? window.ogb?.cloudSendPage : undefined);
 
-const LEVELS: ReadonlyArray<{ level: MoveLevel; title: string; line: string }> = [
-  { level: "bot", title: lx("Chỉ bot", "The bot only"), line: lx("Bộ nhớ, kỹ năng riêng, chỉ dẫn và cài đặt của bot. Nhanh nhất.", "Its memory, own skills, instructions and settings. Fastest.") },
-  { level: "chats", title: lx("Bot và đoạn chat văn bản", "The bot and its text chats"), line: lx("Như trên, kèm toàn bộ nội dung trò chuyện, không kèm tệp đính kèm.", "As above, with every conversation's text, without attachments.") },
-  { level: "full", title: lx("Đầy đủ", "Everything"), line: lx("Bot, đoạn chat, tệp đính kèm và thư mục làm việc của bot. Tối đa 10 GB.", "The bot, its chats, their attachments and its working folders. Up to 10 GB.") },
-];
-
 /** How much the chosen bots carry to My Cloud. */
 export function MoveLevelPicker({ value, onChange, disabled }: { value: MoveLevel; onChange(next: MoveLevel): void; disabled?: boolean }) {
+  const levels: ReadonlyArray<{ level: MoveLevel; title: string; line: string }> = [
+    { level: "bot", title: lx("Chỉ bot", "The bot only"), line: lx("Bộ nhớ, kỹ năng riêng, chỉ dẫn và cài đặt của bot. Nhanh nhất.", "Its memory, own skills, instructions and settings. Fastest.") },
+    { level: "chats", title: lx("Bot và đoạn chat văn bản", "The bot and its text chats"), line: lx("Như trên, kèm toàn bộ nội dung trò chuyện, không kèm tệp đính kèm.", "As above, with every conversation's text, without attachments.") },
+    { level: "full", title: lx("Đầy đủ", "Everything"), line: lx("Bot, đoạn chat, tệp đính kèm và thư mục làm việc của bot. Tối đa 10 GB.", "The bot, its chats, their attachments and its working folders. Up to 10 GB.") },
+  ];
   return <span role="radiogroup" aria-label={lx("Chuyển những gì", "What moves")} className="flex flex-col gap-1.5" data-move-levels="">
-    {LEVELS.map((entry) => <button key={entry.level} type="button" role="radio" aria-checked={value === entry.level} disabled={disabled} data-move-level={entry.level}
+    {levels.map((entry) => <button key={entry.level} type="button" role="radio" aria-checked={value === entry.level} disabled={disabled} data-move-level={entry.level}
       onClick={() => onChange(entry.level)}
       className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-start ${value === entry.level ? "border-accent bg-raised" : "border-hairline/50 hover:bg-raised"}`}>
       <span aria-hidden="true" className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${value === entry.level ? "border-accent" : "border-ink-tertiary"}`}>

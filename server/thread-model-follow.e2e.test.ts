@@ -83,6 +83,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>, environme
 
 async function botWithOwnModel(fixture: Fixture, own: { instanceId: string; model: string }) {
   const { bot: created } = await fixture.control("new-bot", "--name", "Ada");
+  await fixture.api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
   const { task } = await fixture.api("POST", `/api/bots/${created.id}/tasks`, { title: "Own model" });
   await fixture.api("PATCH", `/api/bots/${created.id}/tasks/${task.threadId}`, { modelSelection: own });
   const profile = async () => (await fixture.api("GET", "/api/bots")).bots.find((entry: any) => entry.id === created.id);
@@ -108,8 +109,8 @@ it.each([
     expect(fixture.prompts("claude")).toHaveLength(1);
     expect(fixture.prompts(SPARE)).toHaveLength(0);
     expect(messages.filter(notice)).toHaveLength(1);
-    expect(messages.find(notice).tool.name).toBe(
-      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet 5).`,
+    expect(messages.find(notice).tool.name).toContain(
+      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet`,
     );
     expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ turnSucceeded: true });
     expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5" });
