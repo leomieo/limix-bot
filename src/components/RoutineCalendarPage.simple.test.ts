@@ -335,6 +335,38 @@ describe("routine editor", () => {
     expect(editor()).not.toContain("Remember the last run");
   });
 
+  it("opts a new scheduled watch into continuity only after the user applies and completes the template", () => {
+    fixture.advanced = true;
+    const props = { seed: { kind: "routine" as const, at: Date.now() + 3_600_000, durationMinutes: 30, botIds: [bot.id], name: "Feed watch", description: "Check the release feed." },
+      bots: [bot], onClose: vi.fn(), onSavedCall: vi.fn() };
+    let tree = capture(() => EventEditor(props));
+    expect(buttons(tree).has("Use a change-watch template")).toBe(false);
+    const repeat = tree.find((node) => node.props["aria-label"] === "Repeat" && typeof node.props.onChange === "function")!;
+    (repeat.props.onChange as (event: unknown) => void)({ target: { value: "daily" } });
+    tree = capture(() => EventEditor(props));
+    const apply = buttons(tree).get("Use a change-watch template");
+    click(apply);
+    click(apply);
+    tree = capture(() => EventEditor(props));
+    const instructions = tree.find((node) => node.type === "textarea")!;
+    const prompt = instructions.props.value as string;
+    expect(prompt).toContain("Check the release feed.");
+    expect(prompt.match(/NOTHING NEW/g)).toHaveLength(1);
+    expect(prompt.match(/SOURCE UNAVAILABLE/g)).toHaveLength(1);
+    expect(tree.find((node) => node.props["aria-label"] === "Remember the last run")?.props.checked).toBe(true);
+    click(buttons(tree).get("Save"));
+    expect(fixture.api).not.toHaveBeenCalled();
+    (instructions.props.onChange as (event: unknown) => void)({ target: { value: prompt.replace("[[SOURCE]]", "the fixture feed").replace("[[CHANGE]]", "a new release") } });
+    tree = capture(() => EventEditor(props));
+    click(buttons(tree).get("Save"));
+    const [path, init] = fixture.api.mock.calls.at(-1) as unknown as [string, { body: string }];
+    expect(path).toBe("/api/routines");
+    const input = JSON.parse(init.body);
+    expect(input).toMatchObject({ continuity: true, botId: bot.id, schedule: { type: "daily" }, enabled: true });
+    expect(input.prompt).toContain("the fixture feed");
+    expect(input).not.toHaveProperty("access");
+  });
+
   it("saves the switch with the routine, and turning it off saves false", () => {
     const props = {
       seed: { kind: "routine" as const, at: Date.now() + 3_600_000, durationMinutes: 30, botIds: [bot.id], routine },

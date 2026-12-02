@@ -5,6 +5,9 @@ import type { RoutineCheckResult } from "./routines.ts";
 
 /** The client words each line by key and falls back to this English, which the server keeps storing for older clients. */
 export const ROUTINE_LINE = {
+  "routines.server.reconnectGmail": "Couldn't read Gmail. Reconnect it in Connected apps.",
+  "routines.server.reconnectCalendar": "Couldn't read Google Calendar. Reconnect it in Connected apps.",
+  "routines.server.reconnectGmailAndCalendar": "Couldn't read Gmail or Google Calendar. Reconnect it in Connected apps.",
   "routines.server.checksFailed": "The checks could not run; they try again at the next check.",
   "routines.server.nothingNew": "Nothing new since the last check",
   "routines.server.limitWait": "Waiting for the AI's usage limit to reset; this run starts again at {resets}",

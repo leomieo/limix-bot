@@ -473,6 +473,10 @@ export function EventEditor({
 
   const save = async () => {
     if (attachmentPending) return;
+    if (kind === "routine" && /\[\[(SOURCE|CHANGE)\]\]/.test(description)) {
+      setError(t("routines.watchTemplateMissingScope"));
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -962,6 +966,17 @@ export function EventEditor({
             <FileText size={18} className="mt-2.5 shrink-0 text-ink-secondary" />
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} aria-label={t("routines.editor.descriptionLabel")} placeholder={isRoomGoal ? t("routines.goal.instructionsPlaceholder") : kind === "routine" ? (advanced ? t("routines.event.instructionsPlaceholder") : t("routines.editor.instructionsPlaceholder")) : t("routines.event.agendaPlaceholder")} className="min-w-0 flex-1 resize-y rounded-xl border border-hairline/50 bg-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-tertiary focus:border-accent" />
           </div>
+          {kind === "routine" && !existingRoutine && !isRoomGoal && recurrence !== "none" && recurrence !== "limit_reset" && (
+            <div className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1", advanced && "ml-8")}>
+              <button type="button" className="text-left text-[12px] font-medium text-accent hover:underline"
+                onClick={() => {
+                  const template = t("routines.watchTemplatePrompt");
+                  setDescription((current) => current.includes(template) ? current : [current.trim(), template].filter(Boolean).join("\n\n"));
+                  setContinuity(true);
+                }}>{t("routines.watchTemplateLabel")}</button>
+              <p className="text-[11px] text-ink-secondary">{t("routines.watchTemplateHelp")}</p>
+            </div>
+          )}
           {continuityControl}
 
           {advanced && attachmentsRow}

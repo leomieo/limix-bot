@@ -32,6 +32,7 @@ function start(options: { team?: boolean; frozen?: boolean } = {}) {
     store, cfg: {} as AppConfig, dataDir: DATA_DIR, team: options.team ?? false, frozen: () => options.frozen ?? false, routines: () => routines, cloud: false,
     composio: {
       configured: () => true,
+      connectedServicesInventory: async () => ({ services: { gmail: { connected: true }, googlecalendar: { connected: true } }, complete: true }),
       connectedServices: async () => ({ gmail: { connected: true }, googlecalendar: { connected: true } }),
       relayMcp: async (_cfg: AppConfig, payload: never) => {
         const frame = payload as { method: string; params?: { arguments?: { tools?: Array<{ tool_slug: string }> } } };

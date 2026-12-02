@@ -385,8 +385,8 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal, onAbort: () =
 type AppAccounts = Partial<Record<ReadApp | "outlook", string>>;
 
 export interface ConnectedReadDeps {
-  /** Null when connected apps are not set up here; else which of the two apps are connected. */
-  connected(): Promise<Record<ReadApp, boolean> | null>;
+  /** Null when connected apps are not set up; an omitted app has unknown connection status. */
+  connected(): Promise<Partial<Record<ReadApp, boolean>> | null>;
   /** The account to read for each app with several connected (Composio refuses a read that names none then); an app
    *  with one is left out, and its reads name no account. Asked once per session. */
   accounts?(): Promise<AppAccounts>;
@@ -416,7 +416,7 @@ export interface MailBodySession extends ReadSession {
 }
 
 export interface ConnectedReads {
-  connected(): Promise<Record<ReadApp, boolean> | null>;
+  connected(): Promise<Partial<Record<ReadApp, boolean>> | null>;
   session(): ReadSession;
 }
 

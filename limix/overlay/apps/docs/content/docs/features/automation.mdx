@@ -32,6 +32,14 @@ Without a chosen thread, each run reports into the bot's main thread as it is wh
 
 Each run starts fresh by default. For work that builds on last time, such as a QA pass, monitoring or follow-ups, turn on **Remember the last run** under the routine's instructions. Each run then starts with the previous run's report (up to 2,000 characters), so the bot knows what it found before. It is available for repeating routines that one bot runs; team goals don't carry it yet. You can also ask the bot in chat to turn it on.
 
+### Watch for meaningful changes
+
+When creating a repeating task for one bot, choose **Use a change-watch template** to add editable monitoring instructions and turn on **Remember the last run**. Specify which sources to check and what change is worth reporting, then review the schedule and destination before saving. A successful check with no change stays quiet. An unavailable source can still produce a warning without replacing the comparison report. This comparison uses retained run history. The template does not change the bot's permissions or add a provider. Use a bot with only the access that the watch needs.
+
+For tasks that check Gmail or Google Calendar through Connected apps, a disconnected source shows a reconnect status rather than **Nothing new**. Other connected sources continue checking.
+
+**Theo dõi thay đổi:** Khi tạo tác vụ lặp cho một bot, chọn **Dùng mẫu theo dõi thay đổi**, điền nguồn và thay đổi đáng báo rồi kiểm tra lịch và nơi nhận trước khi lưu. Nếu kiểm tra thành công và không có thay đổi, bot không gửi báo cáo. Nếu không đọc được nguồn, bot vẫn có thể báo lỗi mà không thay mốc so sánh. Mốc này nằm trong lịch sử lượt chạy còn được giữ lại. Mẫu không cấp thêm quyền cho bot. Nếu Gmail mất kết nối, Limix báo cần kết nối lại và vẫn kiểm tra nguồn khác như Google Calendar nếu nguồn đó đang hoạt động.
+
 ### Run when the app starts
 
 If your computer is often off when a routine is due, open the routine's **Advanced** options and turn on **Also run when Limix Bot starts**. The routine then runs once each time Limix Bot opens, as well as on its schedule. Its run logs show these runs as **On startup**. A routine that Limix Bot is already catching up on at startup runs once, not twice, and an occurrence missed by more than 12 hours is covered by the startup run instead of being reported as missed. Switching to another workspace and back, or Limix Bot recovering from a crash, doesn't count as opening the app again. Pausing a routine stops its startup runs too. It's available for repeating routines, and you can also ask the bot in chat to turn it on.

@@ -1,3 +1,4 @@
+import { endsWithNothingNew, sourceUnavailableBody } from "../shared/routine-quiet.ts";
 import type { RoutineRetryCause } from "../shared/routines.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -49,7 +50,8 @@ export function continuityCarry(run: RoutineRun, routines: readonly Pick<Routine
     if (candidate.botId !== run.botId || candidate.target !== run.target || candidate.runOn !== run.runOn) continue;
     if (candidate.id === run.id) continue;
     if (candidate.status !== "completed") continue;
-    if (!candidate.output?.trim()) continue;
+    if (!candidate.output?.trim() || candidate.outputCode === "routines.server.nothingNew" ||
+      endsWithNothingNew(candidate.output) || sourceUnavailableBody(candidate.output) !== null) continue;
     if (!Number.isFinite(finishedOrder(candidate))) continue;
     if (!latest || finishedOrder(candidate) > finishedOrder(latest)) latest = candidate;
   }

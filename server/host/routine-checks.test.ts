@@ -19,11 +19,12 @@ function setup(options: { fenced?: boolean; may?: (app: ReadApp) => boolean } = 
   const events: CalendarEvent[] = [];
   const failing: Partial<Record<ReadApp, string>> = {};
   const several = new Set<ReadApp>();
+  const connected: Partial<Record<ReadApp, boolean>> = { gmail: true, googlecalendar: true };
   const calls: string[] = [];
   const runs: RoutineRun[] = [];
   const reports: CheckReport[] = [];
   const reads: ConnectedReads = {
-    connected: async () => ({ gmail: true, googlecalendar: true }),
+    connected: async () => ({ ...connected }),
     session: () => ({
       async address() { calls.push("address"); if (failing.gmail) throw new SourceError("gmail", failing.gmail, several.has("gmail")); return "me@x.test"; },
       async events() { calls.push("events"); if (failing.googlecalendar) throw new SourceError("googlecalendar", failing.googlecalendar, several.has("googlecalendar")); return events; },
@@ -59,7 +60,7 @@ function setup(options: { fenced?: boolean; may?: (app: ReadApp) => boolean } = 
     events.push(event);
     return event;
   };
-  return { checks, routine, mail, meeting, failing, several, calls, runs, reports, inbox, sorted, advance: (ms: number) => { now += ms; }, now: () => now, file: join(dir, CHECKS_FILE) };
+  return { checks, routine, mail, meeting, failing, several, connected, calls, runs, reports, inbox, sorted, advance: (ms: number) => { now += ms; }, now: () => now, file: join(dir, CHECKS_FILE) };
 }
 
 const run = (key: string, status: RoutineRun["status"], deliver?: "brief"): RoutineRun => ({
@@ -122,7 +123,7 @@ describe("a routine's checks", () => {
     s.mail("a", 5);
     s.failing.gmail = "Connected account is not ACTIVE";
     const result = await s.checks.check(s.routine({ checks: ["mail"] }), { manual: false });
-    expect(result).toEqual({ trouble: "Couldn't read Gmail. Reconnect it in Connected apps." });
+    expect(result).toEqual({ trouble: "Couldn't read Gmail. Reconnect it in Connected apps.", troubleCode: "routines.server.reconnectGmail" });
     expect(s.reports.at(-1)!.trouble).toEqual([{ app: "gmail", signedOut: true }]);
     const reads = s.calls.length;
     s.advance(5 * MINUTE);
@@ -141,6 +142,51 @@ describe("a routine's checks", () => {
     const result = await s.checks.check(s.routine({ checks: ["mail"] }), { manual: false });
     expect(result).toEqual({ trouble: "Couldn't read Gmail. Several accounts are connected, so I read the newest one; check or reconnect it in Connected apps." });
     expect(s.reports.at(-1)!.trouble).toEqual([{ app: "gmail", signedOut: false, severalAccounts: true }]);
+  });
+
+  it("keeps Calendar running when Gmail is disconnected, then processes missed mail once", async () => {
+    const s = setup();
+    await s.checks.check(s.routine(), { manual: false });
+    s.advance(15 * MINUTE);
+    s.connected.gmail = false;
+    s.meeting("still-running", 8);
+    s.mail("while-away", 2);
+    s.calls.length = 0;
+    const first = await s.checks.check(s.routine(), { manual: false });
+    expect(first).toMatchObject({ trouble: "Couldn't read Gmail. Reconnect it in Connected apps.", troubleCode: "routines.server.reconnectGmail" });
+    expect(first.run?.prompt).toContain("still-running");
+    s.checks.commit(first.run!.key);
+    expect(s.reports.at(-1)?.remind?.map((event) => event.title)).toEqual(["still-running"]);
+    expect(s.reports.at(-1)?.session).toBeUndefined();
+    const second = await s.checks.check(s.routine(), { manual: false });
+    expect(second.trouble).toBe(first.trouble);
+    expect(s.reports.at(-1)?.remind).toEqual([]);
+    expect(s.calls).toEqual(["events", "events"]);
+
+    s.connected.gmail = true;
+    const recovered = await s.checks.check(s.routine(), { manual: false });
+    expect(recovered.trouble).toBeUndefined();
+    expect(s.checks.items(recovered.run!.key)?.mail.map((mail) => mail.id)).toEqual(["while-away"]);
+    s.checks.commit(recovered.run!.key);
+    s.advance(15 * MINUTE);
+    expect(await s.checks.check(s.routine(), { manual: false })).toEqual({});
+  });
+
+  it("distinguishes unknown Gmail status from confirmed disconnect and still checks Calendar", async () => {
+    const s = setup();
+    delete s.connected.gmail;
+    expect(await s.checks.check(s.routine(), { manual: false })).toEqual({ trouble: "Couldn't read Gmail. I'll try again soon." });
+    expect(s.reports.at(-1)?.gmail).toBeUndefined();
+    expect(s.calls).toEqual(["events"]);
+  });
+
+  it("does not report a disconnected app the bot cannot read or the watch did not select", async () => {
+    const s = setup({ may: (app) => app !== "gmail" });
+    s.connected.gmail = false;
+    s.connected.googlecalendar = false;
+    expect(await s.checks.check(s.routine({ checks: ["mail"] }), { manual: false })).toEqual({});
+    expect(s.reports.at(-1)?.trouble).toBeUndefined();
+    expect(s.calls).toEqual([]);
   });
 
   it("reads nothing from an app the bot may not use", async () => {

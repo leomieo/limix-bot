@@ -16,6 +16,12 @@ describe("readRunReply", () => {
     expect(readRunReply(text)).toEqual({ quiet: true });
   });
 
+  it("delivers source outage warnings without their protocol marker", () => {
+    const body = "Không đọc được nguồn A. Kiểm tra kết nối.";
+    expect(readRunReply(`SOURCE UNAVAILABLE\r\n${body}`)).toEqual({ quiet: false, text: body });
+    expect(readRunReply("A source is unavailable.")).toEqual({ quiet: false, text: "A source is unavailable." });
+  });
+
   it("reports anything else, including a sentence that only mentions nothing new", () => {
     expect(readRunReply("Acme replied about the order.")).toEqual({ quiet: false, text: "Acme replied about the order." });
     expect(readRunReply("There is nothing new from Acme, but Bob wrote twice.")).toMatchObject({ quiet: false });
@@ -165,6 +171,24 @@ describe("automation reports", () => {
     expect(f.runs.get(run.id)!.report).toEqual({ state: "quiet" });
     expect(f.wrote).toEqual([]);
     expect(f.notified).toEqual([]);
+  });
+
+  it("reports an unavailable watch source, stays quiet on unchanged checks and posts a new result once", () => {
+    const f = fixture();
+    const settle = (text: string) => {
+      const run = f.finished(text);
+      f.reports.runSettled(run, `turn-${run.id}`);
+      return run;
+    };
+    settle("Baseline: build 142.");
+    settle("SOURCE UNAVAILABLE\nCould not read source A. Check the connection.");
+    settle("NOTHING NEW");
+    const changed = settle("New: build 143.");
+    f.reports.runSettled(changed, `turn-${changed.id}`);
+    settle("NOTHING NEW");
+    expect(f.lines().map((line) => line.text)).toEqual([
+      "Baseline: build 142.", "Could not read source A. Check the connection.", "New: build 143.",
+    ]);
   });
 
   it("asks the person in the chat, as a normal line they can answer, when the run needs them", () => {
