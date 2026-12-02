@@ -41,7 +41,7 @@ function originFor(id, origins) {
   return origin;
 }
 
-export async function reconcile(homes, capacity, report, command = docker, { origins = {}, hostToken = "", power = {}, resources = {}, images = {}, gateway = "1" } = {}) {
+export async function reconcile(homes, capacity, report, command = docker, { origins = {}, accountOrigins = {}, hostToken = "", power = {}, resources = {}, images = {}, gateway = "1" } = {}) {
   if (!Array.isArray(homes) || !homes.every(id => typeof id === "string" && uuid.test(id)) ||
       new Set(homes).size !== homes.length || !Number.isSafeInteger(capacity) || capacity < 1) {
     throw new Error("Invalid host assignments or capacity");
@@ -85,7 +85,7 @@ export async function reconcile(homes, capacity, report, command = docker, { ori
       const origin = originFor(id, origins);
       if (!origin || !hostToken) state = "starting";
       else try {
-        const env = { ...(images[id] ? { LIMIX_HOME_IMAGE: images[id] } : {}), LIMIX_HOME_ID: id, LIMIX_HOME_ORIGIN: origin, LIMIX_DESKTOP_TOKEN: desktopToken(hostToken, id), LIMIX_HOME_SECRET: homeBootstrapSecret(hostToken, id), LIMIX_HOME_GATEWAY: gateway, ...(resources[id] ? { LIMIX_HOME_CPUS: String(resources[id].cpus), LIMIX_HOME_MEMORY_GB: String(resources[id].memoryGb) } : {}) };
+        const env = { ...(images[id] ? { LIMIX_HOME_IMAGE: images[id] } : {}), LIMIX_HOME_ID: id, LIMIX_HOME_ORIGIN: origin, ...(accountOrigins[id] ? { LIMIX_HOME_ACCOUNT_ORIGIN: accountOrigins[id] } : {}), LIMIX_DESKTOP_TOKEN: desktopToken(hostToken, id), LIMIX_HOME_SECRET: homeBootstrapSecret(hostToken, id), LIMIX_HOME_GATEWAY: gateway, ...(resources[id] ? { LIMIX_HOME_CPUS: String(resources[id].cpus), LIMIX_HOME_MEMORY_GB: String(resources[id].memoryGb) } : {}) };
         // --remove-orphans: a home from the earlier beta still has its separate edge container.
         await compose(id, ["up", "-d", "--no-build", "--remove-orphans", "home", "desktop"], env);
         const container = await compose(id, ["ps", "-q", "home"], env);
@@ -145,7 +145,7 @@ if (import.meta.main) {
         console.log("Tunnel connector:", await ensureTunnel((await call("tunnel")).token));
         tunnelReady = true;
       }
-      const { homes, origins, routing, power, resources } = await call("assignments?"+new URLSearchParams({ cpus:String(availableParallelism()), memoryGb:String(totalmem()/1024**3), capacity:String(capacity) }));
+      const { homes, origins, accountOrigins, routing, power, resources } = await call("assignments?"+new URLSearchParams({ cpus:String(availableParallelism()), memoryGb:String(totalmem()/1024**3), capacity:String(capacity), accountHostnames: process.env.LIMIX_ACCOUNT_HOSTNAMES ?? "0" }));
       console.log("Cloud assignments:", homes.length, "routing:", routing);
       if (routing !== "ready") console.warn("Public addresses are still being set up; retrying next round.");
       if (!Array.isArray(homes) || !homes.every(id => typeof id === "string" && uuid.test(id))) throw new Error("Invalid update assignments");
@@ -157,7 +157,7 @@ if (import.meta.main) {
         const limit = resources?.[id];
         return docker(["compose", "-f", composeFile, "-p", prefix + id, ...args], {
           LIMIX_HOME_IMAGE: image || updates.state.homes[id]?.image || process.env.LIMIX_HOME_IMAGE,
-          LIMIX_HOME_ID: id, LIMIX_HOME_ORIGIN: originFor(id, origins), LIMIX_DESKTOP_TOKEN: desktopToken(token, id), LIMIX_HOME_SECRET: homeBootstrapSecret(token, id),
+          LIMIX_HOME_ID: id, LIMIX_HOME_ORIGIN: originFor(id, origins), ...(accountOrigins?.[id] ? { LIMIX_HOME_ACCOUNT_ORIGIN: accountOrigins[id] } : {}), LIMIX_DESKTOP_TOKEN: desktopToken(token, id), LIMIX_HOME_SECRET: homeBootstrapSecret(token, id),
           LIMIX_HOME_GATEWAY: process.env.LIMIX_HOME_GATEWAY ?? "1",
           ...(limit ? { LIMIX_HOME_CPUS: String(limit.cpus), LIMIX_HOME_MEMORY_GB: String(limit.memoryGb) } : {}),
         });
@@ -173,7 +173,7 @@ if (import.meta.main) {
         }
       }
       const images=Object.fromEntries(Object.entries(updates.state.homes).filter(([,entry])=>entry.image).map(([id,entry])=>[id,entry.image]));
-      await reconcile(homes, capacity, (id, state) => call("assignments", { id, state, sleepBlocked: process.env.LIMIX_HOME_GATEWAY !== "0" }), docker, { origins, hostToken: token, power, resources, images, gateway: process.env.LIMIX_HOME_GATEWAY ?? "1" });
+      await reconcile(homes, capacity, (id, state) => call("assignments", { id, state, sleepBlocked: process.env.LIMIX_HOME_GATEWAY !== "0" }), docker, { origins, accountOrigins, hostToken: token, power, resources, images, gateway: process.env.LIMIX_HOME_GATEWAY ?? "1" });
     } catch (error) {
       console.error("Host reconciliation failed:", error.message);
       if (process.argv.includes("--once")) process.exitCode = 1;

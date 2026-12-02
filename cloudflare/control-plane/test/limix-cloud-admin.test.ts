@@ -3,6 +3,15 @@ import { createExecutionContext } from "cloudflare:test";
 import { afterEach, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { cloudSummary, homeBootstrapSecret } from "../src/limix-cloud-admin";
+import { managedAccountHostname } from "../src/managed-hostname";
+import { routedHostnames, syncHostRouting } from "../src/managed-routing";
+
+it("keeps infrastructure names and the workspace-ID namespace reserved", () => {
+  for (const name of ["admin", "tiktok", "cloud", "accounts", "lc-example", "xn--example", "bad.name", "bad_name", "-bad"]) {
+    expect(managedAccountHostname(`limix:${name}`, "example.test")).toBeNull();
+  }
+  expect(managedAccountHostname("limix:aelimix", "example.test")).toBe("aelimix.example.test");
+});
 
 const HOST_TOKEN = "fixture-host-token-".repeat(3);
 const TUNNEL_ID = "6f0d4b52-6a40-4a77-9a3c-7f8f2a6f4c11";
@@ -54,13 +63,24 @@ function fakes() {
     }
     return Response.json({ success: false, errors: [{ code: 81044 }] }, { status: 404 });
   };
-  return { handler, pairings };
+  return { handler, pairings, records };
 }
 
 afterEach(async () => {
   vi.restoreAllMocks();
   await env.DB.batch(["managed_cloud_beta", "managed_cloud_host", "limix_cloud_devices", "limix_cloud_requests", "limix_cloud_moves", "limix_cloud_account_links"]
     .map(table => env.DB.prepare(`DELETE FROM ${table}`)));
+});
+
+it("leaves a DNS name in use and still routes the assigned workspace", async () => {
+  const fake = fakes();
+  const hostname = `alice.${env.COMPANION_HOST_SUFFIX}`;
+  const existing = { id: "existing", name: hostname, content: "other.example.test" };
+  fake.records.set(existing.id, existing);
+  const workspace = crypto.randomUUID();
+  expect(await syncHostRouting(env, [workspace], fake.handler as typeof fetch, new Map([[workspace, hostname]]))).toBe(true);
+  expect((await routedHostnames(env)).has(hostname)).toBe(false);
+  expect(fake.records.get(existing.id)).toEqual(existing);
 });
 
 it("signs a Limix account in, takes its trial request, and pairs only its own home once the host runs it", async () => {
@@ -113,6 +133,12 @@ it("signs a Limix account in, takes its trial request, and pairs only its own ho
   await host("assignments", { id: workspace, state: "running" });
   session = await (await as(alice.accessToken, "session")).json() as Record<string, any>;
   expect(session.cloud).toEqual({ state: "ready", origin: assignments.origins[workspace], pairingAvailable: true, moves: true, accountLink });
+
+  const namedAssignments = await (await host("assignments?accountHostnames=1")).json() as Record<string, any>;
+  const accountHost = `https://alice.${new URL(assignments.origins[workspace]!).hostname.split(".").slice(1).join(".")}`;
+  expect(namedAssignments.accountOrigins).toEqual({ [workspace!]: accountHost });
+  expect(namedAssignments.origins).toEqual(assignments.origins);
+  expect((await followLink()).headers.get("location")).toBe(accountHost);
 
   const paired = await (await as(alice.accessToken, "pairing", "POST", {})).json() as Record<string, unknown>;
   expect(paired).toMatchObject({ cloudContractVersion: 1, origin: assignments.origins[workspace], code: "ABCD-EFGH-JKLM" });
