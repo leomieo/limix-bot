@@ -5,6 +5,7 @@
 // next flush, which the server runs whenever it releases what was queued behind a turn, ahead of that queue. A routine
 // that delivers to the brief posts no line: its answer goes to the brief, which reads it as a small JSON result.
 import { liveCardKind } from "../shared/live-approval.ts";
+import { endsWithNothingNew, sourceUnavailableBody } from "../shared/routine-quiet.ts";
 import type { AutomationLine } from "../shared/routine-run.ts";
 import { ROUTINE_HANDOFF_WAIT } from "../shared/routines.ts";
 import { signInWaits } from "../shared/sign-in-request.ts";
@@ -16,15 +17,16 @@ import type { BotRecord, Message, Store } from "./store.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 import { AUTHORITY, fromNote, routineWho } from "./provenance-label.ts";
 
-const QUIET = /^[\s*_`"'.!-]*nothing new[\s*_`"'.!-]*$/i;
 const NEEDS_INPUT = /^\s*needs input:\s*/i;
 
 export type RunReply = { quiet: true } | { quiet: false; text: string; question?: string };
 
 /** What a run's last reply says to the person. Its last line alone being NOTHING NEW keeps the run quiet. */
 export function readRunReply(text: string, attached = false): RunReply {
+  const warning = sourceUnavailableBody(text);
+  if (warning !== null) return { quiet: false, text: warning || text.trim() };
   const lines = text.trim().split(/\r?\n/);
-  if (QUIET.test(lines.at(-1) ?? "") || (!text.trim() && !attached)) return { quiet: true };
+  if (endsWithNothingNew(text) || (!text.trim() && !attached)) return { quiet: true };
   const question = needsInputQuestion(text);
   if (question === undefined) return { quiet: false, text: text.trim() };
   const at = lines.findLastIndex((line) => NEEDS_INPUT.test(line));

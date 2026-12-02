@@ -56,6 +56,7 @@ export interface ProactiveDeps {
   cfg: AppConfig;
   composio: {
     configured(cfg: AppConfig): boolean;
+    connectedServicesInventory(cfg: AppConfig): Promise<{ services: Record<string, { connected: boolean }>; complete: boolean }>;
     connectedServices(cfg: AppConfig): Promise<Record<string, { connected: boolean; accounts?: ReadonlyArray<{ id: string; status: string }> }>>;
     relayMcp(cfg: AppConfig, payload: never, transportSessionId?: string, beforeSend?: () => void, signal?: AbortSignal): Promise<{ status: number; bytes: Uint8Array; transportSessionId?: string }>;
   };
@@ -95,8 +96,11 @@ export function createProactive(deps: ProactiveDeps) {
   const reads = createConnectedReads({
     connected: async () => {
       if (!composio.configured(cfg)) return null;
-      const services = await composio.connectedServices(cfg);
-      return Object.fromEntries(READ_APPS.map((app) => [app, services[app]?.connected === true])) as Record<ReadApp, boolean>;
+      const { services, complete } = await composio.connectedServicesInventory(cfg);
+      return Object.fromEntries(READ_APPS.flatMap((app) => {
+        const connected = services[app]?.connected === true;
+        return connected || complete ? [[app, connected] as const] : [];
+      }));
     },
     // Several accounts of one app: read the newest active one, as Composio refuses a read that names none.
     accounts: async () => {

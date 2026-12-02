@@ -31,9 +31,10 @@ function setup(options: { team?: boolean; driver?: string; configured?: () => bo
     return { status: 200, bytes: new TextEncoder().encode("{}"), transportSessionId: "s" };
   };
   let routines: RoutineManager | null = null;
+  const services = options.services ?? { gmail: { connected: true }, googlecalendar: { connected: true } };
   const make = () => createProactive({
     store, cfg: {} as AppConfig, dataDir: dir, team: options.team ?? false, routines: () => routines,
-    composio: { configured: options.configured ?? (() => true), connectedServices: async () => options.services ?? { gmail: { connected: true }, googlecalendar: { connected: true } }, relayMcp: relay },
+    composio: { configured: options.configured ?? (() => true), connectedServices: async () => services, connectedServicesInventory: async () => ({ services, complete: true }), relayMcp: relay },
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: () => false, notify: () => {}, engineName: () => "Claude", needsYou: () => [],
     hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {}, owned: () => {},

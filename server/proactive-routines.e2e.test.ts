@@ -96,13 +96,36 @@ describe("MausBot keeps an eye on the day, hidden from the sidebar", () => {
     expect(existsSync(fixture.fixtureDumpPath)).toBe(false);
   });
 
-  it("with nothing connected yet, a check reads nothing and starts no turn", async () => {
+  it("with neither required app connected, a check needs attention and starts no turn", async () => {
     apps.connected = { gmail: false, googlecalendar: false };
     const run = await settled((await runNow()).id);
-    expect(run).toMatchObject({ status: "completed", report: { state: "quiet" } });
+    expect(run).toMatchObject({ status: "failed", error: "Couldn't read Gmail or Google Calendar. Reconnect it in Connected apps." });
+    expect((await api("GET", "/api/routines")).routines.find((routine: any) => routine.id === watch.id).checkTroubleCode).toBe("routines.server.reconnectGmailAndCalendar");
     expect(run.threadId).toBeUndefined();
     expect(apps.calls).toEqual([]);
     apps.connected = { gmail: true, googlecalendar: true };
+  });
+
+  it("keeps Calendar healthy during a Gmail disconnect and clears the warning after reconnect", async () => {
+    const firstCall = apps.calls.length;
+    apps.connected.gmail = false;
+    try {
+      const first = await settled((await runNow()).id);
+      expect(first).toMatchObject({ status: "failed", error: "Couldn't read Gmail. Reconnect it in Connected apps." });
+      const calls = apps.calls.slice(firstCall).map((call) => call.tool);
+      expect(calls.some((tool) => tool.startsWith("GOOGLECALENDAR_"))).toBe(true);
+      expect(calls.some((tool) => tool.startsWith("GMAIL_"))).toBe(false);
+      const second = await settled((await runNow()).id);
+      expect(second.error).toBe(first.error);
+      const active = (await api("GET", "/api/routines")).routines.find((routine: any) => routine.id === watch.id);
+      expect(active.checkTroubleCode).toBe("routines.server.reconnectGmail");
+    } finally {
+      apps.connected.gmail = true;
+    }
+    const reconnected = await settled((await runNow()).id);
+    expect(reconnected).toMatchObject({ status: "completed", report: { state: "quiet" } });
+    expect((await api("GET", "/api/routines")).routines.find((routine: any) => routine.id === watch.id).checkTrouble).toBeUndefined();
+    expect(existsSync(fixture.fixtureDumpPath)).toBe(false);
   });
 
   it("new mail and a meeting become one read-and-draft run; the reminder needs no AI; the brief and prep are posted", async () => {

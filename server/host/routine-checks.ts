@@ -11,6 +11,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { SourceError, type CalendarEvent, type ConnectedReads, type EmailHeader, type ReadApp, type ReadSession } from "../connected-reads.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "../routines.ts";
 import type { CheckHold } from "../routine-check-pacing.ts";
+import { routineLine } from "../routine-lines.ts";
 import {
   clashes, emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextMeetingDue, planMail, planMeetings, pruneMeetings, type MeetingRecord,
 } from "./check-plan.ts";
@@ -100,15 +101,30 @@ export interface RoutineChecksDeps {
 
 const ACTIVE = new Set(["queued", "running", "waiting"]);
 const appName: Record<ReadApp, string> = { gmail: "Gmail", googlecalendar: "Google Calendar" };
+const reconnectKeys = {
+  Gmail: "routines.server.reconnectGmail",
+  "Google Calendar": "routines.server.reconnectCalendar",
+  "Gmail or Google Calendar": "routines.server.reconnectGmailAndCalendar",
+} as const;
 const addressOf = (from: string): string => (/<([^<>\s]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
 
 /** A read that failed; `severalAccounts` when it named one of the app's several connected accounts. */
 export interface ReadTrouble { app: ReadApp; signedOut: boolean; severalAccounts?: boolean }
 
+function troubleApps(trouble: ReadonlyArray<ReadTrouble>): keyof typeof reconnectKeys {
+  const gmail = trouble.some((one) => one.app === "gmail");
+  return gmail ? (trouble.length > 1 ? "Gmail or Google Calendar" : "Gmail") : "Google Calendar";
+}
+
 export function troubleSentence(trouble: ReadonlyArray<ReadTrouble>): string | undefined {
   if (!trouble.length) return undefined;
-  const names = trouble.map((one) => appName[one.app]).join(" or ");
-  if (trouble.some((one) => one.signedOut)) return `Couldn't read ${names}. Reconnect it in Connected apps.`;
+  const reconnect = trouble.filter((one) => one.signedOut);
+  if (reconnect.length > 0) {
+    const warning = routineLine(reconnectKeys[troubleApps(reconnect)]);
+    const other = troubleSentence(trouble.filter((one) => !one.signedOut));
+    return other ? `${warning} ${other}` : warning;
+  }
+  const names = troubleApps(trouble);
   if (trouble.some((one) => one.severalAccounts)) return `Couldn't read ${names}. Several accounts are connected, so I read the newest one; check or reconnect it in Connected apps.`;
   return `Couldn't read ${names}. I'll try again soon.`;
 }
@@ -223,8 +239,12 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     let wakeAt: number | undefined;
     const apps = checks.includes("calendar") || checks.includes("mail") ? await deps.reads.connected().catch(() => null) : null;
     const session = deps.reads.session();
-    report.session = session;
-    const readable = (app: ReadApp): boolean => apps?.[app] === true && deps.mayRead(routine.botId, app) && !trouble.some((one) => one.app === app) &&
+    const sources = { gmail: checks.includes("mail"), googlecalendar: checks.includes("calendar") };
+    const allowed = (app: ReadApp): boolean => sources[app] && deps.mayRead(routine.botId, app);
+    for (const app of Object.keys(sources) as ReadApp[]) {
+      if (allowed(app) && apps?.[app] !== true) trouble.push({ app, signedOut: apps?.[app] === false });
+    }
+    const readable = (app: ReadApp): boolean => allowed(app) && apps?.[app] === true && !trouble.some((one) => one.app === app) &&
       (context.manual || !readsBackOff(entry, app));
     if (readable("gmail") && entry.address === undefined) {
       try { entry.address = await session.address(); } catch (error) { trouble.push(failed(entry, "gmail", error)); }
@@ -318,7 +338,8 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       } else if (!finished.length) entry.runsCursor = at;
     }
 
-    if (apps) report.gmail = { connected: apps.gmail === true, ...(entry.address ? { address: entry.address } : {}) };
+    if (readable("gmail")) report.session = session;
+    if (typeof apps?.gmail === "boolean") report.gmail = { connected: apps.gmail, ...(entry.address ? { address: entry.address } : {}) };
     if (trouble.length) report.trouble = trouble;
     let run: RoutineCheckResult["run"];
     const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;
@@ -336,7 +357,8 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     save();
     if (brief) await deps.report(report);
     const sentence = troubleSentence(trouble);
-    return { ...(run ? { run } : {}), ...(sentence ? { trouble: sentence } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
+    const troubleCode = trouble.length && trouble.every((one) => one.signedOut) ? reconnectKeys[troubleApps(trouble)] : undefined;
+    return { ...(run ? { run } : {}), ...(sentence ? { trouble: sentence } : {}), ...(troubleCode ? { troubleCode } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
   }
 
   function settled(run: RoutineRun): void {

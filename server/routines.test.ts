@@ -3793,6 +3793,43 @@ describe("routine continuity", () => {
     expect(third).toContain("Feed healthy at 09:00.");
   });
 
+  it("keeps the last substantive report across a quiet change-watch check", async () => {
+    const h = harness();
+    const anchorAt = new Date(2026, 7, 17, 9, 0, 0).getTime();
+    const routine = h.manager.create({
+      name: "Change watch", prompt: "Check the source.", botId: "maus-1", schedule: everyHour(anchorAt), continuity: true,
+    });
+    await runOnce(h, routine.id, anchorAt, "Baseline: build 142 is current.");
+    await runOnce(h, routine.id, anchorAt + 60 * 60_000, "NOTHING NEW");
+    const third = await runOnce(h, routine.id, anchorAt + 120 * 60_000);
+    expect(third).toContain("Baseline: build 142 is current.");
+    expect(third).not.toContain("NOTHING NEW");
+  });
+
+  it("keeps a verified comparison across a reported source outage and restart", async () => {
+    const h = harness();
+    const at = new Date(2026, 7, 17, 9, 0, 0).getTime();
+    const hour = 60 * 60_000;
+    const warning = "SOURCE UNAVAILABLE\nKhông đọc được nguồn A. Kiểm tra kết nối.";
+    const routine = h.manager.create({
+      name: "Change watch", prompt: "Check the source.", botId: "maus-1", schedule: everyHour(at), continuity: true,
+    });
+
+    await runOnce(h, routine.id, at, "Baseline: build 142 is current.");
+    await runOnce(h, routine.id, at + hour, warning);
+    expect(h.manager.listRuns()[0]).toMatchObject({ status: "completed", output: warning });
+
+    const restarted = { ...h, manager: new RoutineManager(h.options) };
+    const sameVersion = await runOnce(restarted, routine.id, at + 2 * hour, "NOTHING NEW");
+    expect(sameVersion).toContain("Baseline: build 142 is current.");
+    expect(sameVersion).not.toContain(warning);
+
+    const newVersion = await runOnce(restarted, routine.id, at + 3 * hour, "Update: build 143 is current.");
+    expect(newVersion).toContain("Baseline: build 142 is current.");
+    const nextCheck = await runOnce(restarted, routine.id, at + 4 * hour, "NOTHING NEW");
+    expect(nextCheck).toContain("Update: build 143 is current.");
+  });
+
   it("redacts credentials out of the carried report", async () => {
     const h = harness();
     const anchorAt = new Date(2026, 7, 17, 9, 0, 0).getTime();
