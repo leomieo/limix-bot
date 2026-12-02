@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { activeLocale, loadLocale, setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ bots: [] as Array<{ id: string; name: string }> }));
 import { BotMoveLine, MoveChooser, MovedToMyCloudRow, useMoveToMyCloud } from "./MoveToMyCloud";
@@ -15,6 +16,21 @@ const q = (selector: string) => document.body.querySelector<HTMLElement>(selecto
 const all = (selector: string) => [...document.body.querySelectorAll<HTMLElement>(selector)];
 const click = async (element: HTMLElement | null) => { expect(element).toBeTruthy(); await act(async () => element!.click()); };
 const render = async (bots: Array<{ id: string; name: string }>) => { fixture.bots = bots; await act(async () => root.render(createElement(MoveChooser, { onClose }))); await act(async () => {}); };
+it("renders all three move levels in Vietnamese after the language pack loads", async () => {
+  const previous = activeLocale();
+  try {
+    await loadLocale("vi");
+    await render(named(1));
+    expect(all("[data-move-level]").map(button => button.textContent)).toEqual([
+      "Chỉ botBộ nhớ, kỹ năng riêng, chỉ dẫn và cài đặt của bot. Nhanh nhất.",
+      "Bot và đoạn chat văn bảnNhư trên, kèm toàn bộ nội dung trò chuyện, không kèm tệp đính kèm.",
+      "Đầy đủBot, đoạn chat, tệp đính kèm và thư mục làm việc của bot. Tối đa 10 GB.",
+    ]);
+  } finally {
+    setLocale(previous);
+  }
+});
+
 async function type(value: string) {
   const field = q("[data-move-search]") as HTMLInputElement;
   await act(async () => {

@@ -1,3 +1,13 @@
+Limix Bot 0.3.144
+
+## Tiếng Việt
+
+- Hiển thị đúng tiếng Việt cho tên và mô tả của cả ba lựa chọn khi chuyển bot sang My Cloud.
+
+## English
+
+- Show all three My Cloud bot transfer options and their descriptions in Vietnamese when Vietnamese is selected.
+
 Limix Bot 0.3.143
 
 ## Tiếng Việt
