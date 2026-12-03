@@ -54,6 +54,7 @@ export interface InstanceRouteDeps {
   hostedModels: boolean;
   providerConfigBusy: BusyFlag;
   providerInstancesChanging: Pick<Set<string>, "add" | "delete">;
+  reassignAccount?(id: string): Promise<boolean>;
   describeInstances(): Promise<unknown>;
   persistProviderInstance(instanceId: string, instances: InstanceConfigMap): Promise<void>;
   configStatus(): ConfigStatus;
@@ -545,22 +546,23 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (!addedChatgpt && !addedAntigravity && !isCodexEndpoint(instances[instanceId]) && !isAddedEndpoint(instanceId, instances[instanceId]) && (instances[instanceId].driver !== "claudeAgent" || instanceId === "claude")) {
         return json(res, 400, { error: "Only added accounts and custom endpoints can be removed here." });
       }
-      if (providerInUse(instanceId)) {
+      const inUse = providerInUse(instanceId) || cfg.newBotDefaults?.profile.modelSelection.instanceId === instanceId || cfg.automaticRecovery?.backup?.instanceId === instanceId;
+      if (inUse && (url.searchParams.get("reassign") !== "1" || !deps.reassignAccount)) {
         return json(res, 409, { error: "Choose another account for the bots and default model using this account before removing it." });
-      }
-      // OpenMausBot keeps a ChatGPT account's sign-in in its own data folder: removing the account clears it.
-      const live = addedChatgpt ? registry.get(instanceId) : undefined;
-      if (live?.signOut) {
-        try { await providerAuthSessions.signOut(live, auth.kind === "session" ? auth.session.id : "loopback"); }
-        catch (error) {
-          if ((error as { code?: unknown }).code !== "chatgpt_revocation_unconfirmed") {
-            return json(res, 409, { error: error instanceof Error ? error.message : String(error), ...userErrorFields(error) });
-          }
-        }
       }
       providerConfigBusy.set(true);
       providerInstancesChanging.add(instanceId);
       try {
+        if (inUse && !await deps.reassignAccount!(instanceId)) return json(res, 409, { error: "No other AI agent is ready. Connect another account and retry." });
+        const live = addedChatgpt ? registry.get(instanceId) : undefined;
+        if (live?.signOut) {
+          try { await providerAuthSessions.signOut(live, auth.kind === "session" ? auth.session.id : "loopback"); }
+          catch (error) {
+            if ((error as { code?: unknown }).code !== "chatgpt_revocation_unconfirmed") {
+              return json(res, 409, { error: error instanceof Error ? error.message : String(error), ...userErrorFields(error) });
+            }
+          }
+        }
         delete instances[instanceId];
         await persistProviderInstance(instanceId, instances);
         // An added Antigravity account's Google sign-in lives in Limix Bot's data folder too: removing the account deletes it.
