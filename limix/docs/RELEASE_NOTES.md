@@ -2,38 +2,36 @@ Limix Bot 0.3.150
 
 ## Tiếng Việt
 
-- Khi bot dùng gói ChatGPT, Limix Bot bắt đầu đếm thời gian chờ phản hồi sau khi Codex xác nhận đã nhận yêu cầu. Thông báo chờ chỉ hiện một lần. Nếu khởi tạo thất bại, cuộc trò chuyện hiển thị lỗi.
-- Có thể đưa cả nhóm bot từ My Cloud về máy khi cùng một bot đang mở hai cuộc trò chuyện khác nhau ở hai nơi. Limix Bot đối chiếu các cuộc trò chuyện của từng bot trước khi gộp lịch sử. Nhóm, bộ nhớ và cấu hình tài khoản AI đã có trong hồ sơ local tiếp tục được dùng.
-- Tệp xuất chẩn đoán dùng tên `limixbot-diagnostics-…` và ẩn đoạn xem trước của tin nhắn trong nhật ký gửi yêu cầu.
+- Khi dùng gói ChatGPT, ứng dụng hiển thị đúng lúc bot đang chờ phản hồi và báo rõ nếu lượt chạy không khởi động được.
+- Bạn có thể đưa cả nhóm bot từ My Cloud về máy ngay cả khi mỗi nơi đang mở một cuộc trò chuyện khác nhau. Lịch sử được gộp, còn nhóm, bộ nhớ và kết nối AI đã lưu trên máy được giữ lại.
 
 ## English
 
-- For ChatGPT plans, the first-reply timer starts when Codex acknowledges the request. The waiting notice appears once, and a failed startup shows an error in the conversation.
-- Bringing bots back from My Cloud now works when the same bot has a different conversation open on each device. Limix Bot checks for shared conversation IDs before merging chat history. Existing local groups, memory and AI account settings are retained.
-- Diagnostics exports use the `limixbot-diagnostics-…` filename and omit typed message previews from turn logs.
+- For ChatGPT plans, the waiting notice appears at the right time and the conversation shows an error if the turn fails to start.
+- Bring all bots back from My Cloud even when different conversations are open on each device. Chat history is merged and existing local groups, memory and AI connections are kept.
 
 Limix Bot 0.3.149
 
 ## Tiếng Việt
 
-- Khi đưa cả nhóm bot về máy, Limix Bot tạm dừng từng bot trên My Cloud, gộp hội thoại rồi chuyển bot về chạy local. Nhóm, bộ nhớ và các kết nối AI đã lưu trong hồ sơ local tiếp tục được dùng.
+- Đưa cả nhóm bot từ My Cloud về máy và dùng tiếp lịch sử chat, nhóm, bộ nhớ và kết nối AI trên máy.
 - Cài đặt → Limix Cloud hiển thị lý do khi lượt đưa bot về bị chặn và cho phép thử lại khi Cloud sẵn sàng.
 
 ## English
 
-- Workspace return pauses each bot on My Cloud and merges its chats before bringing it back to run locally. The original workspace keeps its local groups, memory and AI connections.
+- Bring all bots back from My Cloud and keep using your local chat history, groups, memory and AI connections.
 - Settings → Limix Cloud explains blocked returns and offers a retry when My Cloud is ready.
 
 Limix Bot 0.3.148
 
 ## Tiếng Việt
 
-- Khi đưa bot về từ My Cloud, Limix Bot mở lại thư mục dữ liệu gốc và gộp hội thoại Cloud vào lịch sử trên máy. Cấu hình AI và nhóm bot đã lưu trên máy tiếp tục được dùng.
+- Khi đưa bot về từ My Cloud, lịch sử chat trên Cloud được gộp với lịch sử trên máy. Nhóm và kết nối AI đã lưu trên máy được giữ lại.
 - Trong Cài đặt → Limix Cloud, có thể đưa các bot đã chuyển về cùng một lần, hoặc tiếp tục một lượt đưa về đang chờ.
 
 ## English
 
-- Returning bots from My Cloud reopens the computer’s original workspace and merges Cloud conversations into its local history. Existing local AI settings and bot groups are retained.
+- Returning bots from My Cloud merges Cloud chats with local history and keeps local groups and AI connections.
 - In Settings → Limix Cloud, bring moved bots back together or resume a pending workspace return.
 
 Limix Bot 0.3.147
@@ -118,24 +116,24 @@ Limix Bot 0.3.140
 
 ## Tiếng Việt
 
-- Trong chat riêng, Gửi ngay giữ tin nhắn trong hàng đợi cho đến khi tin xuất hiện trong cuộc trò chuyện. Tin chỉ hiện một lần nếu xác nhận gửi đến đúng lúc bot hoàn tất lượt đang chạy.
+- Trong chat riêng, tin nhắn dùng **Gửi ngay** chỉ xuất hiện một lần, kể cả khi bot vừa trả lời xong.
 - Plugin Tra cứu mã nguồn có thể gộp truy vấn, xem khai báo và đọc theo dòng trong thư mục dự án cục bộ được cấp cho bot.
 
 ## English
 
-- In direct chats, Send now keeps a message in the queue until it appears in the conversation. The message appears once even if the acknowledgement arrives as the running turn ends.
+- In direct chats, a message sent with **Send now** appears once, even when the bot has just finished replying.
 - The Workspace inspection plugin can batch searches, list declarations, and read line ranges in the local project folder assigned to the bot.
 
 Limix Bot 0.3.139
 
 ## Tiếng Việt
 
-- Gợi ý tin nhắn tiếp theo dùng lời nhắc ngắn hơn và chỉ sinh câu cần hiển thị. Gợi ý vẫn xét tối đa tám tin nhắn gần nhất. Nhấn Tab để chèn và chỉnh sửa.
+- Gợi ý tin nhắn tiếp theo xuất hiện nhanh hơn. Nhấn Tab để chèn và chỉnh sửa.
 - Khi bot dùng Codex đang làm việc, nút Gửi ngay có thể đưa ảnh đang chờ vào lượt hiện tại trong cả chat riêng và phòng nhóm.
 
 ## English
 
-- Next-message predictions use a shorter prompt and generate only the suggestion while retaining up to eight recent messages. Press Tab to insert and edit.
+- Next-message suggestions appear faster. Press Tab to insert and edit.
 - Send now can deliver queued images into a running Codex turn in direct and group chats.
 
 Limix Bot 0.3.138
@@ -155,12 +153,12 @@ Limix Bot 0.3.137
 ## Tiếng Việt
 
 - Sau khi bot trả lời, gợi ý tin nhắn tiếp theo hiện bằng chữ mờ trong ô nhập trống. Nhấn Tab để chèn gợi ý, rồi chỉnh sửa trước khi gửi. Tính năng này thay thế nút Dùng văn bản vừa soạn.
-- Trong Bản mẫu → Nhập, chọn tệp Limix Skill/MCP offline và bấm Thêm bot để nhập một bot riêng. Lịch định kỳ được nhập ở trạng thái tạm dừng. Có thể nhập trực tiếp trong ứng dụng mà không cần chạy Python.
+- Trong **Bản mẫu → Nhập**, chọn tệp Limix Skill/MCP rồi bấm **Thêm bot** để nhập một bot riêng. Lịch định kỳ được nhập ở trạng thái tạm dừng.
 
 ## English
 
 - After the bot replies, a contextual follow-up appears as faint text in the empty composer. Press Tab to insert it and edit it before sending. This replaces Use this draft.
-- In Templates → Import, select the offline Limix Skill/MCP file and choose Add bot to import a standalone bot. Imported routines start paused. The app handles the import directly without Python.
+- In **Templates → Import**, select the Limix Skill/MCP file and choose **Add bot** to import a standalone bot. Imported routines start paused.
 
 Limix Bot 0.3.136
 
@@ -193,12 +191,12 @@ Limix Bot 0.3.134
 ## Tiếng Việt
 
 - Trong chat riêng, nhấn Tab hoặc bấm Dùng văn bản vừa soạn để đưa nội dung bot viết vào ô nhập và chỉnh sửa trước khi gửi.
-- Gemini (Antigravity) tạo lại tiến trình khi thông tin xác thực hoặc cấu hình MCP thay đổi, rồi khôi phục luồng với công cụ của lượt hiện tại.
+- Bot dùng Gemini (Antigravity) có thể tiếp tục cuộc trò chuyện sau khi bạn đổi cấu hình hoặc đăng nhập lại máy chủ MCP.
 
 ## English
 
 - In a direct chat, press Tab or click Use this draft to edit the bot's written response before sending it.
-- Gemini (Antigravity) starts a fresh process when MCP credentials or configuration change and resumes the thread with the current turn's tools.
+- Bots using Gemini (Antigravity) can resume the conversation after you change an MCP server’s settings or sign in again.
 
 Limix Bot 0.3.133
 
@@ -218,27 +216,25 @@ Limix Bot 0.3.131
 
 ## Tiếng Việt
 
-- Mở Kho plugin, Kết nối ứng dụng và Máy chủ MCP từ cùng một mục Plugin trên thanh bên. Biểu tượng Plugin có nét trắng trên nền xám đậm.
+- Mở Kho plugin, Kết nối ứng dụng và Máy chủ MCP từ mục **Plugin** trên thanh bên.
 - Mở Hồ sơ bot → Thư viện → Plugin của bot để gắn phiên bản đã cài, tắt riêng cho bot hoặc dùng thiết lập của nhóm.
 
 ## English
 
-- Open the plugin library, app connections and MCP servers from one Plugin entry in the sidebar. The Plugin icon has a white stroke on a dark neutral background.
+- Open the plugin library, app connections and MCP servers from **Plugin** in the sidebar.
 - Open a bot’s profile and go to Library → Bot plugins to attach an installed version, disable it for that bot or inherit the team setting.
 
 Limix Bot 0.3.130
 
 ## Tiếng Việt
 
-- Kho Plugin kết hợp hỗ trợ plugin cục bộ, Remote MCP và Hybrid. Soạn gói trong Plugin Studio, xem nội dung, duyệt và ghim phiên bản cho bot hoặc nhóm.
-- Khám phá Skills over MCP và kiểm tra SHA-256 trước khi nạp. Limix Bot hiển thị yêu cầu xác nhận MCP cần người dùng duyệt, kể cả ở chế độ Full Access.
-- Rust tăng tốc lấy mẫu tiến trình trên Windows và macOS, xử lý phản hồi văn bản lớn qua Tool Gateway và tra cứu lặp lại trong tài nguyên plugin.
+- Trong Kho Plugin, bạn có thể cài plugin cục bộ hoặc từ máy chủ MCP, rồi chọn phiên bản dùng cho từng bot hoặc nhóm.
+- Bạn có thể tìm kỹ năng từ máy chủ MCP. Các thao tác cần xác nhận vẫn hiển thị yêu cầu duyệt ở chế độ Full Access.
 
 ## English
 
-- The Hybrid Plugin Architecture library supports local, Remote MCP and hybrid plugins. Compose packages in Plugin Studio, inspect their content, approve and pin versions for bots or teams.
-- Discover Skills over MCP and verify SHA-256 before loading. Limix Bot presents MCP requests that require human confirmation, including in Full Access mode.
-- Rust accelerates process sampling on Windows and macOS, large text responses through Tool Gateway and repeated searches in plugin resources.
+- Install local or MCP plugins from the Plugin library and choose the version for each bot or team.
+- Find skills from MCP servers. Actions that require confirmation still ask for approval in Full Access mode.
 
 Limix Bot 0.3.129
 
