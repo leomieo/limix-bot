@@ -529,6 +529,8 @@ const bridge = {
   cloudSendPage: process.argv.includes("--omb-company-desktop=1") ? {
     notice: () => ipcRenderer.invoke("cloud-send:notice"),
     ...(isLocalPage ? {
+      importCloudCodexSession: () => ipcRenderer.invoke("cloud-send:import-codex-session"),
+      openCloudAgentSettings: () => ipcRenderer.invoke("cloud-send:open-agent-settings"),
       botSync: () => ipcRenderer.invoke("cloud-send:bot-sync"),
       setBotSync: enabled => ipcRenderer.invoke("cloud-send:set-bot-sync", enabled === true),
     } : {}),
@@ -552,10 +554,10 @@ const bridge = {
     // Which of this computer's bots move to My Cloud: asked on either page, and only from the person's click on My Cloud's.
     botMoveState: () => ipcRenderer.invoke("cloud-send:bot-move-state"),
     botChoices: () => ipcRenderer.invoke("cloud-send:bot-choices"),
-    moveBots: (ids, level) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:move-bots", Array.isArray(ids) ? ids.map(String) : [], ["bot", "chats", "full"].includes(level) ? level : "bot") : Promise.reject(new Error("Choose which bots move.")),
-    moveEverything: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:move-everything") : Promise.reject(new Error("Choose which bots move.")),
+    moveBots: (ids, level, includeCodex) => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("cloud-send:move-bots", Array.isArray(ids) ? ids.map(String) : [], ["bot", "chats", "full"].includes(level) ? level : "bot", isLocalPage && includeCodex === true) : Promise.reject(new Error("Choose which bots move.")),
+    moveEverything: includeCodex => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("cloud-send:move-everything", isLocalPage && includeCodex === true) : Promise.reject(new Error("Choose which bots move.")),
     botMoveRetry: () => ipcRenderer.invoke("cloud-send:bot-move-retry"),
     botMoveCancel: ids => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("cloud-send:bot-move-cancel", Array.isArray(ids) ? ids.map(String) : []) : Promise.reject(new Error("Choose which move stops.")),

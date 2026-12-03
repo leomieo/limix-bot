@@ -14,6 +14,7 @@ import { Card, Switch } from "./SettingsPrimitives";
 import { CloudCancelPlan, type CloudRenewalActions } from "./CloudCancelPlan";
 import { StagingMark } from "./cloud-buy/parts";
 import { CloudKeepHere } from "./CloudKeepHere";
+import { CloudAgentSettings } from "./CloudAgentTransfer";
 import { CloudSetupSteps } from "./CloudSetupSteps";
 import { useCloudSendNotice } from "./CloudSendStrip";
 import { OpenFilesButton } from "./OpenFilesButton";
@@ -369,6 +370,8 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
     {!onTeamPlan && machine?.accountLink && <Card title={t("cloudHome.accountLink")}>
       <a className="break-all text-[13px] text-accent hover:underline" href={machine.accountLink} target="_blank" rel="noopener noreferrer">{machine.accountLink}</a>
     </Card>}
+    {signed && !onTeamPlan && account?.account?.id && machine?.status === "ready" && machine.origin && !machine.unreachable && !machine.hold && window.ogb?.cloudSendPage &&
+      <CloudAgentSettings key={`agents-${account.account.id}`} bridge={window.ogb.cloudSendPage} />}
     {signed && !onTeamPlan && account?.account?.id && window.ogb?.cloudSendPage?.botSync && <LocalBotSync key={account.account.id} bridge={window.ogb.cloudSendPage} />}
     {signed && view.kind === "paid" && !onTeamPlan && cloudPhoneCard({ ready: machine?.status === "ready" && !machine.unreachable, busy, failed: phoneFailed, onUse: openOnPhone })}
     <CloudKeepHere bridge={window.ogb?.cloudSendPage} />

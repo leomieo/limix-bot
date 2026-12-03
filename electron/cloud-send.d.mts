@@ -127,9 +127,9 @@ export interface CloudSendPageBridge {
   /** The bots of this computer's a person can choose to move, asked on either page. */
   botChoices?(): Promise<{ bots: Array<{ id: string; name: string }> }>;
   /** Moves these bots to My Cloud; the others stay here and go on working. */
-  moveBots?(ids: string[], level?: MoveLevel): Promise<BotMoveState>;
+  moveBots?(ids: string[], level?: MoveLevel, includeCodex?: boolean): Promise<BotMoveState>;
   /** Moves everything to My Cloud: this computer's one-time move. */
-  moveEverything?(): Promise<BotMoveState>;
+  moveEverything?(includeCodex?: boolean): Promise<BotMoveState>;
   botMoveRetry?(): Promise<BotMoveView | null>;
   /** A move still copying carries this much from its next pass; refused once past copying. */
   botMoveLevel?(ids: string[], level: MoveLevel): Promise<BotMoveState>;
@@ -139,6 +139,8 @@ export interface CloudSendPageBridge {
   botMoveCancel?(ids: string[]): Promise<BotMoveState>;
   /** Shows My Cloud in this window. */
   openMyCloud?(): Promise<void>;
+  importCloudCodexSession?(): Promise<"imported" | "exists" | "cancelled">;
+  openCloudAgentSettings?(): Promise<void>;
   /** The switch "Keep this computer's bots on this computer"; absent from an older desktop. */
   keepHere?(): Promise<KeepHereState>;
   /** Turns it (a real click on My Cloud's page). */
@@ -155,7 +157,7 @@ export interface BotMoveStatus { id: string; name: string; phase: "moving" | "fa
 /** How much a chosen bots' move carries: the bot alone, with its text chats, or everything with attachments and files. */
 export type MoveLevel = "bot" | "chats" | "full";
 
-export interface BotMoveState { available: boolean; moving: string[]; moves?: BotMoveStatus[]; blocked?: BotMoveBlock }
+export interface BotMoveState { available: boolean; cancelled?: boolean; moving: string[]; moves?: BotMoveStatus[]; blocked?: BotMoveBlock }
 
 /** The switch "Keep this computer's bots on this computer" (one-home-main.mjs). `shown`: this person has a Cloud of their
  * own the move applies to; `moved`: this computer's bots live on My Cloud, so turning it on brings them home; `coming`:

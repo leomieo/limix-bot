@@ -38,6 +38,18 @@ it("shows the verified My Cloud account link and removes it on sign-out", async 
   push({ status: "signed-out" });
   expect(render().html).not.toContain(accountLink);
 });
+it("offers agent setup for an available personal Cloud and removes it when the destination changes", async () => {
+  Object.assign(window.ogb!, { cloudSendPage: { importCloudCodexSession: vi.fn(), openCloudAgentSettings: vi.fn() } });
+  const machine = { status: "ready" as const, origin: "https://home.example.test" };
+  await ready({ ...free, machine });
+  expect(render().html).toContain("AI accounts on My Cloud");
+  push({ ...free, machine: { ...machine, hold: { until: Date.now() + 60_000 } } });
+  expect(render().html).not.toContain("AI accounts on My Cloud");
+  push({ ...free, machine: { status: "provisioning" } });
+  expect(render().html).not.toContain("AI accounts on My Cloud");
+  push({ status: "signed-out" });
+  expect(render().html).not.toContain("AI accounts on My Cloud");
+});
 it("loads optional account state without enrollment/network and delegates sign-in without arguments", async () => {
   await ready(); expect(bridge.begin).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
   expect(render().html).toContain("Free local use"); expect(render().html).toContain("separate from organization sign-in");

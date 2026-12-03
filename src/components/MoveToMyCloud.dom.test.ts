@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activeLocale, loadLocale, setLocale } from "@/lib/i18n";
+import { CloudAgentSettings } from "./CloudAgentTransfer";
 
 const fixture = vi.hoisted(() => ({ bots: [] as Array<{ id: string; name: string }> }));
 import { BotMoveLine, MoveChooser, MovedToMyCloudRow, useMoveToMyCloud } from "./MoveToMyCloud";
@@ -52,6 +53,74 @@ it("Move everything is one press, and closes the dialog", async () => {
   await click(q("[data-move-everything]"));
   expect(page.moveEverything).toHaveBeenCalledTimes(1);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+function enableAgentTransfer() {
+  const transfer = {
+    ...page,
+    moveBots: vi.fn(async (_ids: string[], _level: string, _withCodex?: boolean) => ({ available: true, moving: [], cancelled: false })),
+    moveEverything: vi.fn(async (_withCodex?: boolean) => ({ available: true, moving: [], cancelled: false })),
+    importCloudCodexSession: vi.fn(async (): Promise<"imported" | "exists" | "cancelled"> => "imported"),
+    openCloudAgentSettings: vi.fn(async () => {}),
+  };
+  window.ogb = { cloudSendPage: transfer } as never;
+  return transfer;
+}
+
+it("offers a Codex session only on a capable desktop and only with consent at submission", async () => {
+  await render(named(2));
+  expect(q("[data-move-codex]")).toBeNull();
+  const transfer = enableAgentTransfer();
+  await render(named(2));
+  const option = q("[data-move-codex]") as HTMLInputElement;
+  expect(option.checked).toBe(false);
+  await click(option);
+  expect(transfer.importCloudCodexSession).not.toHaveBeenCalled();
+  expect(q("[data-move-chooser]")!.textContent).toContain("auth.json");
+  transfer.moveEverything.mockResolvedValueOnce({ available: true, moving: [], cancelled: true });
+  await click(q("[data-move-everything]"));
+  expect(transfer.moveEverything).toHaveBeenCalledWith(true);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(q('[role="alert"]')!.textContent).toContain("cancelled");
+  await click(q('[data-move-bot="b1"]'));
+  await click(q("[data-move-chosen]"));
+  expect(transfer.moveBots).toHaveBeenCalledWith(["b1"], "bot", true);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("keeps the single-bot confirmation on import refusal and can retry the move without the session", async () => {
+  const transfer = enableAgentTransfer();
+  await menu({ id: "ada", name: "Ada" });
+  await click(q("[data-item]"));
+  const option = q("[data-move-codex]") as HTMLInputElement;
+  await click(option);
+  transfer.moveBots.mockRejectedValueOnce(new Error("This Cloud has a different Codex sign-in."));
+  const confirm = () => all("button").find(button => button.textContent === "Move") ?? null;
+  await click(confirm());
+  expect(transfer.moveBots).toHaveBeenCalledWith(["ada"], "bot", true);
+  expect(q('[data-bot-move-confirm] [role="alert"]')!.textContent).toContain("different Codex");
+  await click(option);
+  await click(confirm());
+  expect(transfer.moveBots).toHaveBeenLastCalledWith(["ada"], "bot");
+  expect(q("[data-bot-move-confirm]")).toBeNull();
+});
+
+it("supports agents for bots already on Cloud without submitting another move", async () => {
+  const bridge = enableAgentTransfer();
+  await act(async () => root.render(createElement(CloudAgentSettings, { bridge: window.ogb!.cloudSendPage! })));
+  const action = (name: string) => all("button").find(button => button.textContent === name) ?? null;
+  bridge.importCloudCodexSession.mockResolvedValueOnce("cancelled");
+  await click(action("Choose Codex sign-in file…"));
+  expect(q('[role="status"]')).toBeNull();
+  await click(action("Choose Codex sign-in file…"));
+  expect(q('[role="status"]')!.textContent).toContain("was imported");
+  bridge.importCloudCodexSession.mockResolvedValueOnce("exists");
+  await click(action("Choose Codex sign-in file…"));
+  expect(q('[role="status"]')!.textContent).toContain("already has");
+  await click(action("Open AI settings on Cloud"));
+  expect(bridge.openCloudAgentSettings).toHaveBeenCalledOnce();
+  expect(bridge.moveBots).not.toHaveBeenCalled();
+  expect(bridge.moveEverything).not.toHaveBeenCalled();
 });
 
 it("moves only the bots ticked, and says how many", async () => {

@@ -30,6 +30,8 @@ export function installOneHome(deps: Omit<SendDeps, "local" | "move" | "moveSess
   lend?(projects: string[]): Promise<unknown>;
   phone?: { paired(): boolean; stop(): Promise<void>; start(): Promise<void> };
   openHome?(): void;
+  pickCodexFile?(origin: string): Promise<string | null>;
+  openAgentSettings?(): Promise<unknown>;
   openLocal?(): void;
   restart?(): void;
   version?: string;

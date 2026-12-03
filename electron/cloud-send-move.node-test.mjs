@@ -118,6 +118,47 @@ test("a move carries everything: what was once kept here goes, what was removed 
   assert.deepEqual(sending.opened, [null]);
 });
 
+test("a personal move preserves a subscription bot's selected model when the Cloud catalog is not ready", async () => {
+  const modelSelection = { instanceId: "chatgpt", model: "fixture-cloud-model", effort: "high" };
+  const created = [], patched = [];
+  const moving = sides({
+    here: [bot("orion", { model: "choice" })], bots: { orion: { modelSelection } },
+    onCall(method, route, body) {
+      if (route === "/api/bots" && method === "POST") created.push(body);
+      if (route === "/api/bots/orion" && method === "PATCH" && body.modelSelection) patched.push(body);
+      if (body?.modelSelection && body.requireAvailableModel) return reply(400, { error: "model not offered yet" });
+    },
+  });
+  const { result } = await createCloudSend(moving.deps).send({ reason: "move" });
+  assert.deepEqual(result.failed, []);
+  assert.deepEqual(created.map((entry) => entry.modelSelection), [modelSelection]);
+  assert.deepEqual(patched.map((entry) => entry.modelSelection), [modelSelection]);
+  assert.equal(result.notes.some((note) => note.kind === "model"), false);
+});
+
+test("only a requested personal move carries AI preferences, including when moving selected bots", async () => {
+  const route = "/api/config/move-preferences";
+  const preferences = { everyBotRules: "Prefer concise answers." };
+  const posts = [];
+  const moving = sides({ onCall(method, path, body) {
+    if (method === "POST" && path === route) {
+      posts.push(body);
+      return reply(404, { error: "not found" });
+    }
+  } });
+  const otherLocal = moving.deps.local;
+  moving.deps.local = (path, init) => path === route
+    ? Promise.resolve(json({ v: 1, preferences }))
+    : otherLocal(path.replace(/([?&])scope=selected$/, ""), init);
+  const sender = createCloudSend(moving.deps);
+  await sender.send({ reason: "sync", syncBots: true });
+  await sender.send({ reason: "button" });
+  assert.deepEqual(posts, []);
+  const { result } = await sender.send({ reason: "move", scope: "selected", level: "bot" });
+  assert.deepEqual(posts, [preferences]);
+  assert.equal(result.failed.some((issue) => issue.kind === "setting" && issue.error.includes("Update")), true);
+});
+
 test("a move goes only to a Cloud that says it takes one, and touches nothing on one that doesn't", async () => {
   const old = sides({ here: [bot("ember", { soul: "s1" })], bots: { ember: { soul: "s1" } }, takesMove: false });
   await assert.rejects(createCloudSend(old.deps).send({ reason: "move" }), /^CloudSendError: My Cloud is updating\. Your bots move there by themselves when it's done\.$/u);

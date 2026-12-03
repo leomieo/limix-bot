@@ -102,6 +102,8 @@ export function botPatch(bot, parts) {
   return body;
 }
 
+const personalAgentInstances = new Set(["chatgpt", "codex", "claude", "grok"]);
+
 const outcomeOf = (value) => record(value) && Number.isSafeInteger(value.at) && record(value.result) ? value : null;
 const COUNTED = ["bots", "updatedBots", "skills", "logins", "settings"];
 /** What reached My Cloud from this computer, all sends together. */
@@ -413,7 +415,10 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
         await assertTakesMove(session);
         // A bot moving into a team carries nothing of the person's: their apps and keys stay.
         // A sign-in that refreshes itself stays with the bots that stay: only one place can hold it.
-        if (!team) computer = await moveConnections(origin, session, result, job.final && !job.scope);
+        if (!team) {
+          computer = await moveConnections(origin, session, result, job.final && !job.scope);
+          await movePreferences(session, result);
+        }
       }
       settleCreating(origin, theirs);
       const planned = plan(origin, mine, theirs, force, { everything: move });
@@ -477,6 +482,25 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   async function movedBots(ctx) {
     const bots = await localBots(ctx);
     return [...ctx.cloudBots].filter((id) => bots.has(id) && ctx.localItems.has(itemKey.bot(id))).map((id) => ({ id, name: bots.get(id).name }));
+  }
+
+  async function movePreferences(session, result) {
+    const route = "/api/config/move-preferences";
+    try {
+      const localResponse = await local(route);
+      if (localResponse.status === 404) return;
+      if (!localResponse.ok) throw new Error(t("native.cloud.stayed.settings"));
+      const source = await localResponse.json();
+      if (!record(source.preferences) || !Object.keys(source.preferences).length) return;
+      const preferences = pick(source.preferences, ["defaultModelSelection", "everyBotRules", "newBots"]);
+      const answer = await session.call("POST", route, preferences);
+      if (answer.status === 404) throw new Error(t("native.home.updateServer", { name: "My Cloud" }));
+      if (!answer.ok || answer.body?.v !== 1 || !Array.isArray(answer.body.saved)) throw refusedError("refused", answer, t("native.cloud.stayed.settings"));
+      result.settings.push(...answer.body.saved.filter((field) => Object.hasOwn(preferences, field)));
+      if (answer.body.modelUnavailable) throw new Error(t("engineSetup.noReason"));
+    } catch (error) {
+      result.failed.push({ key: "setting:preferences", kind: "setting", label: "Limix Bot", error: sentence(error?.message) ?? t("native.cloud.stayed.settings") });
+    }
   }
 
   /** This computer's apps and keys, MCP servers, mailboxes and connected apps, over the move's session. A sign-in that
@@ -732,10 +756,15 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
 
   async function patchBot(ctx, bot, parts) {
     const refused = {};
-    const whole = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, botPatch(bot, parts));
+    const fields = (asked) => {
+      const body = botPatch(bot, asked);
+      if (ctx.move && !team && personalAgentInstances.has(body.modelSelection?.instanceId)) delete body.requireAvailableModel;
+      return body;
+    };
+    const whole = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, fields(parts));
     if (whole.ok) return refused;
     for (const part of parts) {
-      const body = botPatch(bot, [part]);
+      const body = fields([part]);
       if (!Object.keys(body).length) continue;
       const one = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, body);
       if (!one.ok) refused[part] = refusal(one, "My Cloud refused this setting.");
@@ -775,9 +804,10 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     // Kept before asking: a send cut short while My Cloud makes the bot still knows the bot is its own (settleCreating).
     entry(ctx.origin).creating[row.key] = true;
     persist();
-    let created = await ctx.session.call("POST", "/api/bots", { ...base, ...(model ? { modelSelection: model, requireAvailableModel: true } : {}) });
+    const keepAgent = ctx.move && !team && personalAgentInstances.has(model?.instanceId);
+    let created = await ctx.session.call("POST", "/api/bots", { ...base, ...(model ? { modelSelection: model, requireAvailableModel: !keepAgent } : {}) });
     let modelKept = Boolean(model) && created.ok;
-    if (!created.ok && model && created.status === 400) {
+    if (!created.ok && model && !keepAgent && created.status === 400) {
       created = await ctx.session.call("POST", "/api/bots", base);
       modelKept = false;
     }
