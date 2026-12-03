@@ -35,7 +35,8 @@ function failingWhy(line: AccountMoveLine, unanswered: string | null): string {
 /** The move's rows at the top of the account menu. Failed: Try again, with why written under it (and in its tooltip),
  * and a spinner while it runs. On its way: one row, the progress in its tooltip. Done: what arrived, the
  * phone to pair, and Got it, which closes it for good. A row that does not retry opens My Cloud in Settings. */
-export function moveMenuItems(line: AccountMoveLine | null, { retrying = false, unanswered = null, onOpen, onRetry, onPairPhone, onClose }: {
+export function moveMenuItems(line: AccountMoveLine | null, { retrying = false, unanswered = null, sendingLabel, onOpen, onRetry, onPairPhone, onClose }: {
+  sendingLabel?: string;
   retrying?: boolean;
   unanswered?: string | null;
   onOpen: () => void;
@@ -59,7 +60,7 @@ export function moveMenuItems(line: AccountMoveLine | null, { retrying = false, 
       onSelect: onRetry,
     }];
   }
-  if (line.kind === "sending") return [{ key: "cloud-move", label: accountMoveWords("sending", line.place)!, title: line.text, icon: <Loader2 size={16} className="animate-spin" />, onSelect: onOpen }];
+  if (line.kind === "sending") return [{ key: "cloud-move", label: sendingLabel ?? accountMoveWords("sending", line.place)!, title: line.text, icon: <Loader2 size={16} className="animate-spin" />, onSelect: onOpen }];
   return [
     { key: "cloud-move", label: line.text, ...(line.extra.length ? { note: line.extra.join(" ") } : {}), wrap: true, icon: <CloudCheck size={16} />, onSelect: onOpen },
     ...(line.phone && onPairPhone ? [{ key: "cloud-move-phone", label: t("cloudSend.move.phone"), icon: <Smartphone size={16} />, onSelect: onPairPhone }] : []),
@@ -106,19 +107,22 @@ function useMove(cloudHome: boolean) {
       .catch((cause: unknown) => { store.set({ retrying: false, unanswered: ipcErrorText(cause) ?? failingPlain(line.place) }); });
   };
   const close = () => { void bridge.dismiss(MOVE_LINE).then(setNotice).catch(() => {}); };
-  return { line, retrying, unanswered, retry, close };
+  const sendingLabel = line.kind === "sending" && (notice.move?.phase === "keeping" ? t("cloudSend.move.keeping") :
+    cloudHome && !line.place ? t("cloudSend.move.bringing") : undefined);
+  return { line, retrying, unanswered, retry, close, ...(sendingLabel ? { sendingLabel } : {}) };
 }
 
 /** The move as the account menu shows it: its kind and its rows, with the move's own Try again and close. */
 export function useAccountMove(cloudHome: boolean, { onOpen, onPairPhone }: { onOpen: () => void; onPairPhone?: () => void }): {
   kind: AccountMoveKind | null;
   items: SidebarMenuItem[];
+  sendingLabel?: string;
   place?: string;
 } {
   const move = useMove(cloudHome);
   if (!move) return { kind: null, items: [] };
   const { line, retrying, unanswered, retry, close } = move;
-  return { kind: line.kind, items: moveMenuItems(line, { retrying, unanswered, onOpen, onRetry: retry, onPairPhone, onClose: close }), ...(line.place ? { place: line.place } : {}) };
+  return { kind: line.kind, items: moveMenuItems(line, { sendingLabel: move.sendingLabel, retrying, unanswered, onOpen, onRetry: retry, onPairPhone, onClose: close }), ...(line.place ? { place: line.place } : {}), ...(move.sendingLabel ? { sendingLabel: move.sendingLabel } : {}) };
 }
 
 /** The line's Try again: what it runs, whether it is running, and why the move failed. */
@@ -129,18 +133,18 @@ export interface AccountMoveRetry {
 }
 
 /** The move as Simple's line above the account shows it: its kind, and Try again while the failing move allows one. */
-export function useAccountMoveLine(cloudHome: boolean): { kind: AccountMoveKind | null; retry: AccountMoveRetry | null; place?: string } {
+export function useAccountMoveLine(cloudHome: boolean): { kind: AccountMoveKind | null; retry: AccountMoveRetry | null; place?: string; sendingLabel?: string } {
   const move = useMove(cloudHome);
   if (!move) return { kind: null, retry: null };
   const { line, retrying, unanswered, retry } = move;
-  return { kind: line.kind, retry: line.kind === "failed" && line.retry ? { onRetry: retry, retrying, why: failingWhy(line, unanswered) } : null, ...(line.place ? { place: line.place } : {}) };
+  return { kind: line.kind, retry: line.kind === "failed" && line.retry ? { onRetry: retry, retrying, why: failingWhy(line, unanswered) } : null, ...(line.place ? { place: line.place } : {}), ...(move.sendingLabel ? { sendingLabel: move.sendingLabel } : {}) };
 }
 
 /** The account's line for the move: amber while it needs the person, quiet while it goes, nothing otherwise. With
  * `onOpen` its words are a button that opens the account menu, followed by Try again when `retry` allows one, and why it
  * failed written out under them; without, words inside a trigger. The words shorten before Try again does. */
-export function AccountMoveStatus({ kind, place, retry = null, onOpen, className }: { kind: AccountMoveKind | null; place?: string; retry?: AccountMoveRetry | null; onOpen?: () => void; className?: string }) {
-  const words = accountMoveWords(kind, place);
+export function AccountMoveStatus({ kind, place, sendingLabel, retry = null, onOpen, className }: { kind: AccountMoveKind | null; place?: string; sendingLabel?: string; retry?: AccountMoveRetry | null; onOpen?: () => void; className?: string }) {
+  const words = sendingLabel ?? accountMoveWords(kind, place);
   if (!words) return null;
   const Icon = kind === "failed" ? CloudAlert : CloudUpload;
   const look = cn("flex min-w-0 items-center gap-1.5 text-start text-[12px] leading-4", kind === "failed" ? "font-medium text-warning" : "text-ink-secondary");

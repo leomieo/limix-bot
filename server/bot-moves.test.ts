@@ -109,22 +109,23 @@ describe("a bot moving from this computer to My Cloud", () => {
     const routines = [{ id: "brief", botId: "scout", enabled: true }];
     const removed: string[] = [];
     const moves = createBotMoves({
-      store: { bot: (id) => (bots.get(id) as unknown as BotRecord) ?? null, patchBot: (id, patch) => Object.assign(bots.get(id)!, patch) as unknown as BotRecord, groups,
-        patchGroup: (id, patch) => Object.assign(groups.find((group) => group.id === id)!, patch) },
+      store: { bot: (id) => (bots.get(id) as unknown as BotRecord) ?? null, patchBot: (id, patch) => Object.assign(bots.get(id)!, patch) as unknown as BotRecord },
       routines: () => ({ listRoutines: () => routines as never, update: (id: string, patch: { enabled?: boolean }) => Object.assign(routines.find((routine) => routine.id === id)!, patch) as never, removeForBot: (botId: string) => { removed.push(botId); } }),
       webhooks: () => null, appEvents: () => null, waits: () => null, busy: () => false,
     });
     return { moves, bots, groups, routines, removed };
   }
 
-  it("keeps its routines here, off, leaves a room some of whose bots stay, and keeps a room all of whose bots left", async () => {
+  it("keeps a usable bot in its local rooms after a personal Cloud transfer, including a retried completion", async () => {
     const { moves, bots, groups, routines, removed } = here();
     await moves.hold("scout", MY_CLOUD);
     moves.moved("scout", MY_CLOUD);
     expect(removed, "My Cloud ending brings it back with them").toEqual([]);
     expect(routines[0]!.enabled).toBe(false);
-    expect(bots.get("scout")).toMatchObject({ hidden: true, movedTo: { state: "moved" } });
-    expect(groups.find((group) => group.id === "both")!.memberIds, "the room goes on here without it").toEqual(["pip"]);
+    expect(bots.get("scout")).toMatchObject({ hidden: false, movedTo: undefined });
+    expect(() => assertBotHere(bots.get("scout") as never)).not.toThrow();
+    expect(moves.moved("scout", MY_CLOUD)).toMatchObject({ movedTo: { state: "moved" } });
+    expect(groups.find((group) => group.id === "both")!.memberIds).toEqual(["scout", "pip"]);
     expect(groups.find((group) => group.id === "alone")!.memberIds, "only the helper every place has is left").toEqual(["scout", "maus"]);
   });
 

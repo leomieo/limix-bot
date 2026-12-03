@@ -114,7 +114,7 @@ export function parseJournal(value) {
 }
 
 /** Home is My Cloud by this journal: its switch happened, and its bots are not on their way back here. */
-export const awayIn = (journal) => AWAY.has(journal?.phase ?? "");
+export const awayIn = (journal) => !journal?.localRetained && AWAY.has(journal?.phase ?? "");
 
 /** This computer's bots are on their way home and past turning back: their automations stopped on My Cloud, or this
  * computer opened again. */
@@ -247,7 +247,7 @@ export function createOneHome(deps) {
   function phaseView() {
     const journal = read();
     if (!journal || journal.paused || (journal.told && journal.phase !== "keeping")) return null;
-    if (journal.phase === "done") return { phase: "done", ...(Number.isSafeInteger(journal.doneAt) ? { at: journal.doneAt } : {}), ...(journal.counts ? { counts: journal.counts } : {}), phone: journal.phone === true, held: journal.held ?? [],
+    if (journal.phase === "done") return { phase: "done", ...(journal.localRetained ? { localRetained: true } : {}), ...(Number.isSafeInteger(journal.doneAt) ? { at: journal.doneAt } : {}), ...(journal.counts ? { counts: journal.counts } : {}), phone: journal.phone === true, held: journal.held ?? [],
       ...(journal.left?.length ? { left: journal.left } : {}), ...(journal.stayed?.length ? { stayed: journal.stayed } : {}) };
     if (journal.phase === "keeping") return { phase: "keeping", ...(journal.updating ? { updating: true } : {}) };
     if (journal.phase === "home-again" || journal.phase === "back") {
@@ -446,10 +446,14 @@ export function createOneHome(deps) {
     const left = [...notCarried(sent, true), ...(Array.isArray(journal.stuck) ? journal.stuck : [])];
     const stayed = (sent?.whole?.result?.notes ?? []).filter((note) => note?.kind === "stayed" && typeof note.connection === "string").slice(0, NAMED_MAX)
       .map((note) => ({ name: note.connection, ...(typeof note.needs === "string" ? { needs: note.needs } : {}) }));
-    const done = write({ ...journal, phase: "done", switched, doneAt: now(), version: deps.version ?? null, phone: deps.phone?.paired() === true, held, ...(left.length ? { left } : {}), ...(stayed.length ? { stayed } : {}),
+    const done = write({ ...journal, phase: "done", ...(deps.retainLocalCopy ? { retainLocal: true } : {}), switched, doneAt: now(), version: deps.version ?? null, phone: deps.phone?.paired() === true, held, ...(left.length ? { left } : {}), ...(stayed.length ? { stayed } : {}),
       error: undefined, errorKey: undefined, errorParams: undefined, failingSince: undefined, retryAt: undefined, tries: undefined, failure: undefined, frozenTries: undefined, gapKey: undefined, gaps: undefined, stuck: undefined });
-    await settle(done);
-    deps.openHome?.();
+    if (deps.retainLocalCopy) {
+      await retain(done);
+    } else {
+      await settle(done);
+      deps.openHome?.();
+    }
     return null;
   }
 
@@ -475,6 +479,21 @@ export function createOneHome(deps) {
     return next;
   }
 
+  async function retain(journal) {
+    if (journal.localRetained) return settle(journal);
+    try {
+      const marker = await deps.local.marker();
+      if (marker.frozen) {
+        const cloud = deps.cloud();
+        if (marker.place || !marker.cloud || (marker.cloud !== journal.cloud.origin && !(cloud && sameCloud(cloud, { origin: marker.cloud })))) return;
+        await deps.local.unfreeze({ automations: "off" });
+      }
+      await settle(write({ ...journal, localRetained: true }));
+    } catch {
+      later(MINUTE);
+    }
+  }
+
   /** Home is My Cloud: tops up what a newer app learned to move, deletes this computer's copy once it is old enough and
    * My Cloud was paid for, and comes home if My Cloud ends. */
   async function steady(journal, cloud, waiting) {
@@ -485,11 +504,11 @@ export function createOneHome(deps) {
       try { await deps.send.move({ final: true }); next = write({ ...next, version: deps.version, retryAt: undefined }); }
       catch (error) { log(`one home: the top-up waits (${error?.message ?? error})`); next = write({ ...next, retryAt: now() + HOUR }); }
     }
-    if (!next.forgot && cloud?.paid && now() - next.doneAt >= KEPT_MS && deps.local.forget) {
+    if (!deps.retainLocalCopy && !next.forgot && cloud?.paid && now() - next.doneAt >= KEPT_MS && deps.local.forget) {
       try { await deps.local.forget(); next = write({ ...next, forgot: true }); }
       catch (error) { log(`one home: this computer's copy is deleted later (${error?.message ?? error})`); }
     }
-    if (!next.forgot) later(next.doneAt + KEPT_MS - now());
+    if (!next.forgot && deps.local.forget) later(next.doneAt + KEPT_MS - now());
     return null;
   }
 
@@ -714,6 +733,17 @@ export function createOneHome(deps) {
       // Another account's Cloud never moves this computer's copy, nor lifts its freeze once the move is done.
       if (FROZEN.has(journal.phase)) await failed(journal, tagged("Another Limix Bot Cloud account signed in.", "other_account"), true);
       await deps.release?.();
+      return;
+    }
+    if (deps.retainLocalCopy && journal?.phase === "done" && journal.retainLocal && !journal.forgot) {
+      if (!journal.localRetained) { await retain(journal); return; }
+      if (cloud?.ended || (cloud?.verified && cloud.origin && anotherCloud(cloud, journal.cloud))) {
+        deps.keep?.write({ v: 1, on: true, at: now() });
+        write({ ...journal, phase: "back", endedAt: now(), told: true });
+      } else if (kept()) {
+        deps.journal.write(null);
+        publish();
+      } else { await settle(journal, cloud); }
       return;
     }
     if (await goneHome(journal, said)) return;

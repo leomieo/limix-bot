@@ -248,6 +248,22 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
   };
   const approved = (id: string, sha256: string) => state.installed.find(p => p.id === id && p.sha256 === sha256)?.manifest;
   return { route,
+    builtinActive(bot: Bot, pin: { id: string; sha256: string }) {
+      return active(bot, []).some(row => row.id === pin.id && row.sha256 === pin.sha256);
+    },
+    configureBuiltin(bot: Bot, revision: ReturnType<typeof reviewManifest>, enabled: boolean, actor: string) {
+      const current = state.installed.find(row => row.id === revision.id && row.sha256 === revision.sha256);
+      if (!current && !enabled) return;
+      if (current?.bots[bot.id] === enabled) return;
+      const { warnings: _warnings, ...pack } = revision;
+      const row = current ?? { ...pack, instructions: "", teams: [], bots: {} };
+      const selected = { ...row, bots: { ...row.bots, [bot.id]: enabled } };
+      const installed = state.installed.filter(p => p !== current).map(p => enabled && p.id === row.id
+        ? { ...p, bots: { ...p.bots, [bot.id]: false } } : p);
+      const events = current ? [] : [audit("install", row, actor)];
+      save({ ...state, installed: [...installed, selected], pending: state.pending.filter(p => p.sha256 !== row.sha256) },
+        [...events, audit("assign", row, actor, "bot:" + bot.id, enabled)]);
+    },
     getApproved(id: string, sha256: string) {
       const m = approved(id, sha256);
       return m && !m.source ? m : null;

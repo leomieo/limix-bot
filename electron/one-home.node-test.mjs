@@ -14,7 +14,7 @@ const reply = (status, body = {}) => ({ ok: status < 400, status, body });
  * the clock and its timers. `relaunch()` makes a new one-home over the same journal and server, as the app does after a
  * crash.
  */
-function world({ cloud = {}, switches = { "routine:r1": true, "routine:r2": false, "webhook:w1": true, "call:c1": true }, checks = [], moves = [], busy = [] } = {}) {
+function world({ retainLocalCopy = false, cloud = {}, switches = { "routine:r1": true, "routine:r2": false, "webhook:w1": true, "call:c1": true }, checks = [], moves = [], busy = [] } = {}) {
   let journal = null, clock = 1_000_000, typedAt = 0;
   const timers = [];
   const w = {
@@ -34,6 +34,7 @@ function world({ cloud = {}, switches = { "routine:r1": true, "routine:r2": fals
     },
     make() {
       return createOneHome({
+        retainLocalCopy,
         journal: { read: () => structuredClone(journal), write: (value) => { journal = structuredClone(value); } },
         cloud: () => (w.cloud ? { ...w.cloud } : null),
         send: {
@@ -57,7 +58,8 @@ function world({ cloud = {}, switches = { "routine:r1": true, "routine:r2": fals
             w.server.frozen = true;
             return { frozen: true };
           },
-          async unfreeze() { if (w.server.frozen) w.server.unfreezes++; w.server.frozen = false; },
+          marker: async () => ({ frozen: w.server.frozen, cloud: CLOUD }),
+          async unfreeze(options) { w.thawOptions = options; if (w.server.frozen) w.server.unfreezes++; w.server.frozen = false; },
           frozen: async () => w.server.frozen,
           async json(route) {
             if (route === "/api/cloud-connections") return { computer: { label: "MacBook Air" } };
@@ -122,7 +124,7 @@ test("a new buyer's move runs every phase and ends with home on My Cloud, this c
 
 test("a Cloud too old to take a move says My Cloud is updating, never that the move fails, and the move starts once it has", async () => {
   // Seen in the real app on Oct 22: a new app with a Cloud still on the older image, and the line said "Moving your bots to
-  // My Cloud…" for good.
+  // My Cloudâ€¦" for good.
   const outdated = () => Object.assign(new Error("My Cloud is updating. Your bots move there by themselves when it's done."), { code: "outdated" });
   const w = world({ moves: [outdated(), outdated(), new Error("My Cloud did not answer.")] });
   await w.home.kick();
@@ -549,4 +551,18 @@ test("turning the switch back while the bots are on their way home is refused in
   assert.throws(() => home().keep(false), { message: "This computer's bots are on their way back. Try again once they're here." });
   const { t } = nativeText.createNativeText({ saved: "pt-br" });
   assert.throws(() => home(t).keep(false), { message: "Os bots deste computador estão voltando. Tente novamente quando eles chegarem." });
+});
+
+test("personal Cloud keeps the local profile and only thaws it after handing off automations", async () => {
+  const w = world({ retainLocalCopy: true, cloud: { paid: true } });
+  await w.home.kick();
+  assert.equal(w.journal.localRetained, true);
+  assert.equal(w.server.frozen, false);
+  assert.deepEqual(w.thawOptions, { automations: "off" });
+  w.advance(KEPT_MS + 1);
+  w.relaunch();
+  await w.home.kick();
+  assert.equal(w.server.forgot, 0);
+  assert.equal(w.server.freezes, 1);
+  w.home.close();
 });

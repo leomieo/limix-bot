@@ -32,6 +32,8 @@ const OPEN_CONVERSATION = /^\/api\/(?:bots|groups)\/[\w-]+\/tasks\/(?!delete$)[\
 export function levelNeeded(method: string, path: string): Exclude<BotAccessLevel, "none"> | null {
   const verb = method.toUpperCase();
   if (verb === "GET" || verb === "HEAD") return "view";
+  const knowledge = /^\/api\/bots\/[\w-]+\/knowledge\/([a-z_]+)$/.exec(path);
+  if (knowledge && verb === "POST") return /^(list|read|search|list_sources|history|backlinks|graph|get_stats|memory_recall|memory_consolidate|export|archive|jobs)$/.test(knowledge[1]!) ? "view" : "edit";
   if (/^\/api\/bots\/[\w-]+$/.test(path)) return null;
   if (/^\/api\/bots\/[\w-]+\/(?:access|bot-api(?:\/new-key)?)$/.test(path)) return "edit";
   if (/^\/api\/routines\/[\w-]+$/.test(path)) return null;

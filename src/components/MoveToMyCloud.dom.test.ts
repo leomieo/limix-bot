@@ -168,12 +168,19 @@ it("says why when the move could not start, and stays open", async () => {
   expect(onClose).not.toHaveBeenCalled();
 });
 
-function Menu({ bot }: { bot: Record<string, unknown> }) {
-  const move = useMoveToMyCloud();
+function Menu({ bot, localPage = true }: { bot: Record<string, unknown>; localPage?: boolean }) {
+  const move = useMoveToMyCloud(localPage);
   const item = (_icon: unknown, label: string, onClick?: () => void, opts?: {disabled?: boolean;hint?:string}) => createElement("button", { key: label, "data-item": "", onClick, disabled:opts?.disabled, title:opts?.hint }, label);
   return createElement("div", null, ...move.items(bot as never, item as never), move.dialog);
 }
 const menu = async (bot: Record<string, unknown>) => { await act(async () => root.render(createElement(Menu, { bot }))); await act(async () => {}); };
+
+it("does not offer a transfer on the destination even with an older desktop bridge", async () => {
+  page.botMoveState.mockClear();
+  await act(async () => root.render(createElement(Menu, { bot: { id: "ada", name: "Ada" }, localPage: false })));
+  expect(q("[data-item]")).toBeNull();
+  expect(page.botMoveState).not.toHaveBeenCalled();
+});
 
 it("a bot's menu offers Move to My Cloud, and it goes after one confirm", async () => {
   await menu({ id: "ada", name: "Ada" });

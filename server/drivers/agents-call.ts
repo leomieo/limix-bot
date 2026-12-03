@@ -216,6 +216,13 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   const member = agentsCallMember(name, args);
   const { botId: BOT_ID, threadId: THREAD_ID } = context;
   const { api, apiResponse } = context.client;
+  if (name.startsWith("knowledge_")) {
+    const result = await apiResponse("/api/internal/knowledge/" + name.slice("knowledge_".length), { method: "POST", body: JSON.stringify(args) });
+    if (!result.ok) return { text: String(result.body.error ?? "Knowledge request failed."), isError: true };
+    const text = JSON.stringify(result.body);
+    const data = text.length <= 16_000 ? result.body : { truncated: true, excerpt: text.slice(0, 15_000), hint: "Narrow the search, reduce the limit or request one document." };
+    return { text: JSON.stringify(data), passthrough: { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data } };
+  }
   if (name === "vm_exec") {
     const { ok, body } = await apiResponse("/api/internal/vm-exec", {
       method: "POST",

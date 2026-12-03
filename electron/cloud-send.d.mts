@@ -157,7 +157,7 @@ export interface BotMoveStatus { id: string; name: string; phase: "moving" | "fa
 /** How much a chosen bots' move carries: the bot alone, with its text chats, or everything with attachments and files. */
 export type MoveLevel = "bot" | "chats" | "full";
 
-export interface BotMoveState { available: boolean; cancelled?: boolean; moving: string[]; moves?: BotMoveStatus[]; blocked?: BotMoveBlock }
+export interface BotMoveState { available: boolean; cancelled?: boolean; copied?: string[]; moving: string[]; moves?: BotMoveStatus[]; blocked?: BotMoveBlock }
 
 /** The switch "Keep this computer's bots on this computer" (one-home-main.mjs). `shown`: this person has a Cloud of their
  * own the move applies to; `moved`: this computer's bots live on My Cloud, so turning it on brings them home; `coming`:

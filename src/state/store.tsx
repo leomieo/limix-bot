@@ -539,7 +539,7 @@ export interface AppState {
   webhookIngress: WebhookIngressStatus | null;
   settingsOpen: boolean;
   pluginsOpen: boolean;
-  pluginsSurface: "apps" | "mcp" | "library";
+  pluginsSurface: "apps" | "mcp" | "library" | "knowledge";
   botCreationPending: boolean;
   computerOpen: boolean;
   inspectorOpen: boolean;
@@ -1404,7 +1404,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         pluginsOpen: open,
-        pluginsSurface: action.surface ?? (state.pluginsSurface === "library" && open ? "apps" : state.pluginsSurface),
+        pluginsSurface: action.surface ?? (open && (state.pluginsSurface === "library" || state.pluginsSurface === "knowledge") ? "apps" : state.pluginsSurface),
         ...(open ? { settingsOpen: false, appSettingsOpen: false, shortcutsOpen: false } : {}),
       };
     }

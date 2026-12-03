@@ -1,3 +1,15 @@
+Limix Bot 0.3.146
+
+## Tiếng Việt
+
+- Khi chuyển lên My Cloud, bot và lịch sử vẫn dùng được trên máy tính. Lịch chạy tự động chuyển sang Cloud. Với bot đã chuyển riêng, chọn **Về máy** để lấy các cuộc trò chuyện từ Cloud.
+- Thêm Kho Tri Thức trong mục Plugin. Quản trị viên có thể bật theo từng bot để tìm ghi chú có trích dẫn, thu thập nguồn web và quản lý bộ nhớ.
+
+## English
+
+- My Cloud transfers keep bots and their local conversations available on the computer. Scheduled work runs on Cloud. For individually transferred bots, choose **Bring back** to retrieve Cloud conversations.
+- Knowledge Vault is available under Plugins. Administrators can enable cited note search, web collection and memory tools per bot.
+
 Limix Bot 0.3.145
 
 ## Tiếng Việt
