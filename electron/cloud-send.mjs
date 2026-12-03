@@ -102,7 +102,7 @@ export function botPatch(bot, parts) {
   return body;
 }
 
-const personalAgentInstances = new Set(["chatgpt", "codex", "claude", "grok"]);
+
 
 const outcomeOf = (value) => record(value) && Number.isSafeInteger(value.at) && record(value.result) ? value : null;
 const COUNTED = ["bots", "updatedBots", "skills", "logins", "settings"];
@@ -431,7 +431,11 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
       const localItems = new Map(mine.items.map((item) => [item.key, item]));
       const cloudItems = new Map(theirs.items.map((item) => [item.key, item]));
-      const ctx = { origin, session, result, cloudBots, localItems, cloudItems, planned: new Map(planned.rows.map((row) => [row.key, row])), bots: null, skillLists: new Map(),
+      const catalog = move && !team ? await session.call("GET", "/api/instances") : null;
+      const personalAgents = new Set((catalog?.ok && Array.isArray(catalog.body?.instances) ? catalog.body.instances : [])
+        .filter(instance => instance && !instance.readOnly && !instance.managed && !instance.policy && !instance.trialCredit && instance.access !== "custom")
+        .map(instance => instance.instanceId));
+      const ctx = { origin, session, result, personalAgents, cloudBots, localItems, cloudItems, planned: new Map(planned.rows.map((row) => [row.key, row])), bots: null, skillLists: new Map(),
         sentKeys: new Set(), sentParts: {}, recorded: new Set(), move, ownMove: move && !team, summaryRoute, computer: computer?.label ?? null };
       const order = { "library-skill": 0, "imported-skill": 0, bot: 1, skill: 2, setting: 3, login: 4, secret: 4, "1password": 5 };
       const automations = new Set(AUTOMATION_KINDS);
@@ -758,7 +762,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     const refused = {};
     const fields = (asked) => {
       const body = botPatch(bot, asked);
-      if (ctx.move && !team && personalAgentInstances.has(body.modelSelection?.instanceId)) delete body.requireAvailableModel;
+      if (ctx.move && !team && ctx.personalAgents.has(body.modelSelection?.instanceId)) delete body.requireAvailableModel;
       return body;
     };
     const whole = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, fields(parts));
@@ -804,7 +808,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     // Kept before asking: a send cut short while My Cloud makes the bot still knows the bot is its own (settleCreating).
     entry(ctx.origin).creating[row.key] = true;
     persist();
-    const keepAgent = ctx.move && !team && personalAgentInstances.has(model?.instanceId);
+    const keepAgent = ctx.move && !team && ctx.personalAgents.has(model?.instanceId);
     let created = await ctx.session.call("POST", "/api/bots", { ...base, ...(model ? { modelSelection: model, requireAvailableModel: !keepAgent } : {}) });
     let modelKept = Boolean(model) && created.ok;
     if (!created.ok && model && !keepAgent && created.status === 400) {

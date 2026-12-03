@@ -84,7 +84,7 @@ describe("what the private port hands over, and lets go of", () => {
   const config = { mcpServers: {
     linear: { type: "http", url: "https://mcp.linear.app/sse", headers: { Authorization: "Bearer h" }, oauth: { clientId: "client", clientSecret: "app-secret" } },
     notes: { type: "http", url: "http://localhost:9/mcp" },
-  }, openrouter: { key: "sk-or-fake" }, composio: { apiKey: "ck_fake", userId: "u_1" } } as unknown as AppConfig;
+  }, deepseek: { key: "fixture-deepseek" }, openrouter: { key: "sk-or-fake" }, composio: { apiKey: "ck_fake", userId: "u_1" } } as unknown as AppConfig;
   const tokens = { access: "access-1", refresh: "refresh-1", expiresAt: 10 };
 
   it("a server with its secrets and its sign-in, and the digest of that sign-in", () => {
@@ -101,6 +101,7 @@ describe("what the private port hands over, and lets go of", () => {
 
   it("a key and the person's own Composio project, each as My Cloud's routes take them", () => {
     const sources = { config, mcpSignIn: () => undefined };
+    expect(answerConnection("key:deepseek", sources)).toEqual({ ok: true, connection: { config: { deepseek: { key: "fixture-deepseek" } } } });
     expect(answerConnection("key:openrouter", sources)).toEqual({ ok: true, connection: { config: { openrouter: { key: "sk-or-fake" } } } });
     expect(answerConnection("key:openai", sources)).toEqual({ ok: false, error: "This key is no longer saved on this computer." });
     expect(answerConnection("composio", sources)).toEqual({ ok: true, connection: { composio: { apiKey: "ck_fake", userId: "u_1" } } });

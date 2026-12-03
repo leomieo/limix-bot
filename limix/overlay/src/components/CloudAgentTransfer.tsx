@@ -30,7 +30,7 @@ export function CloudAgentMoveOption({ bridge, checked, setChecked, openAfter, s
       <input type="checkbox" checked={openAfter} disabled={disabled} onChange={event => setOpenAfter(event.target.checked)} data-move-open-ai="" />
       {lx("Mở đăng nhập AI trên Cloud sau khi gửi yêu cầu chuyển", "Open AI sign-in on Cloud after submitting the move")}
     </label>}
-    {openAfter && <span className="text-[12px] text-ink-secondary">{lx("Chọn Claude Code, Grok hoặc đăng nhập riêng cho Codex trên Cloud.", "Choose Claude Code, Grok or a separate Codex sign-in on Cloud.")}</span>}
+    {openAfter && <span className="text-[12px] text-ink-secondary">{lx("Chọn từng agent mà bot sử dụng và kết nối tài khoản tương ứng trên Cloud.", "Connect each agent your bots use to its account on Cloud.")}</span>}
   </span>;
 }
 
@@ -84,7 +84,7 @@ export function CloudAgentSettings({ bridge }: { bridge: CloudSendPageBridge }) 
         {lx("Mở cài đặt AI trên Cloud", "Open AI settings on Cloud")}
       </button>}
     </div>
-    {bridge.openCloudAgentSettings && <p className="mt-2 text-[12px] text-ink-secondary">{lx("Trong cài đặt AI, bạn có thể kết nối Claude Code, Grok hoặc đăng nhập riêng cho Codex trên Cloud.", "In AI settings, you can connect Claude Code or Grok, or sign in to Codex separately on Cloud.")}</p>}
+    {bridge.openCloudAgentSettings && <p className="mt-2 text-[12px] text-ink-secondary">{lx("Cài đặt AI hiển thị các agent của máy Cloud và cách kết nối từng tài khoản.", "AI settings lists the agents on your Cloud and how to connect each account.")}</p>}
     {notice && <p role="status" className="mt-2 text-[13px] text-ink">{notice}</p>}
     {error && <p role="alert" className="mt-2 text-[13px] text-danger">{error}</p>}
   </Card>;

@@ -16,7 +16,7 @@ import { withViewTransition } from "@/components/onboarding/view-transition";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { openKeySettings } from "./keys/key-focus";
 
-type Choice = "claude" | "codex" | "grok";
+type Choice = string;
 type ChoiceKind = "claudeAgent" | "codex" | "grokAgent";
 
 export function cloudEngine(instances: readonly InstanceInfo[], driverKind: ChoiceKind): InstanceInfo | undefined {
@@ -35,14 +35,20 @@ export function useCloudEngineChoices() {
       setChecking(false);
     }
   };
-  const choices: Array<{ id: Choice; driverKind: ChoiceKind; label: string; hint: string }> = [
+  const choices: Array<{ id: Choice; driverKind: string; label: string; hint: string }> = [
     { id: "claude", driverKind: "claudeAgent", label: t("cloudSignIn.claude"), hint: t("cloudSignIn.claudeHint") },
     { id: "codex", driverKind: "codex", label: t("cloudSignIn.codex"), hint: t("cloudSignIn.codexHint") },
     ...(cloudEngine(state.instances, "grokAgent")?.snapshot.state === "available"
       ? [{ id: "grok" as const, driverKind: "grokAgent" as const, label: t("cloudSignIn.grok"), hint: t("cloudSignIn.grokHint") }]
       : []),
   ];
-  const live = useEngineLiveCheck(choices.flatMap((choice) => cloudEngine(state.instances, choice.driverKind) ?? []));
+  for (const instance of state.instances) {
+    if (instance.snapshot.state !== "available" || instance.access === "custom" || instance.readOnly || instance.managed || instance.policy || instance.trialCredit) continue;
+    if (!(instance.authentication || instance.install?.signInCommand) || choices.some(choice => choice.id === instance.instanceId)) continue;
+    choices.push({ id: instance.instanceId, driverKind: instance.driverKind, label: instance.displayName,
+      hint: t("onboarding.engines.signInHint", { name: instance.displayName }) });
+  }
+  const live = useEngineLiveCheck(state.instances.filter(instance => choices.some(choice => choice.id === instance.instanceId) && !instance.readOnly && instance.access !== "custom"));
   return { instances: state.instances, dispatch, open, setOpen, checking, recheck, choices, live };
 }
 
@@ -52,10 +58,10 @@ export type CloudEngineChoices = ReturnType<typeof useCloudEngineChoices>;
 export function cloudEngineChoices(engines: CloudEngineChoices, { handing = false, columns }: { handing?: boolean; columns?: string } = {}): ReactNode {
   const { instances, dispatch, open, setOpen, checking, recheck, choices, live } = engines;
   return <>
-    <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length === 3 ? "grid-cols-3" : "grid-cols-2"), handing && "opacity-40")}>
+    <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length >= 3 ? "grid-cols-3" : "grid-cols-2"), handing && "opacity-40")}>
       {choices.map((choice, i) => {
         const picked = open === choice.id;
-        const instance = cloudEngine(instances, choice.driverKind);
+        const instance = instances.find(entry => entry.instanceId === choice.id && entry.driverKind === choice.driverKind && !entry.readOnly && entry.access !== "custom");
         const connected = Boolean(instance && engineReady(instance));
         // Connected through an API key, not a plan: say so rather than "Use your Claude subscription".
         const hint = connected && instance?.snapshot.account?.method === "api-key" ? t("cloudSignIn.keyHint") : choice.hint;
@@ -94,15 +100,16 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
     </div>
 
     {choices.map((choice) => {
-      const instance = cloudEngine(instances, choice.driverKind);
+      const instance = instances.find(entry => entry.instanceId === choice.id && entry.driverKind === choice.driverKind && !entry.readOnly && entry.access !== "custom");
       const check = instance && live.checks[instance.instanceId];
       return check ? <EngineCheckLine key={choice.id} name={choice.label} check={check} onRetry={() => void live.run(instance.instanceId)} /> : null;
     })}
 
     {open && !handing && (() => {
       const index = choices.findIndex((candidate) => candidate.id === open);
-      const choice = choices[index]!;
-      const instance = cloudEngine(instances, choice.driverKind);
+      const choice = choices[index];
+      if (!choice) return null;
+      const instance = instances.find(entry => entry.instanceId === choice.id && entry.driverKind === choice.driverKind && !entry.readOnly && entry.access !== "custom");
       return (
         <div id="cloud-sign-in-panel" className="step-open mt-3">
           <div className="relative rounded-2xl border border-hairline/50 bg-card px-4 pb-4 pt-4">

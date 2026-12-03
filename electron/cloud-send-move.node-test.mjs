@@ -119,11 +119,12 @@ test("a move carries everything: what was once kept here goes, what was removed 
 });
 
 test("a personal move preserves a subscription bot's selected model when the Cloud catalog is not ready", async () => {
-  const modelSelection = { instanceId: "chatgpt", model: "fixture-cloud-model", effort: "high" };
+  const modelSelection = { instanceId: "kimi", model: "fixture-cloud-model", effort: "high" };
   const created = [], patched = [];
   const moving = sides({
     here: [bot("orion", { model: "choice" })], bots: { orion: { modelSelection } },
     onCall(method, route, body) {
+      if (route === "/api/instances") return reply(200, { instances: [{ instanceId: "kimi", access: "subscription" }] });
       if (route === "/api/bots" && method === "POST") created.push(body);
       if (route === "/api/bots/orion" && method === "PATCH" && body.modelSelection) patched.push(body);
       if (body?.modelSelection && body.requireAvailableModel) return reply(400, { error: "model not offered yet" });
