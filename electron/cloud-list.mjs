@@ -1,6 +1,6 @@
 // The verified session's `clouds` (contract v1, additive): every Cloud this person owns and every team's Cloud they are
 // in, the account's primary Cloud first. Only the Admin lists a Cloud; a page never names one.
-import { CLOUD_SETUP_STEPS, homeOrigin, parseCloudPower, parseFormerOrigins } from "./cloud-home.mjs";
+import { CLOUD_HOME_NAME, CLOUD_SETUP_STEPS, homeOrigin, parseCloudPower, parseFormerOrigins } from "./cloud-home.mjs";
 import environments from "./environments.cjs";
 
 export const MAX_CLOUDS = 20;
@@ -199,6 +199,11 @@ export function ownCloudPlaces(clouds) {
   return otherOwnClouds(clouds).filter(cloud => cloud.origin).map(cloud => ({ id: cloud.id, role: cloud.role, name: cloud.name, color: swatchColor(cloud.color), origin: cloud.origin }));
 }
 
+function isLegacyLimixHome(entry) {
+  return !entry.team && !entry.cloud && (entry.home === true || entry.name === CLOUD_HOME_NAME)
+    && /^https:\/\/lc-[a-f0-9]{32}\.limixmedia\.com$/.test(entry.origin);
+}
+
 /** The saved places once the session says where the account's own machine is: the place listed as home at another
  * address was My Cloud before this one, unless that address is one My Cloud had before it moved to another provider: then
  * the place moves to My Cloud's address with it, keeping its id, name and colour (while none is saved there yet). Another
@@ -210,12 +215,18 @@ export function withoutOldCloudHome(saved, state) {
   const clouds = state.clouds, former = myCloudOf(state)?.formerOrigins ?? [];
   let next = saved;
   for (const entry of saved.environments) {
-    if (entry.home !== true || entry.origin === machine.origin) continue;
-    if (former.includes(entry.origin) && !next.environments.some(other => other.origin === machine.origin)) {
-      next = { ...next, environments: next.environments.map(candidate => (candidate.id === entry.id ? { ...candidate, origin: machine.origin } : candidate)) };
+    if (entry.origin === machine.origin) continue;
+    const listed = Array.isArray(clouds) ? clouds.find(cloud => cloud.origin === entry.origin) ?? null : null;
+    const alias = !entry.team && !entry.cloud && !listed && (former.includes(entry.origin)
+      || (isLegacyLimixHome(entry) && /^https:\/\/(?!lc-[a-f0-9]{32}\.)[a-z0-9-]+\.limixmedia\.com$/.test(machine.origin)));
+    if (alias) {
+      const current = next.environments.find(other => other.origin === machine.origin);
+      next = current
+        ? { ...environments.withoutEnvironment(next, entry.id), activeId: next.activeId === entry.id ? current.id : next.activeId }
+        : { ...next, environments: next.environments.map(candidate => (candidate.id === entry.id ? { ...candidate, origin: machine.origin, home: true } : candidate)) };
       continue;
     }
-    const listed = Array.isArray(clouds) ? clouds.find(cloud => cloud.origin === entry.origin) ?? null : null;
+    if (entry.home !== true) continue;
     if (Array.isArray(clouds) && (!listed || cloudState(listed) === "ended")) { next = environments.withoutEnvironment(next, entry.id); continue; }
     const { home: _home, ...rest } = entry;
     next = { ...next, environments: next.environments.map(candidate => (candidate.id === entry.id ? rest : candidate)) };

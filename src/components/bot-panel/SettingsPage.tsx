@@ -282,7 +282,7 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
         )}
       </Card>
 
-      {bot.yourAccess !== "view" && !bot.defaultBot && <BotChannelCards bot={bot} className="mt-3.5" />}
+      {bot.yourAccess !== "view" && <BotChannelCards bot={bot} className="mt-3.5" />}
       <BotApiCard bot={bot} webhooksLink className="mt-3.5" />
 
       <DefaultBotHideRow bot={bot} />

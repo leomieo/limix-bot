@@ -1,3 +1,19 @@
+Limix Bot 0.3.154
+
+## Tiếng Việt
+
+- My Cloud hiện sau khi đăng nhập và dùng một mục cho cả địa chỉ cũ lẫn địa chỉ mới.
+- Trưởng nhóm giao việc trong nhóm mình. Trợ lý tổng có thể điều phối giữa các nhóm.
+- Mô tả kỹ năng thu gọn còn hai dòng. Bấm vào mô tả dài để đọc hết.
+- Gắn Zalo, Telegram, Discord và Facebook Page cho Trợ lý tổng. Messenger cá nhân có trên bản desktop hỗ trợ.
+
+## English
+
+- My Cloud appears after sign-in and uses a single entry for its old and new addresses.
+- Group leaders assign work within their groups. The main assistant can coordinate across groups.
+- Skill descriptions collapse to two lines. Click a longer description to read it in full.
+- Connect Zalo, Telegram, Discord, and Facebook Pages to the main assistant. Personal Messenger is available in supported desktop builds.
+
 Limix Bot 0.3.153
 
 ## Tiếng Việt

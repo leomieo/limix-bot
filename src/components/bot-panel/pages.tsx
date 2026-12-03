@@ -363,6 +363,26 @@ function MemoryTextEditor({ bot, doc, mine, onDone }: {
   );
 }
 
+function SkillDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || expanded) return;
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+  return <button type="button" disabled={!expanded && !overflows} aria-expanded={expanded}
+    className="block w-full text-start enabled:cursor-pointer enabled:hover:underline"
+    onClick={() => setExpanded(open => !open)}>
+    <span ref={ref} className={expanded ? "block break-words" : "line-clamp-2 break-words"}>{text}</span>
+  </button>;
+}
+
 export function SkillsPage({ bot }: PageContext) {
   const { request: api } = useBotEditor();
   const { state, dispatch } = useStore();
@@ -445,7 +465,7 @@ export function SkillsPage({ bot }: PageContext) {
             key={skill.name}
             data-panel-row={`skill:${skill.name}`}
             title={skill.name}
-            hint={skill.description || skill.source}
+            hint={<SkillDescription text={skill.description || skill.source} />}
             label={t("botSettings.simple.skillToggle", { name: skill.name })}
             color={bot.color}
             checked={skillSwitchOn(skill)}

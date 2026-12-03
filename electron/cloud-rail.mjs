@@ -11,7 +11,7 @@ import nativeText from "./native-text.cjs";
 import environments from "./environments.cjs";
 import { CHECKOUT_SOURCES } from "./cloud-account.mjs";
 import { cleanCloudListName, CLOUD_SWATCHES, cloudSetupProgress, cloudState, olderRelease, otherOwnClouds, ownCloud, signedInServers, stepProgress, swatchColor } from "./cloud-list.mjs";
-import { machineSetup } from "./cloud-home.mjs";
+import { CLOUD_HOME_NAME, machineSetup } from "./cloud-home.mjs";
 import { listedLook, placeLook, railPaint, SIGNED_IN } from "./place-look.mjs";
 import { withAccounts } from "./rail-accounts.mjs";
 
@@ -72,13 +72,17 @@ const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (en
  * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean, waiting?: (id: string) => boolean, accounts?: any[], profiles?: Array<{ id: string, name?: string | null, color?: string | null, swatch?: string | null, active?: boolean, settling?: string }>, computerSettling?: string | null }} input
  */
 export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false, waiting = () => false, accounts = [], profiles = [], computerSettling = null }) {
-  if (state?.status === "signed-out") {
-    const environmentsToShow = saved.environments.filter(entry =>
-      entry.kind === "local" || !(entry.home || environments.listedPlace(entry) || (mine && entry.origin === mine)));
-    if (home && !environmentsToShow.some(entry => entry.origin === home)) home = null;
-    saved = { ...saved, environments: environmentsToShow };
-  }
   const connected = state?.status === "connected" ? state : null;
+  if (!connected) {
+    const managed = entry => entry.home || environments.listedPlace(entry) || (mine && entry.origin === mine)
+      || (entry.name === CLOUD_HOME_NAME && /^https:\/\/[a-z0-9-]+\.limixmedia\.com$/.test(entry.origin));
+    const hidden = saved.environments.filter(entry => entry.kind !== "local" && managed(entry));
+    const visible = saved.environments.filter(entry => !hidden.includes(entry));
+    if (home && hidden.some(entry => entry.origin === home)) home = null;
+    const activeId = hidden.some(entry => entry.id === saved.activeId) ? environments.LOCAL_ID : saved.activeId;
+    saved = { ...saved, activeId, environments: visible };
+    accounts = accounts.map(account => ({ ...account, rows: account.rows.filter(row => row.kind !== "cloud" && row.kind !== "team") }));
+  }
   const clouds = Array.isArray(connected?.clouds) ? connected.clouds : [];
   const order = entry => { const at = clouds.findIndex(cloud => cloud.origin === entry.origin); return at === -1 ? clouds.length : at; };
   const rank = entry => (entry.origin === mine || entry.home ? 0 : environments.listedPlace(entry) ? 1 : 2);

@@ -54,6 +54,11 @@ export function canManage(from: RosterMember, target: RosterMember): boolean {
   return canReach(from, target) && hasAuthority(from, target);
 }
 
+export function inCoordinationGroup(from: RosterMember, target: RosterMember): boolean {
+  return !from.chiefOfStaff || Boolean(from.defaultBot) || !sectionKey(from.section)
+    || sectionKey(target.section) === sectionKey(from.section);
+}
+
 export type PeerStatus = "available" | "working" | "waiting-on-user" | "not-responding" | "unavailable";
 
 const PEER_STATUS_WORDS: Record<PeerStatus, string> = {
