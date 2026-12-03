@@ -1725,6 +1725,7 @@ export class Store {
   }
 
   retireInstances(ids: ReadonlySet<string>, replacement: ModelSelection, options: {
+    previousDriver?: string;
     driverKind?: string;
     canWorkOnCloud: boolean;
     keepCloud: (bot: BotRecord) => boolean;
@@ -1734,7 +1735,7 @@ export class Store {
       Object.fromEntries(Object.entries(record).filter(([key]) => !ids.has(key)));
     const touches = (record?: Record<string, unknown>) => Boolean(record && Object.keys(record).some(key => ids.has(key)));
     const needsAsk = (target: Parameters<typeof approvalModeFor>[0]) =>
-      modelSwitchNeedsAsk(approvalModeFor(target), REMOVED_COMPUTER_DRIVER, options.driverKind);
+      modelSwitchNeedsAsk(approvalModeFor(target), options.previousDriver ?? REMOVED_COMPUTER_DRIVER, options.driverKind);
     const askNow = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
     const changes: Array<{ bot: BotRecord; patch: Partial<BotRecord>; tasks: Partial<TaskRecord>[] }> = [];
     const moves: ComputerEngineMove[] = [];

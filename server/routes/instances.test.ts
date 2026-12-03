@@ -367,3 +367,16 @@ describe("looking for Ollama", () => {
     expect((await fetch(`${hosted.base}/api/instances/ollama`)).status).toBe(403);
   });
 });
+
+it.each([true, false])("removes an assigned account only after reassignment succeeds (%s)", async (available) => {
+  const id = "chatgpt-extra";
+  const calls: string[] = [];
+  const { base } = await serve({
+    cfg: { defaultModelSelection: { instanceId: id, model: "fixture" }, instances: { [id]: { driver: "codex" } } } as AppConfig,
+    reassignAccount: async account => { calls.push(account); return available; },
+    persistProviderInstance: async (_id, instances) => { expect(instances[id]).toBeUndefined(); calls.push("removed"); },
+  });
+  const result = await fetch(base + "/api/instances/" + id + "?reassign=1", { method: "DELETE" });
+  expect(result.status).toBe(available ? 200 : 409);
+  expect(calls).toEqual(available ? [id, "removed"] : [id]);
+});

@@ -266,6 +266,15 @@ describe("official ChatGPT plan OAuth", () => {
     expect(await controller.accessToken()).toBe("fixture-access-rotated");
   });
 
+  it("signs out after the process that held the account lock exits", async () => {
+    const controller = create();
+    await callback(controller);
+    const child = await promisify(execFile)(process.execPath, ["-p", "process.pid"]);
+    writeFileSync(join(directory, ".credentials.lock"), child.stdout.trim());
+    await controller.signOut();
+    expect((await controller.snapshot()).authenticated).toBe(false);
+  });
+
   it("serializes refresh across separate runtime processes sharing the same private account", async () => {
     const controller = create(); await callback(controller); expire();
     const script = `import { ChatGptPlanAuthController } from ${JSON.stringify(new URL("./chatgpt-plan-auth.ts", import.meta.url).href)};
