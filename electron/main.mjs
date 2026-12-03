@@ -1585,8 +1585,8 @@ async function workspaceMenuAction(action) {
 }
 
 function navigateMainWindow(url, keepingRecovery = false) {
-  if (!keepingRecovery) homeWindow.cancel();
   if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve(false);
+  if (!keepingRecovery) homeWindow.cancel();
   return mainWindow.loadURL(url).then(() => true, () => false);
 }
 
@@ -1670,7 +1670,7 @@ async function switchLocalEnvironmentTo(targetDir, targetId, quiet = false) {
       return failedSwitch();
     }
     switchSucceeded = true;
-    if (windowFollows()) navigateMainWindow(rendererOrigin());
+    if (windowFollows()) navigateMainWindow(rendererOrigin(), quiet);
     return { ok: true };
   } catch (error) {
     slog(`environment switch to ${targetDir} failed (${error?.message ?? error})`);
