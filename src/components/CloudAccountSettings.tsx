@@ -14,6 +14,7 @@ import { Card, Switch } from "./SettingsPrimitives";
 import { CloudCancelPlan, type CloudRenewalActions } from "./CloudCancelPlan";
 import { StagingMark } from "./cloud-buy/parts";
 import { CloudKeepHere } from "./CloudKeepHere";
+import { ReturnMovedBots } from "./MoveToMyCloud";
 import { CloudAgentSettings } from "./CloudAgentTransfer";
 import { CloudSetupSteps } from "./CloudSetupSteps";
 import { useCloudSendNotice } from "./CloudSendStrip";
@@ -375,5 +376,6 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
     {signed && !onTeamPlan && account?.account?.id && window.ogb?.cloudSendPage?.botSync && <LocalBotSync key={account.account.id} bridge={window.ogb.cloudSendPage} />}
     {signed && view.kind === "paid" && !onTeamPlan && cloudPhoneCard({ ready: machine?.status === "ready" && !machine.unreachable, busy, failed: phoneFailed, onUse: openOnPhone })}
     <CloudKeepHere bridge={window.ogb?.cloudSendPage} />
+    {signed && !onTeamPlan && <ReturnMovedBots />}
   </>;
 }

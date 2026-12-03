@@ -356,6 +356,15 @@ test("lending goes on from a profile: the sign-in alone decides, and only the wo
 const workFolder = (w) => join(dirname(w.dataDir), "work-environment");
 const onWork = (w) => w.requests.filter(([folder]) => folder === workFolder(w));
 
+test("an explicit return reopens the original folder before allowing local requests", async t => {
+  const w = computer(t);
+  w.running = workFolder(w);
+  const request = w.clean.realCopy(w.request);
+  await w.clean.holding(() => request("/api/bots?messages=0"), true);
+  assert.equal(w.running, w.dataDir);
+  assert.equal(w.requests.at(-1)[0], w.dataDir);
+});
+
 test("a named local environment is not this computer's own copy: the move gets the copy's own marker and identity, nothing else", async (t) => {
   const w = computer(t);
   const request = w.clean.realCopy(w.request);

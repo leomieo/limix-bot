@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CloudSendPageBridge, KeepHereState } from "../../electron/cloud-send.mjs";
 import { ipcErrorText } from "@/lib/cloud-send";
 import { t } from "@/lib/i18n";
+import { lx } from "@/lib/limix-text";
 import { Switch } from "./SettingsPrimitives";
 
 export function CloudKeepHere({ bridge }: { bridge: CloudSendPageBridge | undefined }) {
@@ -39,6 +40,10 @@ function KeepHereSwitch({ bridge, read, write }: { bridge: CloudSendPageBridge; 
       <Switch checked={state.on || state.coming} disabled={busy || state.coming} aria-label={t("cloudAccount.keepHere.title")} onClick={turn} />
     </div>
     {state.coming && <p role="status" className="mt-3 text-[13px] text-ink-secondary">{t("cloudAccount.keepHere.coming")}</p>}
+    {!confirm && (state.moved || state.returnPending) && <button type="button" className="ui-button mt-3" disabled={busy}
+      onClick={() => state.returnPending ? set(true) : setConfirm(true)}>
+      {state.returnPending ? lx("Tiếp tục đưa bot về máy này", "Resume bringing bots back") : lx("Đưa tất cả bot về máy này", "Bring all bots back to this computer")}
+    </button>}
     {confirm && <div role="group" aria-label={t("cloudAccount.keepHere.confirmTitle")} className="mt-3 rounded-lg border border-hairline/40 p-3">
       <p className="text-[13px] font-medium text-ink">{t("cloudAccount.keepHere.confirmTitle")}</p>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("cloudAccount.keepHere.confirm")}</p>

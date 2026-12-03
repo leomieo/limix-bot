@@ -115,12 +115,10 @@ export function createOneHome(deps: {
   again?: { bring(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>; merge?(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }> };
   /** The person's choice to keep this computer's bots here. */
   keep?: { read(): unknown; write(value: unknown): void };
-  /** My Cloud's backup while it goes on, staged here first, then restored. */
   keepHome?: {
-    stage(): Promise<{ staged: true; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
-    merge?(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
-    bring(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
+    merge(options: { wholeWorkspace: boolean }): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
   };
+  onReturnWorkspace?<T>(work: () => Promise<T>): Promise<T>;
   /** This computer's installation id; null while it can't be known. */
   installation?(): Promise<string | null>;
   /** Tells the Admin this computer's move is done; false when it can't take it yet. */

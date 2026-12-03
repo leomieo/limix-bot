@@ -1,3 +1,15 @@
+Limix Bot 0.3.148
+
+## Tiếng Việt
+
+- Khi đưa bot về từ My Cloud, Limix Bot mở lại thư mục dữ liệu gốc và gộp hội thoại Cloud vào lịch sử trên máy. Cấu hình AI và nhóm bot đã lưu trên máy tiếp tục được dùng.
+- Trong Cài đặt → Limix Cloud, có thể đưa các bot đã chuyển về cùng một lần, hoặc tiếp tục một lượt đưa về đang chờ.
+
+## English
+
+- Returning bots from My Cloud reopens the computer’s original workspace and merges Cloud conversations into its local history. Existing local AI settings and bot groups are retained.
+- In Settings → Limix Cloud, bring moved bots back together or resume a pending workspace return.
+
 Limix Bot 0.3.147
 
 ## Tiếng Việt

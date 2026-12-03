@@ -150,7 +150,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   reportTimers, other = () => null, accountsHere = () => 1, chooses = false, t = nativeText.englishText.t, pickCodexFile, openAgentSettings, ...sendDeps }) {
   const fetchImpl = sendDeps.fetch ?? globalThis.fetch;
   const localRequest = clean ? clean.realCopy(anyServer) : anyServer;
-  const onOwnCopy = (work) => (clean ? clean.holding(work) : work());
+  const onOwnCopy = (work, returnToOriginal = false) => (clean ? clean.holding(work, returnToOriginal) : work());
   let home = null;
   let lastInput = 0;
   const watched = new WeakSet();
@@ -313,7 +313,20 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     lend, phone, openHome, openLocal, restart, version, log,
     again,
     keep,
-    keepHome,
+    keepHome: {
+      async merge(options) {
+        const owner = oneHomeCloud(account()?.state());
+        const result = await keepHome.merge(options);
+        if ("restored" in result && owner?.account) {
+          const now = oneHomeCloud(account()?.state());
+          if (!now?.ready || now.account !== owner.account || now.origin !== owner.origin) throw Error(t("native.cloud.keepNoCloud"));
+          const copies = botMove.copied(owner.account);
+          if (copies.length) await botMove.bringBack(copies, owner.account);
+        }
+        return result;
+      },
+    },
+    onReturnWorkspace: work => onOwnCopy(work, true),
     installation,
     async reportMove() {
       const client = account(), mine = await installation();
@@ -333,7 +346,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   const keepState = () => {
     const cloud = oneHomeCloud(account()?.state()), moving = parseJournal(journal.read());
     return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: (awayIn(moving) || moving?.localRetained === true) && moving.phase !== "keeping",
-      coming: underWay(moving) };
+      coming: underWay(moving), ...(moving?.phase === "keeping" && cloud?.ready ? { returnPending: true } : {}) };
   };
   const withPageEvent = (channel, handler) => (event, ...args) => {
     if (!sendDeps.cloudPage(event)) throw new Error(`${channel} is only available in this app's window`);
@@ -430,6 +443,11 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     return botMoveState();
   }));
   let returningFromCloud = false;
+  const returnCopiedBots = (ids, owner) => onOwnCopy(() => {
+    const current = oneHomeCloud(account()?.state());
+    if (!current?.ready || current.account !== owner.account || current.origin !== owner.origin) throw Error(t("native.cloud.keepNoCloud"));
+    return botMove.bringBack(ids, owner.account);
+  }, true);
   sendDeps.ipcMain.handle("cloud-send:bot-bring-back", withPageEvent("cloud-send:bot-bring-back", async (event, ids) => {
     const owner = oneHomeCloud(account()?.state());
     if (sendDeps.cloudPage(event) === "cloud") {
@@ -437,7 +455,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
       returningFromCloud = true;
       try {
         if (botMove.copied(owner.account).includes(ids[0]) && !clean?.marker().frozen) {
-          await botMove.bringBack(ids, owner.account);
+          await returnCopiedBots(ids, owner);
         } else {
           if (clean?.marker().frozen && !(await clean.open())) throw Error("Could not open the local workspace.");
           const destination = transport(anyServer);
@@ -445,7 +463,11 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
           try { await returnCloudBot(session, destination, ids[0]); } finally { await session.close(); }
         }
       } finally { returningFromCloud = false; }
-    } else await botMove.bringBack(Array.isArray(ids) ? ids.map(String) : [], owner?.account ?? null);
+    } else {
+      if (!owner?.ready || !owner.account) throw Error(t("native.cloud.keepNoCloud"));
+      if (clean?.marker().frozen) throw Error(t("cloudAccount.keepHere.confirmTitle") + " " + t("cloudAccount.keepHere.title"));
+      await returnCopiedBots(Array.isArray(ids) ? ids.map(String) : [], owner);
+    }
     return botMoveState();
   }));
   sendDeps.ipcMain.handle("cloud-send:bot-move-level", onPage("cloud-send:bot-move-level", (ids, level) => {

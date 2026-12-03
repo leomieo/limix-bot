@@ -660,15 +660,22 @@ export function createOneHome(deps) {
     return null;
   }
 
-  /** This computer's bots come home while My Cloud goes on. My Cloud's backup is staged here first, so nothing has changed
-   * anywhere while it is taken; then the automations this computer brought stop there (one request, which a Cloud too
-   * old to take answers 404 until it updates), this computer opens with every automation off and restores the backup, and
-   * the app opens again, where switchBack switches on here what was on of them at My Cloud. */
   async function comeHome(journal, cloud) {
-    let next = journal.phase === "keeping" ? journal
+    const next = journal.phase === "keeping" ? journal
       : write({ ...journal, phase: "keeping", keptFrom: journal.phase, keptAt: now(), retryAt: undefined, error: undefined, failingSince: undefined, tries: undefined, failure: undefined });
     if (!deps.keepHome || !cloud?.ready) return null;
     if (next.retryAt > now()) { later(next.retryAt - now()); return null; }
+    if (!deps.onReturnWorkspace) return finishComingHome(next);
+    try {
+      return await deps.onReturnWorkspace(() => {
+        const current = deps.cloud();
+        return current?.ready && current.account === next.cloud.account && sameCloud(current, next.cloud) ? finishComingHome(next) : null;
+      });
+    }
+    catch (error) { log(`one home: the return workspace is not ready (${error?.message ?? error})`); later(MINUTE); return null; }
+  }
+
+  async function finishComingHome(next) {
     const retry = (ms, error, change = {}) => {
       if (error) log(`one home: this computer's bots come home later (${error?.message ?? error})`);
       write({ ...next, ...change, retryAt: now() + ms });
@@ -678,18 +685,12 @@ export function createOneHome(deps) {
     if (!next.switchBack) {
       let switches;
       try {
-        if (next.localRetained) {
-          const session = await deps.session();
-          try {
-            const result = await session.call("GET", "/api/cloud-send/manifest");
-            if (!result.ok || !Array.isArray(result.body?.automations)) throw Error("My Cloud could not list its automations.");
-            switches = automationsOn(result.body);
-          } finally { await session.close(); }
-        } else {
-          const staged = await deps.keepHome.stage();
-          if (!("staged" in staged)) return retry("later" in staged ? staged.later : HOUR);
-          switches = staged.switches;
-        }
+        const session = await deps.session();
+        try {
+          const result = await session.call("GET", "/api/cloud-send/manifest");
+          if (!result.ok || !Array.isArray(result.body?.automations)) throw Error("My Cloud could not list its automations.");
+          switches = automationsOn(result.body);
+        } finally { await session.close(); }
       } catch (error) { return retry(5 * MINUTE, error); }
       if (!kept() && !underWay(next)) return null;
       const switchBack = keptSwitches(next.localRetained ? next.switched ?? {} : deps.send.switches(), switches);
@@ -712,7 +713,7 @@ export function createOneHome(deps) {
       next = write({ ...next, thawed: true });
     }
     let brought;
-    try { brought = await (next.localRetained ? deps.keepHome.merge() : deps.keepHome.bring()); } catch (error) { return retry(5 * MINUTE, error); }
+    try { brought = await deps.keepHome.merge({ wholeWorkspace: !next.localRetained }); } catch (error) { return retry(5 * MINUTE, error); }
     if (!("restored" in brought)) return retry("later" in brought ? brought.later : HOUR);
     const { keptFrom: _from, keptAt: _at, offThere: _off, thawed: _thawed, updating: _updating, retryAt: _retry, ...rest } = next;
     write({ ...rest, phase: "back", kept: true, told: undefined, restoreId: brought.restored });
@@ -849,6 +850,8 @@ export function createOneHome(deps) {
      * anyone's first move; refused once their way home is under way (underWay). */
     keep(on) {
       if (!on && underWay(read())) throw new Error(t("native.cloud.keepUnderWay"));
+      const pending = read();
+      if (on && pending?.phase === "keeping" && pending.retryAt && !running) write({ ...pending, retryAt: undefined });
       deps.keep?.write(on ? { v: 1, on: true, at: now() } : { v: 1, on: false });
       publish();
       return kick();

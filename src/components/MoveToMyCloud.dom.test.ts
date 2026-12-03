@@ -6,7 +6,7 @@ import { activeLocale, loadLocale, setLocale } from "@/lib/i18n";
 import { CloudAgentSettings } from "./CloudAgentTransfer";
 
 const fixture = vi.hoisted(() => ({ bots: [] as Array<{ id: string; name: string }> }));
-import { BotMoveLine, MoveChooser, MovedToMyCloudRow, useMoveToMyCloud } from "./MoveToMyCloud";
+import { BotMoveLine, MoveChooser, MovedToMyCloudRow, ReturnMovedBots, useMoveToMyCloud } from "./MoveToMyCloud";
 
 let container: HTMLDivElement, root: Root;
 const page = { botChoices: vi.fn(async () => ({ bots: fixture.bots })), moveBots: vi.fn(async () => ({ available: true, moving: [] })), moveEverything: vi.fn(async () => ({ available: true, moving: [] })), botMoveState: vi.fn(async () => ({ available: true, moving: ["moving-one"] })),
@@ -39,6 +39,17 @@ async function type(value: string) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("confirms all 13 recorded bots together", async () => {
+  const copied = named(13).map(bot => bot.id);
+  const botBringBack = vi.fn(async () => ({}));
+  window.ogb = { cloudSendPage: { ...page, botBringBack, botMoveState: async () => ({ available: true, moving: [], copied }) } } as never;
+  await act(async () => root.render(createElement(ReturnMovedBots)));
+  await click(all("button").find(button => button.textContent?.includes("13 bots")) ?? null);
+  expect(botBringBack).not.toHaveBeenCalled();
+  await click(all("button").find(button => button.textContent === "Bring back") ?? null);
+  expect(botBringBack).toHaveBeenCalledExactlyOnceWith(copied);
+});
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
