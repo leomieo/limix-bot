@@ -3,7 +3,7 @@
 // and restore, which keep this computer's credentials and make a safety copy first. A restore leaves automations off, so
 // what was on at My Cloud is read first, for one-home.mjs to switch on here after. The same, from a My Cloud that goes on
 // (`exportGrant` then gives an owner's code for it), brings this computer's bots home when the person keeps them here.
-import { copyReturnedChats } from "./bot-return-chats.mjs";
+import { copyReturnedChats, ensureReturnedBot } from "./bot-return-chats.mjs";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -68,7 +68,7 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
 
   return {
     stage,
-    async merge() {
+    async merge({ wholeWorkspace = false } = {}) {
       const asked = await exportGrant();
       if (!("grant" in asked)) return "deleted" in asked ? { deleted: true } : { later: "starting" in asked ? STARTING_MS : NOT_HELD_MS };
       const session = await open(asked.grant);
@@ -79,9 +79,18 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
           throw Error("Could not check which conversations can return to this computer.");
         }
         const keys = new Set(there.body.items.map(item => item.key));
-        for (const bot of here.body.bots) {
-          if (!bot.defaultBot && typeof bot.id === "string" && keys.has("bot:" + bot.id)) await copyReturnedChats(session, local, bot.id);
+        let bots = here.body.bots;
+        if (wholeWorkspace) {
+          const roster = await session.call("GET", "/api/bots?messages=0");
+          if (!roster.ok || !Array.isArray(roster.body?.bots)) throw Error("Could not read the My Cloud bot list.");
+          bots = roster.body.bots;
         }
+        for (const bot of bots) {
+          if (bot.defaultBot || (!wholeWorkspace && !keys.has("bot:" + bot.id))) continue;
+          if (wholeWorkspace) await ensureReturnedBot(local, bot, here.body.bots.find(row => row.id === bot.id));
+          await copyReturnedChats(session, local, bot.id);
+        }
+        if (wholeWorkspace) await copyReturnedChats(session, local);
         return { restored: "merged", switches: Object.fromEntries(there.body.automations.map(entry => [entry.key, entry.on === true])) };
       } finally { await session.close().catch(() => {}); }
     },

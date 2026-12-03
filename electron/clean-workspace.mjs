@@ -135,10 +135,13 @@ export function createCleanWorkspace({ dataDir, running, swap, allowed = () => t
     /** Settles once the swaps asked for so far are done. */
     settled: () => queue,
     /** Runs `work` on this computer's own copy, its server back first, and nothing opens the clean workspace meanwhile. */
-    async holding(work) {
+    async holding(work, returnToOriginal = false) {
       held++;
       try {
-        if (!(await leave())) throw new Error(t("native.home.ownCopyNotReady"));
+        const ready = returnToOriginal
+          ? await inTurn(() => ownCopy() || (allowed() && swapTo(dataDir())))
+          : await leave();
+        if (!ready) throw new Error(t("native.home.ownCopyNotReady"));
         return await work();
       } finally { held--; }
     },

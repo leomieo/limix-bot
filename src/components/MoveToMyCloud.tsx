@@ -163,6 +163,30 @@ function useBotMoveState(localPage = true): BotMoveState | null {
   return localPage ? known : null;
 }
 
+export function ReturnMovedBots() {
+  const ids = useBotMoveState()?.copied;
+  const [asked, setAsked] = useState<readonly string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const back = bridge()?.botBringBack;
+  if (!back || (!ids?.length && !asked.length)) return null;
+  const label = (count: number) => lx(`Đưa ${count} bot và lịch sử chat về máy này`, `Bring ${count} bots and their chats back to this computer`);
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try { await back([...asked]); setAsked([]); }
+    catch (cause) { setError(ipcErrorText(cause) ?? t("cloudSend.choose.failed")); }
+    finally { setBusy(false); readShared(); }
+  };
+  return <>
+    <button type="button" className="ui-button" disabled={!ids?.length} onClick={() => { setError(null); setAsked(ids ?? []); }}>{label(ids?.length ?? 0)}</button>
+    <ConfirmDialog open={asked.length > 0} tone="neutral" icon={<ArrowRightLeft size={18} />}
+      title={label(asked.length)} body={<>{lx("Các bot sẽ tạm dừng trên My Cloud. Tin nhắn sẽ được gộp vào lịch sử trên máy.", "The bots will pause on My Cloud. Their messages will be merged with this computer’s chat history.")}{error && <p role="alert">{error}</p>}</>}
+      confirmLabel={lx("Đưa về", "Bring back")} pending={busy} onConfirm={confirm} onCancel={() => { if (!busy) setAsked([]); }} />
+  </>;
+}
+
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 /** In words, for a bot on its way: moving now, or why it failed and when it tries again. */
 function moveStatusText(status: BotMoveStatus): string {

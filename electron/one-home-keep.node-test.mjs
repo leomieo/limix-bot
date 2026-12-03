@@ -15,8 +15,7 @@ const keyOf = (route) => {
  * My Cloud and two computers that move to it, each with its own app, journal, choice ("Keep this computer's bots on this
  * computer") and server. My Cloud holds each automation by key, on or off, and runs those that are on; a computer runs
  * those on here while it is not frozen. A move carries a computer's automations My Cloud lacks, off there until its switch
- * turns on what was on here. A come-home stages My Cloud's backup, and its restore replaces what the computer has with My
- * Cloud's things, every automation off. `events` is the order things happened in.
+ * turns on what was on here. A return merges chats into this computer's workspace. `events` is the order things happened in.
  */
 function world() {
   let clock = 1_000_000;
@@ -30,12 +29,6 @@ function world() {
       live: () => (desk.server.frozen ? [] : Object.keys(desk.server.on).filter((key) => desk.server.on[key]).sort()),
     };
     desk.make = () => {
-      // What one run of the app staged, as main keeps it.
-      let staged = null;
-      const stage = async () => {
-        if (!staged) { cloud.exports++; staged = { ...cloud.on }; events.push(`${id}: My Cloud's backup staged`); }
-        return { staged: true, switches: { ...staged } };
-      };
       return createOneHome({
       journal: {
         read: () => structuredClone(desk.journal),
@@ -80,6 +73,11 @@ function world() {
       },
       session: async () => ({
         async call(method, route, body) {
+          if (route === "/api/cloud-send/manifest") {
+            cloud.exports++;
+            events.push(`${id}: read Cloud switches`);
+            return reply(200, { automations: Object.entries(cloud.on).map(([key, on]) => ({ key, on })) });
+          }
           if (route === "/api/cloud-send/automations-off") {
             if (!cloud.takesOff) return reply(404, { error: "not found" });
             const off = body.keys.filter((key) => cloud.on[key]);
@@ -97,11 +95,8 @@ function world() {
         close: async () => {},
       }),
       keepHome: {
-        stage,
-        async bring() {
-          await stage();
-          desk.server.on = Object.fromEntries(Object.keys(staged).map((key) => [key, false]));
-          staged = null;
+        async merge(options) {
+          assert.deepEqual(options, { wholeWorkspace: true });
           desk.restored++;
           events.push(`${id}: restored`);
           return { restored: `restore-${id}-${desk.restored}`, switches: {} };
@@ -135,6 +130,8 @@ function world() {
     async moved() {
       w.advance(QUIET_MS + 1);
       for (const desk of [w.a, w.b]) { await desk.home.kick(); assert.equal(desk.journal.phase, "done", desk.name); assert.equal(desk.server.frozen, true); }
+      cloud.exports = 0;
+      events.length = 0;
       assert.deepEqual(w.runningOnCloud(), ["routine:a1", "routine:b1", "routine:c1", "webhook:aw"]);
     },
     runningOnCloud: () => Object.keys(cloud.on).filter((key) => cloud.on[key]).sort(),
@@ -194,18 +191,18 @@ test("switched on while the move goes, the move stops before its switch: a froze
   assert.deepEqual(v.runningOnCloud(), ["routine:c1"], "what it carried stays off on My Cloud");
 });
 
-test("switched on after this computer moved: its bots come home with My Cloud's backup, their automations run here and stop on My Cloud, and the other computer is untouched", async () => {
+test("switched on after this computer moved: its chats merge into this computer's workspace, their automations run here and stop on My Cloud, and the other computer is untouched", async () => {
   const w = world();
   await w.moved();
   const before = structuredClone({ journal: w.b.journal, server: w.b.server, carried: w.b.carried });
   await w.a.home.keep(true);
 
   assert.deepEqual(w.events, [
-    "a: My Cloud's backup staged",
+    "a: read Cloud switches",
     "a: off on My Cloud routine:a1 webhook:aw",
     "a: open here, automations off",
     "a: restored",
-  ], "the backup is taken before anything changes; this computer opens with nothing on");
+  ], "Cloud switches are read before anything changes; this computer opens with nothing on");
   assert.equal(w.a.journal.phase, "back");
   assert.equal(w.a.journal.kept, true);
   assert.equal(w.a.restarted, 1, "the app opens again to finish the restore");
@@ -214,8 +211,8 @@ test("switched on after this computer moved: its bots come home with My Cloud's 
 
   await w.a.relaunch().kick();
   assert.deepEqual(w.a.live(), ["routine:a1", "webhook:aw"], "what was on of this computer's at My Cloud runs here");
-  assert.deepEqual(w.a.server.on, { "routine:a1": true, "webhook:aw": true, "routine:a2": false, "routine:b1": false, "routine:c1": false },
-    "the other computer's and My Cloud's own came too, with their automations off");
+  assert.deepEqual(w.a.server.on, { "routine:a1": true, "webhook:aw": true, "routine:a2": false },
+    "only this computer's automations run here");
   assert.deepEqual(w.a.localCalls.find(([, route]) => route === "/api/cloud-send/home"), ["POST", "/api/cloud-send/home", { v: 1, webhooks: ["aw"] }],
     "only this computer's webhook says it has an address here again");
   assert.deepEqual(w.twice(), [], "nothing runs twice");
@@ -272,7 +269,7 @@ test("while this computer's bots are on their way home the switch can't be turne
 
   await w.a.relaunch().kick();
   assert.equal(w.a.journal.phase, "back");
-  assert.equal(w.cloud.exports, 2, "the backup is taken again after the app was killed");
+  assert.equal(w.cloud.exports, 1, "the saved switches survive restart");
   await w.a.relaunch().kick();
   assert.deepEqual(w.a.live(), ["routine:a1", "webhook:aw"], "what was on at My Cloud before it stopped there, not after");
   assert.deepEqual(w.twice(), []);
@@ -301,7 +298,7 @@ test("turned back off before anything changed on either side, home is My Cloud a
   const done = structuredClone(w.a.journal);
   w.cloud.takesOff = false;
   await w.a.home.keep(true);
-  assert.deepEqual([w.a.journal.phase, w.cloud.exports], ["keeping", 1], "My Cloud's backup was staged, and nothing else");
+  assert.deepEqual([w.a.journal.phase, w.cloud.exports], ["keeping", 1], "only the Cloud switches were read");
   await w.a.home.keep(false);
   const onDisk = (journal) => JSON.parse(JSON.stringify(journal));
   assert.deepEqual(onDisk(w.a.journal), onDisk(done), "the journal is as it was at the move");
