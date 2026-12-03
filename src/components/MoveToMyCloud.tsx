@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { lx } from "@/lib/limix-text";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "./Avatar";
-import { CloudAgentMoveOption, CloudSignInAfterMove, codexMoveCancelled } from "./CloudAgentTransfer";
+import { CloudAgentMoveOption, CloudSignInAfterMove } from "./CloudAgentTransfer";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NotNowButton, PRIMARY_BUTTON } from "./NoticeCard";
 
@@ -49,7 +49,6 @@ export function MoveChooser({ onClose, everything = true }: { onClose: () => voi
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [shown, setShown] = useState(CHOOSER_PAGE);
   const [busy, setBusy] = useState(false);
-  const [withCodex, setWithCodex] = useState(false);
   const [openAgentSettings, setOpenAgentSettings] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [level, setLevel] = useState<MoveLevel>("bot");
@@ -80,9 +79,8 @@ export function MoveChooser({ onClose, everything = true }: { onClose: () => voi
     setBusy(true);
     setError(null);
     try {
-      const result = await work();
-      if (result?.cancelled) setError(codexMoveCancelled());
-      else if (openAgentSettings && page?.openCloudAgentSettings) setSubmitted(true);
+      await work();
+      if (openAgentSettings && page?.openCloudAgentSettings) setSubmitted(true);
       else onClose();
     } catch (cause) { setError(ipcErrorText(cause) ?? t("cloudSend.choose.failed")); }
     finally { pending.current = false; setBusy(false); }
@@ -95,13 +93,11 @@ export function MoveChooser({ onClose, everything = true }: { onClose: () => voi
       className="ui-modal relative flex max-h-[min(700px,calc(100dvh-32px))] w-[min(440px,calc(100vw-32px))] flex-col overflow-y-auto border-0 p-5 text-ink">
       <h2 id="move-chooser-title" className="pe-8 text-[17px] font-semibold">{t("cloudSend.choose.title")}</h2>
       <p className="mt-1 text-[14px] leading-5 text-ink-secondary">{t("cloudSend.choose.line")}</p>
+      {page?.openCloudAgentSettings && <div className="mt-3">
+        <CloudAgentMoveOption bridge={page} openAfter={openAgentSettings} setOpenAfter={setOpenAgentSettings} disabled={busy} />
+      </div>}
       {everything && <button type="button" disabled={busy} data-move-everything="" className={`${PRIMARY_BUTTON} mt-4 w-full justify-center`}
         onClick={() => void go(page?.moveEverything && (() => page.moveEverything!()))}>{lx("Sao chép workspace lên My Cloud", "Copy workspace to My Cloud")}</button>}
-      {everything && <p className="mt-2 text-[12px] text-ink-secondary">{lx("Bản trên máy vẫn dùng được. Với agent cần phiên riêng, hãy đăng nhập trong Cài đặt AI trên My Cloud.", "Your local copy stays available. For agents that need a separate session, sign in through AI settings on My Cloud.")}</p>}
-      {(page?.importCloudCodexSession || page?.openCloudAgentSettings) && <div className="mt-3">
-        <CloudAgentMoveOption bridge={page} checked={withCodex} setChecked={setWithCodex} openAfter={openAgentSettings} setOpenAfter={setOpenAgentSettings} disabled={busy} />
-      </div>}
-
       <div className="mt-4 flex items-center gap-2">
         <input type="search" value={query} placeholder={t("cloudSend.choose.search")} aria-label={t("cloudSend.choose.search")} data-move-search=""
           onChange={(event) => { setQuery(event.target.value); setShown(CHOOSER_PAGE); }} className="min-w-0 flex-1 rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:border-accent focus:outline-none disabled:opacity-50" />
@@ -128,7 +124,7 @@ export function MoveChooser({ onClose, everything = true }: { onClose: () => voi
       <div className="mt-3"><MoveLevelPicker value={level} onChange={setLevel} disabled={busy} /></div>
       {error && <p role="alert" className="mt-2 text-[13px] text-danger">{error}</p>}
       <button type="button" disabled={busy || !chosen.size} data-move-chosen="" className="ui-button mt-3 w-full justify-center py-1.5 text-[14px]"
-        onClick={() => void go(page?.moveBots && (() => withCodex ? page.moveBots!([...chosen], level, true) : page.moveBots!([...chosen], level)))}>
+        onClick={() => void go(page?.moveBots && (() => page.moveBots!([...chosen], level)))}>
         {busy && <Loader2 size={14} aria-hidden="true" className="me-1.5 animate-spin" />}
         {chosen.size === 1 ? t("cloudSend.choose.moveOne") : t("cloudSend.choose.moveSome", { count: chosen.size })}
       </button>
@@ -219,7 +215,6 @@ export function useMoveToMyCloud(localPage = true, cloudPage = false) {
   const [releveling, setReleveling] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [withCodex, setWithCodex] = useState(false);
   const [openAgentSettings, setOpenAgentSettings] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [level, setLevel] = useState<MoveLevel>("bot");
@@ -232,8 +227,7 @@ export function useMoveToMyCloud(localPage = true, cloudPage = false) {
     try {
       if (releveling && page.botMoveLevel) { await page.botMoveLevel([asked.id], level); readShared(); }
       else {
-        const result = withCodex ? await page.moveBots([asked.id], level, true) : await page.moveBots([asked.id], level);
-        if (result?.cancelled) { setError(codexMoveCancelled()); return; }
+        await page.moveBots([asked.id], level);
         if (openAgentSettings && page.openCloudAgentSettings) { setSubmitted(true); return; }
       }
       setAsked(null);
@@ -267,7 +261,7 @@ export function useMoveToMyCloud(localPage = true, cloudPage = false) {
         hint: moving ? lx("Bot này đang được chuyển lên Cloud.", "This bot is moving to Cloud.") : known === null ? lx("Chưa đọc được trạng thái chuyển bot. Mở Cài đặt → Limix Cloud để kiểm tra kết nối.", "Transfer status is unavailable. Check Settings → Limix Cloud.") : blockedHint(known.blocked),
       })];
       return [item(<Cloud size={16} className="text-ink-secondary" />, t("cloudSend.botMove.menu"), () => {
-        setError(null); setReleveling(false); setWithCodex(false); setOpenAgentSettings(false); setSubmitted(false); setAsked(bot);
+        setError(null); setReleveling(false); setOpenAgentSettings(false); setSubmitted(false); setAsked(bot);
       }),
         item(<ArrowRightLeft size={16} className="text-ink-secondary" />, lx("Chọn nhiều bot để chuyển lên Cloud…", "Choose bots to move to Cloud…"), () => setChoosing(true))];
     },
@@ -286,8 +280,8 @@ export function useMoveToMyCloud(localPage = true, cloudPage = false) {
       body={<span className="flex flex-col gap-2" data-bot-move-confirm="">
         <span>{releveling ? lx("Lượt chuyển đang chạy sẽ mang theo mức bạn chọn từ lần chép tiếp theo. Mức nhẹ hơn bỏ qua phần còn lại chưa chép.", "The move under way carries the level you pick from its next copy. A lighter level skips what is not copied yet.") : t("cloudSend.botMove.confirmBody", names)}</span>
         <MoveLevelPicker value={level} onChange={setLevel} disabled={busy} />
-        {!releveling && (page?.importCloudCodexSession || page?.openCloudAgentSettings) &&
-          <CloudAgentMoveOption bridge={page} checked={withCodex} setChecked={setWithCodex} openAfter={openAgentSettings} setOpenAfter={setOpenAgentSettings} disabled={busy} />}
+        {!releveling && page?.openCloudAgentSettings &&
+          <CloudAgentMoveOption bridge={page} openAfter={openAgentSettings} setOpenAfter={setOpenAgentSettings} disabled={busy} />}
         {error && <span role="alert" className="text-danger">{error}</span>}
       </span>}
       confirmLabel={releveling ? lx("Đổi", "Change") : t("cloudSend.botMove.confirm")} pending={busy} onCancel={() => { if (!busy) setAsked(null); }} onConfirm={confirm} />}</>,

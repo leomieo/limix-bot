@@ -1,3 +1,13 @@
+Limix Bot 0.3.156
+
+## Tiếng Việt
+
+- Khi sao chép bot lên My Cloud, Limix Bot tự sao chép các kết nối AI được hỗ trợ. Với agent cần đăng nhập riêng, bạn có thể mở cài đặt AI trên Cloud ngay sau khi gửi yêu cầu.
+
+## English
+
+- Copying bots to My Cloud automatically copies supported AI connections. For agents that need a separate sign-in, you can open Cloud AI settings after submitting the copy.
+
 Limix Bot 0.3.155
 
 ## Tiếng Việt
