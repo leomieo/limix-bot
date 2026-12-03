@@ -116,6 +116,13 @@ export interface ConfigRouteDeps {
 }
 
 const movePreferences = z.object({
+  rooms: CONFIG_PATCH_FIELDS.rooms,
+  threads: CONFIG_PATCH_FIELDS.threads,
+  budgets: CONFIG_PATCH_FIELDS.budgets,
+  context: CONFIG_PATCH_FIELDS.context,
+  memory: CONFIG_PATCH_FIELDS.memory,
+  decisions: CONFIG_PATCH_FIELDS.decisions,
+  loopGuard: CONFIG_PATCH_FIELDS.loopGuard,
   defaultModelSelection: CONFIG_PATCH_FIELDS.defaultModelSelection,
   everyBotRules: CONFIG_PATCH_FIELDS.everyBotRules,
   newBots: z.object({ effort: z.enum(EFFORT_LEVELS) }).strict().optional(),
@@ -124,6 +131,13 @@ const movePreferences = z.object({
 function personalPreferences(cfg: AppConfig): z.infer<typeof movePreferences> {
   const selection = cfg.defaultModelSelection ?? cfg.newBotDefaults?.profile.modelSelection;
   return {
+    ...(cfg.rooms ? { rooms: cfg.rooms } : {}),
+    ...(cfg.threads ? { threads: cfg.threads } : {}),
+    ...(cfg.budgets ? { budgets: cfg.budgets } : {}),
+    ...(cfg.context ? { context: cfg.context } : {}),
+    ...(cfg.memory ? { memory: cfg.memory } : {}),
+    ...(cfg.decisions ? { decisions: cfg.decisions } : {}),
+    ...(cfg.loopGuard ? { loopGuard: cfg.loopGuard } : {}),
     ...(selection?.instanceId && selection.model ? { defaultModelSelection: selection } : {}),
     ...(cfg.everyBotRules?.trim() ? { everyBotRules: cfg.everyBotRules } : {}),
     ...(cfg.newBots?.effort ? { newBots: { effort: cfg.newBots.effort } } : {}),

@@ -1,3 +1,15 @@
+Limix Bot 0.3.151
+
+## Tiếng Việt
+
+- Sao chép workspace lên My Cloud bằng một lần bấm và tiếp tục dùng bản trên máy. Với agent cần phiên riêng, bạn đăng nhập trong cài đặt AI trên Cloud.
+- Cài đặt hội thoại, bộ nhớ và ngân sách có thể đi cùng bot. Khi việc sao chép tạm dừng, menu tài khoản hiển thị trạng thái chờ.
+
+## English
+
+- Copy your workspace to My Cloud in one click and keep using your local copy. Sign in through Cloud AI settings for agents that need their own session.
+- Conversation, memory and budget preferences travel with your bots. The account menu shows when a return to your computer is waiting to resume.
+
 Limix Bot 0.3.150
 
 ## Tiếng Việt

@@ -112,6 +112,7 @@ export function installCloudSend({ ipcMain, cloudPage, server, local, home, cook
     return ask();
   };
   const send = createCloudSend({
+    retainLocalAccounts: true,
     local,
     cloud: {
       origin: () => home()?.origin ?? null,

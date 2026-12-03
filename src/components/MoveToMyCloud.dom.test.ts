@@ -90,7 +90,7 @@ it("offers a Codex session only on a capable desktop and only with consent at su
   expect(q("[data-move-chooser]")!.textContent).toContain("auth.json");
   transfer.moveEverything.mockResolvedValueOnce({ available: true, moving: [], cancelled: true });
   await click(q("[data-move-everything]"));
-  expect(transfer.moveEverything).toHaveBeenCalledWith(true);
+  expect(transfer.moveEverything).toHaveBeenCalledWith();
   expect(onClose).not.toHaveBeenCalled();
   expect(q('[role="alert"]')!.textContent).toContain("cancelled");
   await click(q('[data-move-bot="b1"]'));

@@ -216,6 +216,7 @@ export interface CloudMoveCheck {
 }
 
 export function createCloudSend(deps: {
+  retainLocalAccounts?: boolean;
   /** `timeoutMs`: how long a request that lists much may take on this computer's own server. */
   local(route: string, init?: { method?: string; timeoutMs?: number }): Promise<Response>;
   cloud: {

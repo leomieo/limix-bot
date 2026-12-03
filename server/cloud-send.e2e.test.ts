@@ -20,17 +20,17 @@ it("moves Limix Bot's saved AI preferences once and preserves the Cloud owner's 
   const model = { instanceId: "claude", model: "claude-sonnet-5" };
   expect((await fx.local("PATCH", "/api/config", {
     everyBotRules: "Answer in Vietnamese.", newBots: { effort: "high" }, defaultModelSelection: model,
-    computerName: "Desk fixture",
+    computerName: "Desk fixture", memory: { tidyHour: 6 },
   })).status).toBe(200);
   expect((await fx.local("GET", path)).body).toEqual({ v: 1, preferences: {
-    defaultModelSelection: model, everyBotRules: "Answer in Vietnamese.", newBots: { effort: "high" },
+    defaultModelSelection: model, everyBotRules: "Answer in Vietnamese.", newBots: { effort: "high" }, memory: { tidyHour: 6 },
   } });
   expect((await fx.onCloud("PATCH", "/api/config", { everyBotRules: "Use this Cloud's rules." })).status).toBe(200);
   expect((await fx.onCloud("POST", path, { computerName: "Other" })).status).toBe(400);
   expect((await fx.local("POST", path, { newBots: { effort: "high" } })).status).toBe(403);
   const moved = await fx.move();
   expect(moved.result.failed).toEqual([]);
-  expect(moved.result.settings).toEqual(expect.arrayContaining(["defaultModelSelection", "newBots"]));
+  expect(moved.result.settings).toEqual(expect.arrayContaining(["defaultModelSelection", "newBots", "memory"]));
   expect(moved.result.settings).not.toContain("everyBotRules");
   expect((await fx.onCloud("GET", "/api/config")).body).toMatchObject({
     everyBotRules: "Use this Cloud's rules.", newBots: { effort: "high" }, computerName: "",

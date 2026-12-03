@@ -218,7 +218,7 @@ const movedResult = () => ({ moved: 0, memory: 0, files: { sent: 0, kept: 0 }, c
  * name the team gave it; never apps, keys, logins, settings or its notes about the person. `local` is then the bot's
  * own Cloud, and `label` names the person beside a file or bot of the same name.
  */
-export function createCloudSend({ local, cloud, handoff, store, onChange = () => {}, now = Date.now, sleep, patience = {}, engineWaitMs, space, team = null, t = nativeText.englishText.t }) {
+export function createCloudSend({ local, cloud, handoff, store, onChange = () => {}, now = Date.now, sleep, patience = {}, engineWaitMs, space, retainLocalAccounts = false, team = null, t = nativeText.englishText.t }) {
   let saved = parseSendState(safeRead(store));
   let view = { cloud: "none", plan: null, local: null, theirs: null, chats: null };
   let running = null, progress = null, checking = null, localScope = null;
@@ -496,7 +496,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       if (!localResponse.ok) throw new Error(t("native.cloud.stayed.settings"));
       const source = await localResponse.json();
       if (!record(source.preferences) || !Object.keys(source.preferences).length) return;
-      const preferences = pick(source.preferences, ["defaultModelSelection", "everyBotRules", "newBots"]);
+      const preferences = pick(source.preferences, ["defaultModelSelection", "everyBotRules", "newBots", "rooms", "threads", "budgets", "context", "memory", "decisions", "loopGuard"]);
       const answer = await session.call("POST", route, preferences);
       if (answer.status === 404) throw new Error(t("native.home.updateServer", { name: "My Cloud" }));
       if (!answer.ok || answer.body?.v !== 1 || !Array.isArray(answer.body.saved)) throw refusedError("refused", answer, t("native.cloud.stayed.settings"));
@@ -525,6 +525,10 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   async function moveConnections(origin, session, result, final) {
     const kept = entry(origin);
     const failed = (id, label, error, last) => result.failed.push({ key: id, kind: "connection", label, error: sentence(error) ?? t("native.home.itemDidNotMove"), ...(last ? { final: true } : {}) });
+    if (retainLocalAccounts && kept.release.length) {
+      kept.release = [];
+      persist();
+    }
     if (final && kept.release.length) {
       kept.release = await releaseConnections(kept.release, { local: connectionLocal, target: session }).catch(() => kept.release);
       persist();
@@ -532,13 +536,13 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     let collected;
     try { collected = await collectConnections(connectionLocal); }
     catch (error) { failed("connections", "Apps and keys", error?.message, false); return null; }
-    const moved = await sendConnections(collected, session, { local: connectionLocal, signIns: final, t, ...(engineWaitMs !== undefined ? { waitMs: engineWaitMs } : {}),
+    const moved = await sendConnections(collected, session, { local: connectionLocal, signIns: final, release: !retainLocalAccounts, t, ...(engineWaitMs !== undefined ? { waitMs: engineWaitMs } : {}),
       onProgress: (step) => { progress = { done: step.done, total: step.total }; publish(); } });
     result.connections += moved.moved.length + moved.runsHere.length;
     for (const failure of moved.failed) failed(failure.id, failure.label, failure.message, failure.final);
     for (const held of moved.held ?? []) result.notes.push({ kind: "held", connection: held.label });
     for (const stayed of moved.runsHere) if (!stayed.off) result.notes.push({ kind: "stayed", connection: stayed.label, ...(stayed.needs ? { needs: stayed.needs } : {}) });
-    if (moved.release.length) {
+    if (!retainLocalAccounts && moved.release.length) {
       kept.release = [...kept.release.filter((held) => !moved.release.some((next) => next.id === held.id)), ...moved.release];
       persist();
     }
