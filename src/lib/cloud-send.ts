@@ -104,7 +104,13 @@ export function moveLine(move: OneHomeView, page: "local" | "cloud"): { kind: "s
     const text = move.left?.length || move.stayed?.length ? t("cloudSend.move.doneLeft") : list.length ? t("cloudSend.move.done", { list: listOf(list) }) : t("cloudSend.move.doneAll");
     return { kind: "done", text, extra: [...notCarried(move.left), ...stayedHere(move.stayed), ...move.held.map((key) => t("cloudSend.result.held", { key }))], ...(move.phone ? { phone: true as const } : {}) };
   }
-  if (move.phase === "keeping") return { kind: "sending", text: move.waitingToRetry ? lx("Đưa bot về máy bị gián đoạn. Mở Limix Cloud để xem chi tiết.", "Bot return interrupted. Open Limix Cloud for details.") : t(move.updating ? "cloudSend.move.keepingUpdating" : "cloudSend.move.keeping"), extra: [] };
+  if (move.phase === "keeping") {
+    if (move.waitingToRetry) {
+      const text = lx("Đang chờ tiếp tục đưa bot về máy. Mở Limix Cloud để xem chi tiết.", "Waiting to resume the bot return. Open Limix Cloud for details.");
+      return { kind: "failed", text, reason: text, extra: [] };
+    }
+    return { kind: "sending", text: t(move.updating ? "cloudSend.move.keepingUpdating" : "cloudSend.move.keeping"), extra: [] };
+  }
   if (move.phase === "home-again" || move.phase === "back") {
     if (page !== "local") return null;
     if (move.phase === "back" && move.kept) return { kind: "done", text: t("cloudSend.move.kept"), extra: [] };

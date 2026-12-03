@@ -95,11 +95,13 @@ export function MoveChooser({ onClose, everything = true }: { onClose: () => voi
       className="ui-modal relative flex max-h-[min(700px,calc(100dvh-32px))] w-[min(440px,calc(100vw-32px))] flex-col overflow-y-auto border-0 p-5 text-ink">
       <h2 id="move-chooser-title" className="pe-8 text-[17px] font-semibold">{t("cloudSend.choose.title")}</h2>
       <p className="mt-1 text-[14px] leading-5 text-ink-secondary">{t("cloudSend.choose.line")}</p>
+      {everything && <button type="button" disabled={busy} data-move-everything="" className={`${PRIMARY_BUTTON} mt-4 w-full justify-center`}
+        onClick={() => void go(page?.moveEverything && (() => page.moveEverything!()))}>{lx("Sao chép workspace lên My Cloud", "Copy workspace to My Cloud")}</button>}
+      {everything && <p className="mt-2 text-[12px] text-ink-secondary">{lx("Bản trên máy vẫn dùng được. Với agent cần phiên riêng, hãy đăng nhập trong Cài đặt AI trên My Cloud.", "Your local copy stays available. For agents that need a separate session, sign in through AI settings on My Cloud.")}</p>}
       {(page?.importCloudCodexSession || page?.openCloudAgentSettings) && <div className="mt-3">
         <CloudAgentMoveOption bridge={page} checked={withCodex} setChecked={setWithCodex} openAfter={openAgentSettings} setOpenAfter={setOpenAgentSettings} disabled={busy} />
       </div>}
-      {everything && <button type="button" disabled={busy} data-move-everything="" className={`${PRIMARY_BUTTON} mt-4 w-full justify-center`}
-        onClick={() => void go(page?.moveEverything && (() => withCodex ? page.moveEverything!(true) : page.moveEverything!()))}>{t("cloudSend.choose.everything")}</button>}
+
       <div className="mt-4 flex items-center gap-2">
         <input type="search" value={query} placeholder={t("cloudSend.choose.search")} aria-label={t("cloudSend.choose.search")} data-move-search=""
           onChange={(event) => { setQuery(event.target.value); setShown(CHOOSER_PAGE); }} className="min-w-0 flex-1 rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:border-accent focus:outline-none disabled:opacity-50" />

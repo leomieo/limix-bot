@@ -178,6 +178,13 @@ test("the first pass leaves a sign-in that refreshes itself here; the final pass
   await send.send({ reason: "move", final: true });
   assert.ok(move.calls.includes("PUT /api/cloud-connections/mcp/linear/sign-in"));
   assert.deepEqual(move.asked.filter((what) => what.kind === "connection-release").map((what) => what.id), ["mcp:linear"]);
+  const copy = sides({ connections: [{ id: "mcp:linear", kind: "mcp", label: "linear", signIn: true }],
+    secrets: { "mcp:linear": { connection: { mcp: linear }, digest: "d".repeat(64) } } });
+  const personal = createCloudSend({ ...copy.deps, retainLocalAccounts: true });
+  await personal.send({ reason: "move", final: true });
+  assert.ok(copy.calls.includes("PUT /api/cloud-connections/mcp/linear/sign-in"));
+  assert.ok(!copy.asked.some((what) => what.kind === "connection-release"));
+
 });
 
 test("a bot a move made on My Cloud has all its fields sent again when the move was cut short before they were recorded", async () => {

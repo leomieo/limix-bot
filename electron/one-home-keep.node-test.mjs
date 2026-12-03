@@ -263,7 +263,7 @@ test("while this computer's bots are on their way home the switch can't be turne
   assert.equal(w.a.journal.phase, "keeping");
   assert.equal(w.a.journal.offThere, true);
   assert.equal(w.a.home.away(), true, "the window stays on My Cloud meanwhile");
-  assert.deepEqual(w.a.home.view(), { phase: "keeping" });
+  assert.deepEqual(w.a.home.view(), { phase: "keeping", waitingToRetry: true });
   assert.throws(() => w.a.home.keep(false), /on their way back/u);
   assert.deepEqual(w.runningOnCloud(), ["routine:b1", "routine:c1"]);
 

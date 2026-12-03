@@ -215,6 +215,7 @@ export function createOneHome(deps) {
   let queuedFor = null;
   /** No move has started, and the person is asked first which bots go (`deps.choosing`). */
   let choosing = false;
+  let returning = false;
 
   const read = () => parseJournal(deps.journal.read());
   const kept = () => { try { return parseKeep(deps.keep?.read()).on; } catch { return false; } };
@@ -249,7 +250,7 @@ export function createOneHome(deps) {
     if (!journal || journal.paused || (journal.told && journal.phase !== "keeping")) return null;
     if (journal.phase === "done") return { phase: "done", ...(journal.localRetained ? { localRetained: true } : {}), ...(Number.isSafeInteger(journal.doneAt) ? { at: journal.doneAt } : {}), ...(journal.counts ? { counts: journal.counts } : {}), phone: journal.phone === true, held: journal.held ?? [],
       ...(journal.left?.length ? { left: journal.left } : {}), ...(journal.stayed?.length ? { stayed: journal.stayed } : {}) };
-    if (journal.phase === "keeping") return { phase: "keeping", ...(journal.updating ? { updating: true } : journal.returnError && journal.retryAt > now() ? { waitingToRetry: true } : {}) };
+    if (journal.phase === "keeping") return { phase: "keeping", ...(journal.updating ? { updating: true } : !returning ? { waitingToRetry: true } : {}) };
     if (journal.phase === "home-again" || journal.phase === "back") {
       return { phase: journal.phase, ...(journal.lost ? { lost: true } : {}), ...(journal.elsewhere ? { elsewhere: journal.elsewhere } : {}), ...(journal.kept ? { kept: true } : {}),
         ...(journal.phase === "back" && journal.gone ? { gone: true } : {}) };
@@ -665,19 +666,23 @@ export function createOneHome(deps) {
       : write({ ...journal, phase: "keeping", keptFrom: journal.phase, keptAt: now(), retryAt: undefined, error: undefined, failingSince: undefined, tries: undefined, failure: undefined });
     if (!deps.keepHome || !cloud?.ready) return null;
     if (next.retryAt > now()) { later(next.retryAt - now()); return null; }
-    if (!deps.onReturnWorkspace) return finishComingHome(next);
+    returning = true;
+    publish();
     try {
+      if (!deps.onReturnWorkspace) return await finishComingHome(next);
       return await deps.onReturnWorkspace(() => {
         const current = deps.cloud();
         return current?.ready && current.account === next.cloud.account && sameCloud(current, next.cloud) ? finishComingHome(next) : null;
       });
     }
     catch (error) {
+      if (!deps.onReturnWorkspace) throw error;
       log(`one home: the return workspace is not ready (${error?.message ?? error})`);
       write({ ...next, returnError: "local", retryAt: now() + MINUTE });
       later(MINUTE);
       return null;
     }
+    finally { returning = false; publish(); }
   }
 
   async function finishComingHome(next) {
