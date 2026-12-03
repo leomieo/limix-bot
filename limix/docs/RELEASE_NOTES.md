@@ -2,10 +2,12 @@ Limix Bot 0.3.153
 
 ## Tiếng Việt
 
+- Khi đăng xuất Limix Cloud, biểu tượng My Cloud biến mất khỏi thanh bên.
 - Khi gỡ tài khoản Claude, ChatGPT hoặc endpoint đang dùng, bạn có thể chuyển các bot sang agent khác đã sẵn sàng. Lượt đang chạy sẽ dừng. Nếu chưa có agent thay thế, ứng dụng giữ lại tài khoản.
 
 ## English
 
+- Signing out of Limix Cloud removes the My Cloud icon from the sidebar.
 - Removing a Claude or ChatGPT account or a custom endpoint can switch its bots to another ready agent. Active turns stop. If no replacement is ready, the account stays available.
 
 Limix Bot 0.3.152
