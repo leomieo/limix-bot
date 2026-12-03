@@ -227,3 +227,17 @@ it("the line says how the move goes, and Try again and Open My Cloud reach main"
   await click(all("button").find((button) => button.textContent === "Open My Cloud") ?? null);
   expect(page.openMyCloud).toHaveBeenCalled();
 });
+it("returns the selected bot from its Cloud menu only after confirmation", async () => {
+  const botBringBack = vi.fn(async () => ({ available: true, moving: [] }));
+  window.ogb = { cloudSendPage: { ...page, botBringBack } } as never;
+  function CloudMenu() {
+    const move = useMoveToMyCloud(false, true);
+    return createElement("div", null, ...move.items({ id: "return-me", name: "Ada" } as never,
+      ((_icon: unknown, label: string, click: () => void) => createElement("button", { key: label, "data-return": "", onClick: click }, label)) as never), move.dialog);
+  }
+  await act(async () => root.render(createElement(CloudMenu)));
+  await click(q("[data-return]"));
+  expect(botBringBack).not.toHaveBeenCalled();
+  await click(all("button").find(button => button.textContent === "Bring back") ?? null);
+  expect(botBringBack).toHaveBeenCalledWith(["return-me"]);
+});

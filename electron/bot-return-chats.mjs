@@ -54,3 +54,27 @@ export async function copyReturnedChats(cloud, local, botId) {
     }
   }
 }
+
+export async function returnCloudBot(cloud, local, id) {
+  const source = await cloud.call("GET", "/api/bots?messages=0");
+  const bot = source.ok && source.body?.bots?.find(row => row.id === id);
+  if (!bot || bot.defaultBot || !THREAD.test(bot.threadId)) throw Error("This Cloud bot is unavailable.");
+  const here = await local.call("GET", "/api/bots?messages=0");
+  if (!here.ok || !Array.isArray(here.body?.bots)) throw Error("Could not open this computer's bot list.");
+  const existing = here.body.bots.find(row => row.id === id);
+  if (existing && existing.threadId !== bot.threadId) throw Error("This computer already uses that bot ID for another conversation.");
+  if (!existing) {
+    const fields = Object.fromEntries(["name", "title", "description", "soul", "color", "mascotBody", "mascotExpression"].filter(key => typeof bot[key] === "string").map(key => [key, bot[key]]));
+    const created = await local.call("POST", "/api/bots", { ...fields, id, threadId: bot.threadId, useDefaults: false });
+    if (!created.ok || created.body?.bot?.id !== id) throw Error("Could not create this bot on the computer.");
+  }
+  const before = await cloud.call("GET", "/api/paused");
+  if (!before.ok || !Array.isArray(before.body?.bots)) throw Error("Could not check this bot's Cloud state.");
+  const pause = paused => cloud.call("POST", "/api/paused", { kind: "bot", id, paused });
+  if (!(await pause(true)).ok) throw Error("Could not pause this bot on My Cloud.");
+  try { await copyReturnedChats(cloud, local, id); }
+  catch (error) {
+    if (!before.body.bots.includes(id) && !(await pause(false)).ok) throw Error("The bot is paused on My Cloud. Retry the transfer.");
+    throw error;
+  }
+}
