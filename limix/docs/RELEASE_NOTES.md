@@ -61,12 +61,12 @@ Limix Bot 0.3.145
 ## Tiếng Việt
 
 - Kho kỹ năng có bảy kỹ năng Obsidian kèm hướng dẫn tiếng Việt. Thêm kỹ năng theo từng bot để soạn ghi chú, tạo bảng và sơ đồ, trích nội dung web hoặc tạo ghi chú theo mẫu.
-- Khi chuyển bot sang My Cloud, Limix Bot giữ lựa chọn agent và model mà máy đích hỗ trợ. Có thể chọn mang theo phiên ChatGPT dạng tệp của Codex hoặc mở cài đặt AI để kết nối tài khoản trên Cloud.
+- Khi chuyển bot sang My Cloud, bot giữ lựa chọn AI được Cloud hỗ trợ. Bạn có thể mang theo phiên ChatGPT hoặc kết nối tài khoản trong cài đặt AI trên Cloud.
 
 ## English
 
 - The skill store includes seven Obsidian skills with Vietnamese guides. Add them per bot to write notes, build views and canvases, extract web content, or generate notes from templates.
-- My Cloud moves preserve agent and model selections supported by the destination. You can transfer a file-backed Codex ChatGPT sign-in or open Cloud AI settings to connect accounts.
+- Bots moved to My Cloud keep the AI selections supported there. You can bring your ChatGPT sign-in or connect an account in Cloud AI settings.
 
 Limix Bot 0.3.144
 
@@ -140,12 +140,12 @@ Limix Bot 0.3.138
 
 ## Tiếng Việt
 
-- Gợi ý tin nhắn tiếp theo trong chat riêng xét tối đa tám tin nhắn trên nhánh đang mở để giữ yêu cầu và các đính chính gần đây. Nhấn Tab để chèn bản nháp hoặc Esc để bỏ qua.
+- Gợi ý trong chat riêng bám theo cuộc trò chuyện đang mở. Nhấn Tab để chèn bản nháp hoặc Esc để bỏ qua.
 - Trong Cài đặt, bạn có thể chọn Tự động, Chỉ dùng quy tắc cục bộ hoặc Tắt. Chat nhóm dùng quy tắc cục bộ.
 
 ## English
 
-- Next-message suggestions in direct chats use up to eight messages from the current branch to account for recent instructions and corrections. Press Tab to insert an editable draft or Esc to dismiss.
+- Suggestions in direct chats follow the current conversation. Press Tab to insert an editable draft or Esc to dismiss.
 - Settings offers Automatic, Local rules only, and Off. Group chats use local rules.
 
 Limix Bot 0.3.137
@@ -167,14 +167,12 @@ Limix Bot 0.3.136
 - Trong chat riêng, gõ `/context` để xem mức sử dụng ngữ cảnh hoặc `/compact` để tóm tắt tin nhắn cũ. Cả hai lệnh chạy ngay trong chat mà không gửi tin nhắn cho bot.
 - Hỗ trợ đăng nhập vào máy chủ MCP yêu cầu xác thực OAuth bằng client secret khi đăng ký.
 - Claude Code thử kết nối lại MCP tùy chỉnh ở lượt kế tiếp nếu kết nối lúc khởi động thất bại.
-- Khi lệnh shell hết thời gian, bot được nhắc kiểm tra trạng thái thực tế trước khi chạy lại.
 
 ## English
 
 - Enter `/context` to view context usage or `/compact` to summarize older messages in a direct conversation. Both commands run without sending a message to the bot.
 - Sign in to MCP servers that require OAuth client-secret authentication during registration.
 - Claude Code retries a custom MCP connection on the next turn if it failed at startup.
-- After a shell command times out, the bot is prompted to check the actual state before retrying.
 
 Limix Bot 0.3.135
 
@@ -336,11 +334,11 @@ Limix Bot 0.3.121
 
 ## Tiếng Việt
 
-- Khi một bot hỏi Jev nhiều lần cùng một câu hỏi với cùng dữ liệu trong một lượt xử lý, Limix Bot có thể dùng lại kết quả trong 30 giây. Điều này giúp giảm số lần gọi Jev. Mỗi bot và mỗi cuộc trò chuyện dùng kết quả riêng.
+- Giảm yêu cầu xử lý trùng khi bot dùng Jev.
 
 ## English
 
-- When a bot asks Jev the same question with the same data more than once in a turn, Limix Bot can reuse the result for 30 seconds. This reduces duplicate Jev calls. Results are scoped to each bot and conversation.
+- Reduce duplicate processing requests when bots use Jev.
 
 Limix Bot 0.3.120
 
