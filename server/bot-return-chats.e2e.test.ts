@@ -36,8 +36,8 @@ it("returns only the chosen bot, merges history and new chats, and safely repeat
   await seed(fx.local, bot.threadId, [shared]);
   fx.account.state = { ...fx.account.state, machine: { status: "ready", origin: fx.cloudBase, moves: true } };
   await fx.call("cloud-send:move-bots", "local", [bot.id], "chats");
-  const onCloud = async () => (await fx.local("GET", "/api/bots")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.movedTo?.state;
-  await expect.poll(onCloud, { timeout: 120_000, interval: 250 }).toBe("moved");
+  const copied = async () => (await fx.call<{ copied?: string[] }>("cloud-send:bot-move-state", "local")).copied ?? [];
+  await expect.poll(copied, { timeout: 120_000, interval: 250 }).toContain(bot.id);
   expect(await rowIds(fx.onCloud, bot.threadId)).toEqual([...greeting, "shared"]);
   await seed(fx.local, bot.threadId, [shared, message("local-only", start + 1, "shared")]);
   await seed(fx.onCloud, bot.threadId, [shared, message("cloud-only", start + 2, "shared")]);
@@ -58,14 +58,14 @@ it("returns only the chosen bot, merges history and new chats, and safely repeat
   fx.intercept = (url) => url.includes(`thread=${thread.threadId}&after=`) && !url.includes("&after=0&")
     ? Response.json({}, { status: 503 }) : null;
   await expect(fx.call("cloud-send:bot-bring-back", "local", [bot.id])).rejects.toThrow(/finish downloading/u);
-  expect(await onCloud()).toBe("moved");
+  expect(await copied()).toContain(bot.id);
   expect((await fx.onCloud("GET", "/api/paused")).body.bots).not.toContain(bot.id);
   const firstPage = await rowIds(fx.local, thread.threadId);
   expect(firstPage).toEqual(history.slice(0, 300).map((row) => row.id));
 
   fx.intercept = null;
   await fx.call("cloud-send:bot-bring-back", "local", [bot.id]);
-  expect(await onCloud()).toBeUndefined();
+  expect(await copied()).not.toContain(bot.id);
   expect((await fx.onCloud("GET", "/api/paused")).body.bots).toContain(bot.id);
   expect((await fx.onCloud("GET", "/api/paused")).body.bots).not.toContain(other.id);
   expect((await fx.local("GET", "/api/bots")).body.bots.some((candidate: { id: string }) => candidate.id === other.id)).toBe(false);
