@@ -78,42 +78,15 @@ function enableAgentTransfer() {
   return transfer;
 }
 
-it("offers a Codex session only on a capable desktop and only with consent at submission", async () => {
+it("copies the workspace without requesting a session file and opens AI settings when selected", async () => {
+  const transfer = enableAgentTransfer();
   await render(named(2));
   expect(q("[data-move-codex]")).toBeNull();
-  const transfer = enableAgentTransfer();
-  await render(named(2));
-  const option = q("[data-move-codex]") as HTMLInputElement;
-  expect(option.checked).toBe(false);
-  await click(option);
-  expect(transfer.importCloudCodexSession).not.toHaveBeenCalled();
-  expect(q("[data-move-chooser]")!.textContent).toContain("auth.json");
-  transfer.moveEverything.mockResolvedValueOnce({ available: true, moving: [], cancelled: true });
+  await click(q("[data-move-open-ai]"));
   await click(q("[data-move-everything]"));
   expect(transfer.moveEverything).toHaveBeenCalledWith();
-  expect(onClose).not.toHaveBeenCalled();
-  expect(q('[role="alert"]')!.textContent).toContain("cancelled");
-  await click(q('[data-move-bot="b1"]'));
-  await click(q("[data-move-chosen]"));
-  expect(transfer.moveBots).toHaveBeenCalledWith(["b1"], "bot", true);
-  expect(onClose).toHaveBeenCalledOnce();
-});
-
-it("keeps the single-bot confirmation on import refusal and can retry the move without the session", async () => {
-  const transfer = enableAgentTransfer();
-  await menu({ id: "ada", name: "Ada" });
-  await click(q("[data-item]"));
-  const option = q("[data-move-codex]") as HTMLInputElement;
-  await click(option);
-  transfer.moveBots.mockRejectedValueOnce(new Error("This Cloud has a different Codex sign-in."));
-  const confirm = () => all("button").find(button => button.textContent === "Move") ?? null;
-  await click(confirm());
-  expect(transfer.moveBots).toHaveBeenCalledWith(["ada"], "bot", true);
-  expect(q('[data-bot-move-confirm] [role="alert"]')!.textContent).toContain("different Codex");
-  await click(option);
-  await click(confirm());
-  expect(transfer.moveBots).toHaveBeenLastCalledWith(["ada"], "bot");
-  expect(q("[data-bot-move-confirm]")).toBeNull();
+  expect(transfer.importCloudCodexSession).not.toHaveBeenCalled();
+  expect(transfer.openCloudAgentSettings).toHaveBeenCalledOnce();
 });
 
 it("supports agents for bots already on Cloud without submitting another move", async () => {

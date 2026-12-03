@@ -10,22 +10,12 @@ const codexFileHint = () => lx(
   "Choose your Codex auth.json file to move its ChatGPT sign-in to your personal My Cloud. After the transfer, use this session only on Cloud. Sign in separately to keep using Codex on this computer.",
 );
 
-export function codexMoveCancelled() {
-  return lx("Đã hủy chọn tệp Codex. Bạn có thể chọn lại hoặc bỏ chọn chuyển phiên để tiếp tục.", "Codex file selection was cancelled. Choose the file again or uncheck the sign-in option to continue.");
-}
-
-export function CloudAgentMoveOption({ bridge, checked, setChecked, openAfter, setOpenAfter, disabled }: {
-  bridge: CloudSendPageBridge; checked: boolean; setChecked: (checked: boolean) => void;
+export function CloudAgentMoveOption({ bridge, openAfter, setOpenAfter, disabled }: {
+  bridge: CloudSendPageBridge;
   openAfter: boolean; setOpenAfter: (checked: boolean) => void; disabled: boolean;
 }) {
   return <span className="flex flex-col gap-1">
-    {bridge.importCloudCodexSession && <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={event => setChecked(event.target.checked)} data-move-codex="" />
-      {lx("Chuyển cả phiên ChatGPT của Codex", "Move my Codex ChatGPT sign-in too")}
-    </label>}
-    {checked && <span className="text-[12px] leading-relaxed text-ink-secondary">
-      {codexFileHint()}{" "}{lx("Nếu Cloud đã có phiên Codex, phiên bạn chọn phải trùng khớp.", "If Cloud already has a Codex sign-in, the sessions must match.")}
-    </span>}
+    <span className="text-[12px] text-ink-secondary">{lx("Các kết nối AI hỗ trợ sao chép được gửi tự động cùng bot. Với agent cần phiên riêng, hãy đăng nhập trên My Cloud.", "Supported AI connections are copied automatically with your bots. Sign in on My Cloud for agents that require a separate session.")}</span>
     {bridge.openCloudAgentSettings && <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
       <input type="checkbox" checked={openAfter} disabled={disabled} onChange={event => setOpenAfter(event.target.checked)} data-move-open-ai="" />
       {lx("Mở đăng nhập AI trên Cloud sau khi gửi yêu cầu chuyển", "Open AI sign-in on Cloud after submitting the move")}
