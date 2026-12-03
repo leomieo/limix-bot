@@ -58,6 +58,25 @@ afterEach(() => {
 });
 
 describe("first-reply rescue", () => {
+  it("starts the Codex response timer after submission even when the queue and setup take longer", () => {
+    const { rescue, rows } = harness();
+    const send = (fields: Record<string, unknown>) => rescue.onEvent(event({ provider: "codex", turnId: "turn-1", ...fields }));
+    send({ type: "turn.started", awaitingAcceptance: true, providerInstanceId: "gpt-td" });
+    vi.advanceTimersByTime(30_000);
+    send({ type: "session.started", sessionId: "prepared" });
+    vi.advanceTimersByTime(30_000);
+    expect(rows()).toEqual([]);
+    send({ type: "turn.accepted" });
+    vi.advanceTimersByTime(19_999);
+    expect(rows()).toEqual([]);
+    send({ type: "turn.accepted" });
+    vi.advanceTimersByTime(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]?.tool?.rescue?.instanceId).toBe("gpt-td");
+    send({ type: "content.delta", streamKind: "assistant_text", delta: "Hi" });
+    expect(rows()[0]?.tool?.rescue?.settled).toBe(true);
+  });
+
   it("posts one notice 20 s into a turn that has heard nothing from the AI", () => {
     const { rescue, rows } = harness();
     rescue.onEvent(started());

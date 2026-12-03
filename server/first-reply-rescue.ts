@@ -44,9 +44,10 @@ export interface FirstReplyRescueDeps {
 
 interface Watch {
   turnId: string;
+  instanceId?: string;
   timer: ReturnType<typeof setTimeout> | null;
   /** waiting: nothing from the AI yet; posted: the notice is up; over: nothing more to do this turn. */
-  phase: "waiting" | "posted" | "over";
+  phase: "preparing" | "waiting" | "posted" | "over";
   row: { messageId: string; botName: string; rescue: FirstReplyRescue } | null;
 }
 
@@ -80,7 +81,7 @@ export function createFirstReplyRescue(deps: FirstReplyRescueDeps): { onEvent(ev
     const owner = speaker ? deps.store.bot(speaker.botId) : deps.store.botByThread(threadId);
     const bot = owner && !group ? deps.botForThread(owner.id, threadId) ?? owner : owner;
     if (!bot) return;
-    const instanceId = deps.runningEngine(threadId) ?? bot.modelSelection.instanceId;
+    const instanceId = watch.instanceId ?? deps.runningEngine(threadId) ?? bot.modelSelection.instanceId;
     const ai = deps.engineName(instanceId);
     const request = group ? undefined : deps.requests.get(threadId);
     const requestMessageId = request && !request.stopped && request.turnId === watch.turnId ? request.messageId : undefined;
@@ -120,9 +121,9 @@ export function createFirstReplyRescue(deps: FirstReplyRescueDeps): { onEvent(ev
         // A relaunch of the same turn keeps its watch: one notice per turn.
         if (!event.turnId || watch?.turnId === event.turnId) return;
         if (watch) close(event.threadId, watch, "over");
-        const next: Watch = { turnId: event.turnId, timer: null, phase: "waiting", row: null };
+        const next: Watch = { turnId: event.turnId, instanceId: event.providerInstanceId, timer: null, phase: event.awaitingAcceptance ? "preparing" : "waiting", row: null };
         watches.set(event.threadId, next);
-        arm(event.threadId, next);
+        if (next.phase === "waiting") arm(event.threadId, next);
         return;
       }
       if (!watch || (event.turnId !== undefined && event.turnId !== watch.turnId)) return;
@@ -131,6 +132,12 @@ export function createFirstReplyRescue(deps: FirstReplyRescueDeps): { onEvent(ev
         return;
       }
       switch (event.type) {
+        case "turn.accepted":
+          if (watch.phase === "preparing") {
+            watch.phase = "waiting";
+            arm(event.threadId, watch);
+          }
+          return;
         case "runtime.error":
           // The error row says what went wrong; the notice is history beside it.
           close(event.threadId, watch, "over");

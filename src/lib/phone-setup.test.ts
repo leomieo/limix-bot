@@ -508,6 +508,11 @@ describe("phone setup flow", () => {
     expect(message).not.toContain("companion-account");
   });
 
+  it.each(["OpenMausBot", "Limix Bot"])("shows a branded network error from %s", (name) => {
+    const suffix = " could not reach its secure connection service. Check your internet and try again.";
+    expect(normalizePhoneSetupActionError(new Error(name + suffix), "Try again.")).toBe("Limix Bot" + suffix);
+  });
+
   it("keeps the provider-capacity explanation instead of generic setup copy", () => {
     const requestId = "44444444-4444-4444-8444-444444444444";
     expect(

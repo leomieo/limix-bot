@@ -120,7 +120,7 @@ export async function openClient(flags: Flags, deps: ClientDeps, mutating: boole
 }
 
 export function serverWords(message: string): string {
-  const body = /^OpenMausBot API error \(\d+\): ([\s\S]*)$/.exec(message)?.[1];
+  const body = /^(?:Limix Bot|OpenMausBot) API error \(\d+\): ([\s\S]*)$/.exec(message)?.[1];
   if (body === undefined) return message;
   try {
     const said = (JSON.parse(body) as { error?: unknown }).error;
@@ -145,7 +145,7 @@ export async function explain(error: unknown, baseUrl?: string): Promise<Headles
       "this needs a paired session with the right scope: `limixbot connect` mints one on this computer");
   }
   if (status === 404 && /^no such (bot|channel|conversation|task|message)\b/i.test(message)) {
-    return usageError(message, "openmausbot bots and openmausbot channels list the ids");
+    return usageError(message, "limixbot bots and limixbot channels list the ids");
   }
   if (/cannot report a conversation's job/.test(message)) return new HeadlessError(message, EXIT.unreachable, "update Limix Bot on the server");
   const cause = (error as { cause?: { code?: unknown } })?.cause?.code;

@@ -128,6 +128,14 @@ describe("phraseAt", () => {
 });
 
 describe("turnNowPhrases: what the status line says is happening now", () => {
+  it("leaves the slow first reply notice in its chat card and still shows new engine activity", () => {
+    const text = "Pepper hasn't heard back from GPT TD yet.";
+    const message = activity(`notice: ${text}`, { ok: true, rescue: { botId: "pepper", threadId: "t", turnId: "r", instanceId: "gpt-account", ai: "GPT TD" } });
+    expect(turnNowPhrases(null, message)).toBeNull();
+    expect(friendlyNowPhrases(null, message).phrases).not.toContain(text);
+    expect(turnNowPhrases({ activity: "reply" }, message)?.phrases[0]).toBe("Writing a reply");
+  });
+
   it("says what the server just said about the turn, in its first sentence, until the engine reports", () => {
     const waiting = activity("notice: Waiting for memory on this Cloud. Running now: 1. Ahead of this one: 0.", { ok: true });
     expect(turnNowPhrases(null, waiting)?.phrases).toEqual(["Waiting for memory on this Cloud."]);

@@ -70,9 +70,17 @@ export async function copyReturnedChats(cloud, local, botId = null) {
   }
 }
 
+function botThreadIds(bot) {
+  return [bot.threadId, ...(Array.isArray(bot.tasks) ? bot.tasks.map(task => task?.threadId) : [])]
+    .filter(id => typeof id === "string" && THREAD.test(id));
+}
+
 export async function ensureReturnedBot(local, bot, existing) {
   if (!bot || bot.defaultBot || typeof bot.id !== "string" || !THREAD.test(bot.id) || typeof bot.threadId !== "string" || !THREAD.test(bot.threadId)) throw Error("This Cloud bot is unavailable.");
-  if (existing && existing.threadId !== bot.threadId) throw Error("This computer already uses that bot ID for another conversation.");
+  if (existing) {
+    const localThreads = new Set(botThreadIds(existing));
+    if (existing.id !== bot.id || !botThreadIds(bot).some(id => localThreads.has(id))) throw Error("This computer already uses that bot ID for another conversation.");
+  }
   if (!existing) {
     const fields = Object.fromEntries(["name", "title", "description", "soul", "color", "mascotBody", "mascotExpression", "section"].filter(key => typeof bot[key] === "string").map(key => [key, bot[key]]));
     const created = await local.call("POST", "/api/bots", { ...fields, id: bot.id, threadId: bot.threadId, useDefaults: false });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Cloud, Laptop, Users, X } from "lucide-react";
 import { freeFallback } from "../../shared/ai-ranking";
 import { engineReady } from "@/components/EngineLibrary";
+import { useCloudSendNotice } from "./CloudSendStrip";
 import { ConnectAiDialog } from "@/components/onboarding/ConnectAi";
 import { t } from "@/lib/i18n";
 import { HOME_LINE_NOTICE, homeLineShown, homeLineStage } from "@/lib/notices";
@@ -42,7 +43,9 @@ export function HomeLine() {
   const [closed, setClosed] = useState(false);
   const record = state.config?.onboarding;
   const informational = line?.kind === "profile";
-  const stage = informational && record ? homeLineStage(record, Date.now()) : null;
+  const [notice] = useCloudSendNotice(bridge && (informational || line?.kind === "clean") ? window.ogb?.cloudSendPage : undefined);
+  const returning = notice?.move?.phase === "keeping";
+  const stage = informational && !returning && record ? homeLineStage(record, Date.now()) : null;
   const save = (patch: ReturnType<typeof homeLineShown>) => {
     if (patch) void api("/api/config", { method: "PUT", body: JSON.stringify(patch) }).then((config) => dispatch({ type: "configStatus", config })).catch(() => {});
   };
@@ -55,7 +58,7 @@ export function HomeLine() {
     // A team's page (main's summary carries this person's role there): its notifications name the team.
     void bridge.state().then((place) => setNotificationPlace(place.role ? place.name : null)).catch(() => {});
   }, [bridge]);
-  if (!line) return null;
+  if (!line || (line.kind !== "left" && returning)) return null;
   // Until this workspace's config says how often the words were shown, they wait, so a line already closed never flashes.
   const words = !informational || (stage === "due" && !closed);
   const aiMissing = line.kind !== "left" && !state.instances.some((instance) => engineReady(instance) && !freeFallback(instance));

@@ -107,7 +107,7 @@ function useMove(cloudHome: boolean) {
       .catch((cause: unknown) => { store.set({ retrying: false, unanswered: ipcErrorText(cause) ?? failingPlain(line.place) }); });
   };
   const close = () => { void bridge.dismiss(MOVE_LINE).then(setNotice).catch(() => {}); };
-  const sendingLabel = line.kind === "sending" && (notice.move?.phase === "keeping" ? t("cloudSend.move.keeping") :
+  const sendingLabel = line.kind === "sending" && (notice.move?.phase === "keeping" ? line.text :
     cloudHome && !line.place ? t("cloudSend.move.bringing") : undefined);
   return { line, retrying, unanswered, retry, close, ...(sendingLabel ? { sendingLabel } : {}) };
 }

@@ -408,7 +408,7 @@ const PUBLIC_ACCOUNT_MESSAGES = [
   /^The secure connection request (?:was not accepted|was not allowed)\./,
   /^That code (?:is not valid|expired)\./,
   /^Your sign-in expired\./,
-  /^OpenMausBot could not reach its secure connection service\./,
+  /^Limix Bot could not reach its secure connection service\./,
   /^Too many attempts were made\./,
   /^This computer was reconnected too often\./,
   /^This account has reached its computer limit\./,
@@ -425,7 +425,7 @@ export function normalizePhoneSetupActionError(cause: unknown, fallback: string)
   const raw = cause instanceof Error ? cause.message : "";
   const unwrapped = raw.replace(IPC_REJECTION, "").replace(/^Error:\s*/i, "").trim();
   const reference = unwrapped.match(REQUEST_REFERENCE)?.[1] ?? "";
-  const message = unwrapped.replace(REQUEST_REFERENCE, "").trim();
+  const message = unwrapped.replace(REQUEST_REFERENCE, "").trim().replace(/^OpenMausBot(?= could not reach its secure connection service\.)/, "Limix Bot");
   const forbiddenCodeRequest =
     /remote method ['"]companion-account:request-code['"]/i.test(raw)
     && message.startsWith("The secure connection request was not allowed.");

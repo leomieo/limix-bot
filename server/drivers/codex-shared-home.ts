@@ -8,7 +8,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 const SHARED_FOLDERS = ["sessions", "archived_sessions", "sqlite", "shell_snapshots", "worktrees", "skills", "plugins", "cache",
   "logs", "mcp-oauth-locks", "thread-writer-locks"];
 /** The plan's own sign-in and model list: always real files in its own home, never links. */
-const PRIVATE = new Set(["auth.json", "auth.lock", "models_cache.json"]);
+const PRIVATE = new Set(["auth.json", "auth.json.lock", "auth.lock", "models_cache.json"]);
 /** Kept per home. */
 const LOCAL = new Set(["log", "memories", "tmp", ".DS_Store"]);
 /** Locks that guard shared state: a plan's own copy gives way to the shared one once no lock in it is held. */

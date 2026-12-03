@@ -1,3 +1,17 @@
+Limix Bot 0.3.150
+
+## Tiếng Việt
+
+- Khi bot dùng gói ChatGPT, Limix Bot bắt đầu đếm thời gian chờ phản hồi sau khi Codex xác nhận đã nhận yêu cầu. Thông báo chờ chỉ hiện một lần. Nếu khởi tạo thất bại, cuộc trò chuyện hiển thị lỗi.
+- Có thể đưa cả nhóm bot từ My Cloud về máy khi cùng một bot đang mở hai cuộc trò chuyện khác nhau ở hai nơi. Limix Bot đối chiếu các cuộc trò chuyện của từng bot trước khi gộp lịch sử. Nhóm, bộ nhớ và cấu hình tài khoản AI đã có trong hồ sơ local tiếp tục được dùng.
+- Tệp xuất chẩn đoán dùng tên `limixbot-diagnostics-…` và ẩn đoạn xem trước của tin nhắn trong nhật ký gửi yêu cầu.
+
+## English
+
+- For ChatGPT plans, the first-reply timer starts when Codex acknowledges the request. The waiting notice appears once, and a failed startup shows an error in the conversation.
+- Bringing bots back from My Cloud now works when the same bot has a different conversation open on each device. Limix Bot checks for shared conversation IDs before merging chat history. Existing local groups, memory and AI account settings are retained.
+- Diagnostics exports use the `limixbot-diagnostics-…` filename and omit typed message previews from turn logs.
+
 Limix Bot 0.3.149
 
 ## Tiếng Việt

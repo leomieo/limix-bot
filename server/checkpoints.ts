@@ -27,6 +27,7 @@ const EXCLUDES = `# Limix Bot checkpoint excludes — never snapshotted
 .svn/
 .hg/
 .limixbot-secrets/
+.openmausbot-secrets/
 node_modules/
 bower_components/
 .pnpm-store/
@@ -192,9 +193,9 @@ function gitEnv(shadow: string, cwd: string): NodeJS.ProcessEnv {
   env.GIT_CONFIG_GLOBAL = join(shadow, "gitconfig");
   env.GIT_CONFIG_SYSTEM = join(shadow, "gitconfig_empty");
   env.GIT_AUTHOR_NAME = "Limix Bot Checkpoint";
-  env.GIT_AUTHOR_EMAIL = "checkpoint@openmausbot.local";
+  env.GIT_AUTHOR_EMAIL = "checkpoint@limixbot.local";
   env.GIT_COMMITTER_NAME = "Limix Bot Checkpoint";
-  env.GIT_COMMITTER_EMAIL = "checkpoint@openmausbot.local";
+  env.GIT_COMMITTER_EMAIL = "checkpoint@limixbot.local";
   return env;
 }
 

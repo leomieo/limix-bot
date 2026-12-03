@@ -30,6 +30,13 @@ describe("credential env parity with server/credential-env.ts", () => {
 });
 
 describe("buildDiagnosticsReport", () => {
+  it("keeps turn metadata while omitting typed chat previews from an export", () => {
+    const prompt = JSON.stringify('a private "message"\nwith two lines');
+    const report = buildDiagnosticsReport({ logTail: `[out] [omb-turn] bot=abc text=${prompt} images=1 depth=0 card=false\nnext line` });
+    expect(report).toContain("bot=abc text=[omitted] images=1 depth=0 card=false\nnext line");
+    expect(report).not.toContain("private");
+  });
+
   const appInfo = {
     version: "0.1.27",
     platform: "darwin",
@@ -433,9 +440,9 @@ describe("readSafeLogTail", () => {
 });
 
 describe("diagnosticsFileName", () => {
-  it("uses openmausbot-diagnostics-YYYYMMDD-HHmmss.txt", () => {
+  it("uses limixbot-diagnostics-YYYYMMDD-HHmmss.txt", () => {
     expect(diagnosticsFileName(new Date(2026, 7, 22, 16, 5, 9))).toBe(
-      "openmausbot-diagnostics-20260822-160509.txt",
+      "limixbot-diagnostics-20260822-160509.txt",
     );
   });
 });

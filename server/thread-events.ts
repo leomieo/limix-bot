@@ -156,6 +156,8 @@ export function isRuntimeEvent(value: unknown): value is RuntimeEvent {
     case "session.exited":
       return stringOrMissing(value.reason);
     case "turn.started":
+      return value.awaitingAcceptance === undefined || value.awaitingAcceptance === true;
+    case "turn.accepted":
       return true;
     case "turn.retrying":
       return (

@@ -30,7 +30,7 @@ type OneHomePhase =
   | { phase: "done"; localRetained?: true; at?: number; counts?: OneHomeCounts; phone: boolean; held: string[]; left?: OneHomeNotCarried[]; stayed?: OneHomeStayed[] }
   /** This computer's bots are on their way home from a My Cloud that goes on, because the person keeps them here;
    * `updating`: My Cloud is too old to stop their automations and updates first. */
-  | { phase: "keeping"; updating?: true }
+  | { phase: "keeping"; updating?: true; waitingToRetry?: true }
   /** My Cloud ended: this computer is home again; `back`: My Cloud's own changes came back too, unless `lost`; or, with
    * `elsewhere`, they came back to that other computer and this one keeps its own copy from `since`, with automations off.
    * `kept`: My Cloud goes on, and this computer's bots came home because the person keeps them here. `gone`: the Cloud this

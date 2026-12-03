@@ -307,7 +307,8 @@ export function buildDiagnosticsReport({
   lines.push("");
   lines.push(logTail && logTail.trim() ? "## Server log tail — known credential patterns auto-masked" : "## Server log tail");
   if (logTail && logTail.trim()) {
-    for (const line of redactSecretsInLine(logTail).split(/\r?\n/)) lines.push(line);
+    const withoutPrompts = logTail.replace(/(\[omb-turn\] bot=[^\s]+ text=)"(?:[^"\\\r\n]|\\.)*"/g, "$1[omitted]");
+    for (const line of redactSecretsInLine(withoutPrompts).split(/\r?\n/)) lines.push(line);
   } else {
     lines.push("(server log unavailable)");
   }
@@ -325,7 +326,7 @@ export function buildDiagnosticsReport({
 export function diagnosticsFileName(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return (
-    `openmausbot-diagnostics-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `limixbot-diagnostics-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
     `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.txt`
   );
 }

@@ -709,6 +709,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(types).toEqual([
       "turn.started",
       "session.started",
+      "turn.accepted",
       "item.started",
       "item.started",
       "item.completed",
@@ -2462,6 +2463,37 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(instance.adapter.hasSession("t-stop-never")).toBe(false);
   });
 
+  it.each(["initial", "queued", "retry"])("finishes a %s turn when spawning Codex throws synchronously", async (where) => {
+    if (where === "retry") {
+      vi.stubEnv("FAKE_CODEX_TRANSIENTS", "1");
+      vi.stubEnv("FAKE_CODEX_STATE", join(scratch, "relaunch-throws"));
+      vi.stubEnv("FAKE_CODEX_RETRY_SCALE", "0.001");
+    }
+    await create();
+    vi.stubEnv("OMB_CODEX_LAUNCH_SLOTS", "1");
+    const release = where === "queued" ? codexProcess.tryCodexLaunchSlot() : undefined;
+    let launches = 0;
+    const spawn = procs.spawnCli;
+    vi.spyOn(procs, "spawnCli").mockImplementation((...args) => {
+      if (++launches === (where === "retry" ? 2 : 1)) throw Error("sensitive setup value");
+      return spawn(...args);
+    });
+    const threadId = "failed-launch";
+    try {
+      const { turnId } = await instance.adapter.sendTurn({ threadId, text: "Fixture" });
+      if (release) {
+        await recorder.until(e => e.type === "runtime.notice" && e.message.includes("slot"));
+        release();
+      }
+      await expect(recorder.until(e => e.type === "turn.completed" && e.turnId === turnId)).resolves.toMatchObject({ ok: false, stopReason: "spawn_error" });
+      expect(recorder.events.filter(e => e.type === "turn.started")).toHaveLength(1);
+      expect(recorder.events.filter(e => e.type === "runtime.error")).toHaveLength(1);
+      expect(JSON.stringify(recorder.events)).not.toContain("sensitive setup value");
+      expect(instance.adapter.hasSession(threadId)).toBe(false);
+      expect(codexProcess.codexLaunchesStarting()).toBe(0);
+    } finally { release?.(); }
+  });
+
   it("relaunches after a transient startup failure even when the old process's stop is unconfirmed", async () => {
     process.env.FAKE_CODEX_TRANSIENTS = "1";
     process.env.FAKE_CODEX_STATE = join(scratch, "relaunch-unconfirmed");
@@ -2490,6 +2522,12 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await expect.poll(() => recorder.events.filter((e) => e.type === "turn.completed").length, { timeout: 30_000 }).toBe(10);
     for (const { turnId } of turns) expect(recorder.events.find((e) => e.type === "turn.completed" && e.turnId === turnId)).toMatchObject({ ok: true });
     expect(recorder.events.filter((e) => e.type === "turn.started")).toHaveLength(10);
+    for (const { turnId } of turns) {
+      const events = recorder.events.filter(event => event.turnId === turnId);
+      expect(events[0]).toMatchObject({ type: "turn.started", awaitingAcceptance: true });
+      expect(events.filter(event => event.type === "turn.accepted")).toHaveLength(1);
+      expect(events.findIndex(event => event.type === "turn.accepted")).toBeGreaterThan(events.findIndex(event => event.type === "session.started"));
+    }
     expect(recorder.events.filter((e) => e.type === "runtime.notice" && e.message.startsWith("Waiting for a free Codex slot")).length).toBeGreaterThanOrEqual(8);
     const entries = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { pid: number; at: number; event: string });
     const spans = [...new Set(entries.map((entry) => entry.pid))].flatMap((pid) => {
@@ -2514,6 +2552,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(instance.adapter.hasSession("t-slot-held-4")).toBe(true);
     await instance.adapter.interruptTurn("t-slot-held-4");
     await expect(recorder.until((e) => e.type === "turn.completed" && e.threadId === "t-slot-held-4")).resolves.toMatchObject({ ok: false, stopReason: "interrupted" });
+    expect(recorder.events.some(event => event.threadId === "t-slot-held-4" && event.type === "turn.accepted")).toBe(false);
     await Promise.all(["t-slot-held-1", "t-slot-held-2", "t-slot-held-3"].map((threadId) => instance.adapter.interruptTurn(threadId)));
     await expect.poll(() => recorder.events.filter((e) => e.type === "turn.completed").length, { timeout: 15_000 }).toBe(4);
   }, 40_000);

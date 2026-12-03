@@ -259,12 +259,13 @@ test("a Cloud that's gone still brings this computer home from the clean workspa
   assert.equal(w.journal.phase, "back");
 });
 
-test("forgetting the copy reaches the frozen copy only, and never empties the clean workspace", async (t) => {
+test("the desktop retains the original copy and files made in the clean workspace", async (t) => {
   const w = moved(t, { state: ready(), journal: done({ doneAt: 2, version: "0.1.141" }) });
   await w.clean.enter();
   writeFileSync(join(w.cleanDir, "made-here.txt"), "mine");
   await w.main.kick();
-  assert.deepEqual(w.requests.filter(([, , route]) => route === "/api/move/forget"), [[w.dataDir, "POST", "/api/move/forget"]]);
+  assert.deepEqual(w.requests.filter(([, , route]) => route === "/api/move/forget"), []);
+  assert.equal(w.journal.forgot, undefined);
   assert.deepEqual(onClean(w), []);
   assert.equal(readFileSync(join(w.cleanDir, "made-here.txt"), "utf8"), "mine");
 });
@@ -413,9 +414,10 @@ test("a named local environment is never forgotten in place of this computer's c
   w.running = workFolder(w);
   await w.main.kick();
   assert.deepEqual(onWork(w), []);
-  assert.equal(w.journal.forgot, undefined, "deleted later, from the copy itself");
+  assert.equal(w.journal.forgot, undefined, "the original copy is retained");
   assert.equal(w.journal.version, "0.1.140", "the top-up waits too");
   w.running = w.dataDir;
   await w.main.kick();
-  assert.deepEqual(w.requests.filter(([, , route]) => route === "/api/move/forget"), [[w.dataDir, "POST", "/api/move/forget"]]);
+  assert.deepEqual(w.requests.filter(([, , route]) => route === "/api/move/forget"), []);
+  assert.equal(w.journal.forgot, undefined);
 });

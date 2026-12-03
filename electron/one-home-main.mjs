@@ -363,6 +363,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     const state = keepState();
     if (on === true && (!state.shown || state.coming && !state.returnPending)) throw new Error(t("native.cloud.keepNoCloud"));
     if (on !== true) void botMove.drop().catch((error) => log(`bot move: ${error?.message ?? error}`));
+    if (on === true && state.returnPending) return home.keep(true).then(keepState);
     void home.keep(on === true).catch((error) => log(`one home: ${error?.message ?? error}`));
     return keepState();
   }));

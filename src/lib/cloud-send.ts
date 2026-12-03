@@ -4,6 +4,7 @@ import type { OneHomeCounts, OneHomeNotCarried, OneHomeStayed, OneHomeView } fro
 import type { TeamMoveRefusal, TeamMoveRefusalCode, TeamMoveView } from "../../electron/team-move.mjs";
 import type { LocaleKey } from "@/locales";
 import { activeLocale, t, tFromServer } from "@/lib/i18n";
+import { lx } from "@/lib/limix-text";
 import { serverErrorText } from "@/lib/server-error";
 
 const counted = (count: number, one: LocaleKey, many: LocaleKey) => t(count === 1 ? one : many, { count });
@@ -103,7 +104,7 @@ export function moveLine(move: OneHomeView, page: "local" | "cloud"): { kind: "s
     const text = move.left?.length || move.stayed?.length ? t("cloudSend.move.doneLeft") : list.length ? t("cloudSend.move.done", { list: listOf(list) }) : t("cloudSend.move.doneAll");
     return { kind: "done", text, extra: [...notCarried(move.left), ...stayedHere(move.stayed), ...move.held.map((key) => t("cloudSend.result.held", { key }))], ...(move.phone ? { phone: true as const } : {}) };
   }
-  if (move.phase === "keeping") return { kind: "sending", text: t(move.updating ? "cloudSend.move.keepingUpdating" : "cloudSend.move.keeping"), extra: [] };
+  if (move.phase === "keeping") return { kind: "sending", text: move.waitingToRetry ? lx("Đưa bot về máy bị gián đoạn. Mở Limix Cloud để xem chi tiết.", "Bot return interrupted. Open Limix Cloud for details.") : t(move.updating ? "cloudSend.move.keepingUpdating" : "cloudSend.move.keeping"), extra: [] };
   if (move.phase === "home-again" || move.phase === "back") {
     if (page !== "local") return null;
     if (move.phase === "back" && move.kept) return { kind: "done", text: t("cloudSend.move.kept"), extra: [] };

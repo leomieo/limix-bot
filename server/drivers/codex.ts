@@ -532,11 +532,24 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
       const retryScale = Number(process.env.FAKE_CODEX_RETRY_SCALE ?? "1");
       let announced = false;
-      const waitForLaunchSlot = async (attempt: number) => {
+      const announceStart = () => {
+        if (announced) return;
+        announced = true;
+        emit({ ...base(threadId, turnId), type: "turn.started", awaitingAcceptance: true });
+      };
+      const launchFailed = () => {
+        authBridge?.close();
+        const current = active.get(threadId);
+        if (current && current.turnId !== turnId) return;
+        active.delete(threadId);
+        announceStart();
+        emit({ ...base(threadId, turnId), type: "runtime.error", message: "Limix Bot could not start Codex for this conversation. Check the Codex installation and the bot's working folder, then retry." });
+        emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "spawn_error", cost: null });
+      };
+      const waitForLaunchSlot = async () => {
         const waiting: Turn = { stop: async () => { stopRequested = true; stopSignal.abort(); return true; }, turnId, asks: new Map() };
         active.set(threadId, waiting);
-        if (attempt === 0) emit({ ...base(threadId, turnId), type: "turn.started" });
-        announced = true;
+        announceStart();
         emit({ ...base(threadId, turnId), type: "runtime.notice", message: `Waiting for a free Codex slot: ${codexLaunchesStarting()} Codex runs are starting on this computer. This one starts on its own.` });
         const slot = await codexLaunchSlot(stopSignal.signal);
         if (slot && !stopRequested) return slot;
@@ -659,7 +672,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         ) } };
 
         const commandCwd = permissionLaunchCwd(turn.cwd ?? homedir());
-        const releaseSlot = tryCodexLaunchSlot() ?? await waitForLaunchSlot(attempt);
+        const releaseSlot = tryCodexLaunchSlot() ?? await waitForLaunchSlot();
         if (!releaseSlot) return;
         const child = spawnHoldingSlot(releaseSlot, () => spawnCli(...codexLaunch(config.cli, appServerArgs), {
           cwd: turn.cwd ?? homedir(),
@@ -734,6 +747,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
                 // Bind synchronously: one stdout chunk can hold the response, events, completion and a late request.
                 codexTurnId = v.turn.id;
                 startingNativeTurn = false;
+                emit({ ...base(threadId, turnId), type: "turn.accepted" });
                 for (const notification of earlyNotifications.splice(0)) {
                   if (state.settled || abandoned) break;
                   handleNotification(notification);
@@ -811,7 +825,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           return settle(false, failedStop);
         }
         await interruptibleDelay(Math.max(1, Math.round(delayMs * retryScale)), stopSignal.signal).promise;
-        if (!stopRequested) void launchAttempt(attempt).catch(() => authBridge?.close());
+        if (!stopRequested) void launchAttempt(attempt).catch(launchFailed);
         else await settle(false, "interrupted");
       };
 
@@ -1304,7 +1318,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       });
 
       active.set(threadId, { stop, turnId, asks, steer: steerActiveTurn, pid: child.pid });
-      if (attempt === 0 && !announced) emit({ ...base(threadId, turnId), type: "turn.started" });
+      announceStart();
 
       try {
         const initialized = await request("initialize", {
@@ -1531,7 +1545,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
     };
 
-    void launchAttempt(0).catch(() => authBridge?.close());
+    void launchAttempt(0).catch(launchFailed);
     return { turnId };
   };
 

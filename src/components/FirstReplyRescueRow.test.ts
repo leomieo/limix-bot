@@ -26,7 +26,7 @@ const bot = (busy: boolean, turnStartedAt = AT - 20_000): Bot => ({
   messages: [{ id: "ask-1", at: 1, role: "user", kind: "text", text: "Plan my week" }],
   modelSelection: { instanceId: "opencodeGo", model: "free" }, tasks: [{ threadId: "thread-1", title: "Chat", createdAt: 1, busy, ...(busy ? { turnStartedAt } : {}) }],
 } as unknown as Bot);
-const engine = { instanceId: "opencodeGo", displayName: "OpenCode", driverKind: "opencodeGo", models: { default: "free", options: [] } } as unknown as InstanceInfo;
+const engine = { instanceId: "opencodeGo", displayName: "OpenCode", snapshot: { freeFallback: true }, driverKind: "opencodeGo", models: { default: "free", options: [] } } as unknown as InstanceInfo;
 const frame = (type: string, turnId: string) => ({ eventId: `e-${turnId}`, provider: "fake", threadId: "thread-1", turnId, createdAt: "", type, ok: true }) as unknown as RuntimeEvent;
 
 let host: HTMLDivElement;
@@ -41,8 +41,8 @@ function Pickers() {
   useAiSwitch({ bot: bot(true), threadId: "thread-1", contained: true, dispatch: vi.fn(), setOpen: opened.panel });
   return null;
 }
-function render(message: Message, options: { busy?: boolean; turnStartedAt?: number; groups?: unknown[] } = {}) {
-  const value = { state: { bots: [bot(options.busy ?? true, options.turnStartedAt)], instances: [engine], groups: options.groups ?? [] }, dispatch } as never;
+function render(message: Message, options: { busy?: boolean; turnStartedAt?: number; groups?: unknown[]; instance?: InstanceInfo } = {}) {
+  const value = { state: { bots: [bot(options.busy ?? true, options.turnStartedAt)], instances: [options.instance ?? engine], groups: options.groups ?? [] }, dispatch } as never;
   act(() => root.render(createElement(StoreContext.Provider, { value }, createElement(Pickers), createElement(StatusActivityRow, { message }))));
 }
 const button = (label: string) => Array.from(host.querySelectorAll("button")).find((candidate) => candidate.textContent === label);
@@ -73,6 +73,14 @@ describe("first-reply rescue row", () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(button("Switch AI")).toBeDefined();
     expect(button("Connect your subscription")).toBeDefined();
+  });
+
+  it("keeps a signed-in slow GPT account connected and offers switching", () => {
+    const instance = { ...engine, instanceId: "personal", displayName: "GPT TD", driverKind: "codex", snapshot: { state: "available", authenticated: true } } as InstanceInfo;
+    render(row({ ...rescue, instanceId: instance.instanceId }), { instance });
+    expect(host.textContent).toContain("GPT TD");
+    expect(button("Connect your subscription")).toBeUndefined();
+    expect(button("Switch AI")).toBeDefined();
   });
 
   it("goes away once the AI starts answering", () => {

@@ -38,6 +38,21 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it("shows progress until a resumed return settles and then shows the failed step", async () => {
+  const interrupted: KeepHereState = { ...before, coming: true, returnPending: true, returnError: "transfer" };
+  await ready(interrupted);
+  let finish!: (state: KeepHereState) => void;
+  vi.mocked(bridge.setKeepHere!).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  press("Resume bringing bots back");
+  expect(render().html).toContain("Retrying the return");
+  expect(render().html).not.toContain("Returning bots was interrupted");
+  expect(render().nodes.find(node => node.props.children === "Resume bringing bots back")?.props.disabled).toBe(true);
+  finish({ ...interrupted, returnError: "merge" });
+  await flush();
+  expect(render().html).toContain("Could not finish returning bots and conversations");
+  expect(bridge.setKeepHere).toHaveBeenCalledExactlyOnceWith(true);
+});
+
 it("is shown in Simple mode too, to someone with a Cloud", async () => {
   f.advanced = false;
   await ready(before);

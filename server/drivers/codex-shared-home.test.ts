@@ -30,6 +30,17 @@ afterEach(() => {
 });
 
 describe("linkSharedCodexHome", () => {
+  it("leaves each profile's auth.json.lock with the process that created it", () => {
+    write(join(shared, "auth.json.lock"), "shared owner");
+    linkSharedCodexHome(shared, plan);
+    expect(existsSync(join(plan, "auth.json.lock"))).toBe(false);
+    expect(console.error).not.toHaveBeenCalled();
+    write(join(plan, "auth.json.lock"), "plan owner");
+    linkSharedCodexHome(shared, plan);
+    expect(readFileSync(join(plan, "auth.json.lock"), "utf8")).toBe("plan owner");
+    expect(readFileSync(join(shared, "auth.json.lock"), "utf8")).toBe("shared owner");
+  });
+
   it("links the person's Codex home into the plan's, but never its sign-in, local folders or SQLite journals", () => {
     write(join(shared, "config.toml"), '[mcp_servers.notes]\ncommand = "notes"\n');
     write(join(shared, "skills", "review", "SKILL.md"));
@@ -40,6 +51,7 @@ describe("linkSharedCodexHome", () => {
     write(join(shared, "state_5.sqlite-shm"));
     write(join(shared, "auth.json"), "person's sign-in");
     write(join(shared, "auth.lock"));
+    write(join(shared, "auth.json.lock"));
     write(join(shared, "models_cache.json"));
     for (const local of ["log", "memories", "tmp"]) mkdirSync(join(shared, local), { recursive: true });
 
@@ -53,7 +65,7 @@ describe("linkSharedCodexHome", () => {
     write(join(plan, "sessions", "2026", "rollout.jsonl"));
     expect(existsSync(join(shared, "sessions", "2026", "rollout.jsonl"))).toBe(true);
     expect(readFileSync(join(plan, "skills", "review", "SKILL.md"), "utf8")).toBe("x");
-    for (const name of ["auth.json", "auth.lock", "models_cache.json", "log", "memories", "tmp", "state_5.sqlite-wal", "state_5.sqlite-shm"]) {
+    for (const name of ["auth.json", "auth.json.lock", "auth.lock", "models_cache.json", "log", "memories", "tmp", "state_5.sqlite-wal", "state_5.sqlite-shm"]) {
       expect(existsSync(join(plan, name)), name).toBe(false);
     }
   });

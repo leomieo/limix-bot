@@ -216,6 +216,10 @@ def fix_code(s, jsx):
         s = JSX_TEXT.sub(lambda m: ">" + fix_text(m.group(1)) + "<", s)
     return DATA_DIR.sub(".limixbot", s)
 
+for rel in ("electron/diagnostics.mjs", "electron/diagnostics.test.mjs"):
+    if (ROOT / rel).is_file():
+        edit(rel, lambda s: s.replace("openmausbot-diagnostics-", "limixbot-diagnostics-"))
+
 TEST = re.compile(r"\.(test|spec|e2e|node-test)\.|/test/|__tests__|/fixtures?/")
 for folder in ("src", "server", "shared", "electron", "companion"):
     if not (ROOT / folder).exists():

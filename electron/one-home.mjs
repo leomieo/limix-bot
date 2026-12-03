@@ -249,7 +249,7 @@ export function createOneHome(deps) {
     if (!journal || journal.paused || (journal.told && journal.phase !== "keeping")) return null;
     if (journal.phase === "done") return { phase: "done", ...(journal.localRetained ? { localRetained: true } : {}), ...(Number.isSafeInteger(journal.doneAt) ? { at: journal.doneAt } : {}), ...(journal.counts ? { counts: journal.counts } : {}), phone: journal.phone === true, held: journal.held ?? [],
       ...(journal.left?.length ? { left: journal.left } : {}), ...(journal.stayed?.length ? { stayed: journal.stayed } : {}) };
-    if (journal.phase === "keeping") return { phase: "keeping", ...(journal.updating ? { updating: true } : {}) };
+    if (journal.phase === "keeping") return { phase: "keeping", ...(journal.updating ? { updating: true } : journal.returnError && journal.retryAt > now() ? { waitingToRetry: true } : {}) };
     if (journal.phase === "home-again" || journal.phase === "back") {
       return { phase: journal.phase, ...(journal.lost ? { lost: true } : {}), ...(journal.elsewhere ? { elsewhere: journal.elsewhere } : {}), ...(journal.kept ? { kept: true } : {}),
         ...(journal.phase === "back" && journal.gone ? { gone: true } : {}) };
@@ -696,7 +696,7 @@ export function createOneHome(deps) {
           if (!result.ok || !Array.isArray(result.body?.automations)) throw Error("My Cloud could not list its automations.");
           switches = automationsOn(result.body);
         } finally { await session.close(); }
-      } catch (error) { return retry(5 * MINUTE, error); }
+      } catch (error) { return retry(5 * MINUTE, error, { returnError: "manifest" }); }
       if (!kept() && !underWay(next)) return null;
       const switchBack = keptSwitches(next.localRetained ? next.switched ?? {} : deps.send.switches(), switches);
       next = write({ ...next, switchBack, webhooks: Object.keys(switchBack).flatMap((key) => (key.startsWith("webhook:") ? [key.slice("webhook:".length)] : [])) });
@@ -718,7 +718,7 @@ export function createOneHome(deps) {
       next = write({ ...next, thawed: true });
     }
     let brought;
-    try { brought = await deps.keepHome.merge({ wholeWorkspace: !next.localRetained }); } catch (error) { return retry(5 * MINUTE, error); }
+    try { brought = await deps.keepHome.merge({ wholeWorkspace: !next.localRetained }); } catch (error) { return retry(5 * MINUTE, error, { returnError: "merge" }); }
     if (!("restored" in brought)) return retry("later" in brought ? brought.later : HOUR);
     const { keptFrom: _from, keptAt: _at, offThere: _off, thawed: _thawed, updating: _updating, retryAt: _retry, returnError: _error, ...rest } = next;
     write({ ...rest, phase: "back", kept: true, told: undefined, restoreId: brought.restored });
@@ -856,7 +856,7 @@ export function createOneHome(deps) {
     keep(on) {
       if (!on && underWay(read())) throw new Error(t("native.cloud.keepUnderWay"));
       const pending = read();
-      if (on && pending?.phase === "keeping" && pending.retryAt && !running) write({ ...pending, retryAt: undefined });
+      if (on && pending?.phase === "keeping" && pending.retryAt) write({ ...pending, retryAt: undefined, returnError: undefined });
       deps.keep?.write(on ? { v: 1, on: true, at: now() } : { v: 1, on: false });
       publish();
       return kick();

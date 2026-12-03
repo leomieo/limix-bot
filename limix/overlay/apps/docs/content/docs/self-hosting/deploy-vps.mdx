@@ -402,7 +402,7 @@ every file's owner and mode either way. The script then:
    volumes, stops the server, checks that it has stopped, and copies
    everything under `/data` into a new Docker volume named for the update
    (`deploy_data-before-update-20261110T120000Z`;
-   `openmausbot_data-before-update-…` for `/opt/limixbot`). It then
+   `limixbot_data-before-update-…` for `/opt/limixbot`). It then
    compares the copy with the data, every file by checksum; a copy that does
    not match is thrown away, the server is started again, and nothing has
    changed. The copy from the update before is removed only after this one
@@ -661,7 +661,7 @@ sudo chown -R root:root /opt/limixbot-browser/chrome-VERSION
 sudo chmod -R go-w /opt/limixbot-browser/chrome-VERSION
 ```
 
-Save this as the root-owned `/etc/apparmor.d/openmausbot-chrome`, replacing
+Save this as the root-owned `/etc/apparmor.d/limixbot-chrome`, replacing
 `VERSION` with the same value. Keep the exact executable path: a wildcard under
 the writable service home would also allow replacement executables.
 
@@ -669,7 +669,7 @@ the writable service home would also allow replacement executables.
 abi <abi/4.0>,
 include <tunables/global>
 
-profile openmausbot-chrome /opt/limixbot-browser/chrome-VERSION/chrome flags=(unconfined) {
+profile limixbot-chrome /opt/limixbot-browser/chrome-VERSION/chrome flags=(unconfined) {
   userns,
 }
 ```
@@ -677,7 +677,7 @@ profile openmausbot-chrome /opt/limixbot-browser/chrome-VERSION/chrome flags=(un
 Load the profile:
 
 ```sh
-sudo apparmor_parser -r /etc/apparmor.d/openmausbot-chrome
+sudo apparmor_parser -r /etc/apparmor.d/limixbot-chrome
 ```
 
 Add the following line under `[Service]` in the systemd unit above, again using

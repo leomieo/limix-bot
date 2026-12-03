@@ -1,6 +1,7 @@
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import type { CloudOffer } from "../../electron/cloud-home.mjs";
 import { CLOUD_TEAM_TIERS } from "../../electron/cloud-team-plan.mjs";
+import { CLOUD_PLAN_URL, withSource } from "@/lib/app-links";
 import { track } from "@/lib/analytics";
 import { cloudPlanView, moneyBackShort, offerPlanLabel, trialRunning, trialTerms, usd } from "@/lib/cloud-plan";
 import { t } from "@/lib/i18n";
@@ -16,7 +17,7 @@ export const WHATS_NEW_SOURCES = { pro: "app_whats_new_pro", team: "app_whats_ne
 const CLOUD_SITE = "https://cloud.openmausbot.com", STAGING_SITE = "https://omb-cloud-staging.fly.dev";
 
 /** The Cloud website's Home, which shows the plans to someone without one; `src` on /cloud opens that page. */
-export const newCloudUrl = (staging = false) => `${staging ? STAGING_SITE : CLOUD_SITE}/cloud?src=${WHATS_NEW_SOURCES.pro}`;
+export const newCloudUrl = (staging = false) => withSource(staging ? `${STAGING_SITE}/cloud` : CLOUD_PLAN_URL, WHATS_NEW_SOURCES.pro);
 /** The Team plan's checkout, as the website's Get Team opens it: its free trial while the Admin offers one. */
 export const startTeamUrl = (staging = false) => `${staging ? STAGING_SITE : CLOUD_SITE}/pro/buy?plan=team&src=${WHATS_NEW_SOURCES.team}`;
 

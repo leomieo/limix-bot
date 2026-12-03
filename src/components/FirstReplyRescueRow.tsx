@@ -25,7 +25,9 @@ export function FirstReplyRescueRow({ rescue, text, at }: { rescue: FirstReplyRe
   const live = !rescue.settled && !rescue.over && busy && (seen !== undefined ? seen === rescue.turnId : startedAt == null || startedAt <= at);
   useAiSwitchRow({ threadId: rescue.threadId, turnId: rescue.turnId, live });
   if (rescue.settled) return null;
-  const ai = state.instances.find((instance) => instance.instanceId === rescue.instanceId)?.displayName || rescue.ai;
+  const instance = state.instances.find((candidate) => candidate.instanceId === rescue.instanceId);
+  const ai = instance?.displayName || rescue.ai;
+  const offerSignIn = instance?.access !== "custom" && (instance?.snapshot?.authenticated === false || instance?.snapshot?.freeFallback === true);
   // Where this bot's AI is chosen: the bot panel in Simple mode, the chat header in Advanced. A room's header and a
   // remote client's Advanced header have no model chip.
   const remote = window.ogb?.remoteClient?.active === true;
@@ -40,17 +42,17 @@ export function FirstReplyRescueRow({ rescue, text, at }: { rescue: FirstReplyRe
         <Info size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
         <span className="min-w-0 break-words">{bot ? t(rescue.over ? "chat.rescue.over" : "chat.rescue.waiting", { bot: bot.name, ai }) : text}</span>
       </span>
-      {live && (
+      {live && (canSwitch || offerSignIn) && (
         <span className="flex flex-wrap items-center gap-2">
           {canSwitch && (
             <button type="button" className={pill} title={t("chat.rescue.switchAiHint", { bot: bot?.name ?? "" })} onClick={switchAi}>
               {t("chat.rescue.switchAi")}
             </button>
           )}
-          <button type="button" className={pill} title={t("chat.rescue.connectHint")}
+          {offerSignIn && <button type="button" className={pill} title={t("chat.rescue.connectHint")}
             onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "engines" })}>
             {t("chat.rescue.connect")}
-          </button>
+          </button>}
         </span>
       )}
     </div>

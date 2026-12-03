@@ -49,7 +49,9 @@ export type RuntimeEvent = RuntimeEventBase &
       }
     | { type: "session.model-variants"; model: string; variants: ModelVariantState }
     | { type: "session.exited"; reason?: string }
-    | { type: "turn.started" }
+    | { type: "turn.started"; awaitingAcceptance?: true }
+    /** The provider acknowledged submission of this turn's input. */
+    | { type: "turn.accepted" }
     | {
         type: "turn.retrying";
         /** 1-based: the retry about to be launched (1 = first relaunch). */

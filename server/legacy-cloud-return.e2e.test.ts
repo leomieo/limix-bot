@@ -40,6 +40,17 @@ it("resumes a legacy all-bot return in the original workspace, retaining local c
       expect(seeded.body.accepted).toContain(bot.threadId);
     }
   }
+  const [localTask, cloudTask] = await Promise.all([fx.local, fx.onCloud].map(side =>
+    side("POST", `/api/bots/${ids[2]}/tasks`, { title: "Recent conversation", select: true })));
+  expect(localTask.status).toBe(201);
+  expect(cloudTask.status).toBe(201);
+  expect(localTask.body.bot.threadId).not.toBe(cloudTask.body.bot.threadId);
+  for (const [side, task, id] of [[fx.local, localTask, "local-only"], [fx.onCloud, cloudTask, "cloud-only"]] as const) {
+    const row = message(id, Date.now(), null);
+    const seeded = await side("POST", "/api/cloud-send/chats", { v: 1, dataDir: fx.desktopDataDir,
+      conversations: [{ bot: ids[2], threadId: task.body.task.threadId, task: task.body.task, rows: [row], leaf: id, sent: false }] });
+    expect(seeded.body.accepted).toContain(task.body.task.threadId);
+  }
   const memory = join(fx.desktopDataDir, "workspaces", ids[0]!, "MEMORY.md");
   mkdirSync(dirname(memory), { recursive: true });
   writeFileSync(memory, "Local-only memory");
@@ -59,7 +70,7 @@ it("resumes a legacy all-bot return in the original workspace, retaining local c
   fx.intercept = url => url.includes(`?bot=${ids[4]}`) ? Response.json({}, { status: 503 }) : null;
   await fx.call("one-home:keep-set", "local", true);
   await fx.oneHome.kick();
-  expect(await fx.call("one-home:keep", "local")).toMatchObject({ returnPending: true, returnError: "transfer" });
+  expect(await fx.call("one-home:keep", "local")).toMatchObject({ returnPending: true, returnError: "merge" });
   expect((await fx.onCloud("GET", "/api/paused")).body.bots).not.toContain(ids[4]);
   fx.intercept = null;
   await fx.call("one-home:keep-set", "local", true);
@@ -73,7 +84,23 @@ it("resumes a legacy all-bot return in the original workspace, retaining local c
     expect(await rowIds(fx.local, `thread-${id}`)).toEqual(expect.arrayContaining(id === ids[12] ? [`${id}-cloud`] : [`${id}-local`, `${id}-cloud`]));
   }
   expect(instances()).toEqual(before);
+  expect(await rowIds(fx.local, localTask.body.task.threadId)).toContain("local-only");
+  expect(await rowIds(fx.local, cloudTask.body.task.threadId)).toContain("cloud-only");
   expect(readFileSync(join(profile, "test-marker"), "utf8")).toBe("original");
   expect(readFileSync(memory, "utf8")).toBe("Local-only memory");
   expect((await fx.local("POST", `/api/bots/${ids[0]}/messages`, { text: "Verify local turn", threadId: `thread-${ids[0]}` })).status).toBe(202);
 }, hostTimeout(120_000));
+
+it("refuses unrelated local and Cloud bots with the same ID before pausing or merging", async () => {
+  const id = "return-fixture-collision";
+  for (const [side, suffix] of [[fx.local, "local"], [fx.onCloud, "cloud"]] as const) {
+    const bot = { id, threadId: `thread-${id}-${suffix}`, name: id, section: suffix, useDefaults: false };
+    expect((await side("POST", "/api/bots", bot)).status).toBe(201);
+  }
+  fx.account.state = { ...fx.account.state, machine: { status: "ready", origin: fx.cloudBase, moves: true } };
+  await expect(fx.call("cloud-send:bot-bring-back", "cloud", [id])).rejects.toThrow("already uses that bot ID");
+  expect((await fx.onCloud("GET", "/api/paused")).body.bots).not.toContain(id);
+  const bot = (await fx.local("GET", "/api/bots?messages=0")).body.bots.find((row: { id: string }) => row.id === id);
+  expect(bot.section).toBe("local");
+  expect(bot.tasks.map((task: { threadId: string }) => task.threadId)).toEqual([`thread-${id}-local`]);
+}, hostTimeout(30_000));

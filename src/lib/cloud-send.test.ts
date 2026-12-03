@@ -173,6 +173,7 @@ describe("the line on a computer whose bots come home because the person keeps t
   it("says they are on their way on either page (or wait for My Cloud's update), and once home, on this computer only, that they run here", () => {
     for (const page of ["local", "cloud"] as const) {
       expect(moveLine({ phase: "keeping" }, page)).toEqual({ kind: "sending", text: "Bringing this computer's bots back from My Cloud…", extra: [] });
+      expect(moveLine({ phase: "keeping", waitingToRetry: true }, page)?.text).toContain("Bot return interrupted");
       expect(moveLine({ phase: "keeping", updating: true }, page)?.text).toBe("My Cloud is updating. This computer's bots come back once it's done.");
     }
     expect(moveLine({ phase: "back", kept: true }, "local"))
