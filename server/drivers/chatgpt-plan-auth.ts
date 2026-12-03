@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { DatabaseSync } from "node:sqlite";
 import { dirname, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from "jose";
@@ -58,16 +59,47 @@ function readJson(path: string): unknown | null {
   }
 }
 
-// A file lock guards rotating refresh tokens across processes. An abandoned lock fails closed: never risk
-// reusing a refresh token its previous owner may still be exchanging.
+function recoverCredentialLock(path: string): boolean {
+  const guard = new DatabaseSync(path + ".recovery.db");
+  try {
+    try { guard.exec("BEGIN IMMEDIATE"); } catch (error) {
+      if ((error as { errcode?: number }).errcode === 5) return false;
+      throw error;
+    }
+    let owner: string;
+    try { owner = readFileSync(path, "utf8"); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+      throw error;
+    }
+    if (!/^[1-9]\d{0,9}$/u.test(owner)) return false;
+    try { process.kill(Number(owner), 0); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") {
+        try {
+          if (readFileSync(path, "utf8") !== owner) return false;
+          unlinkSync(path);
+        } catch (changed) {
+          if ((changed as NodeJS.ErrnoException).code !== "ENOENT") throw changed;
+        }
+        return true;
+      }
+    }
+    return false;
+  } finally { guard.close(); }
+}
+
 async function locked<T>(directory: string, operation: () => Promise<T>): Promise<T> {
   const path = join(directory, ".credentials.lock");
   const deadline = Date.now() + 30_000;
+  let nextRecovery = 0;
   let fd: number;
   for (;;) {
     try { fd = openSync(path, "wx", 0o600); break; } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw new Error("ChatGPT credentials could not be locked safely.");
-      if (Date.now() >= deadline) throw new Error("ChatGPT credentials are busy. If another app process crashed, stop it and remove its abandoned credential lock before trying again.");
+      if (Date.now() >= nextRecovery) {
+        nextRecovery = Date.now() + 1000;
+        if (recoverCredentialLock(path)) continue;
+      }
+      if (Date.now() >= deadline) throw new Error("Another process is updating the ChatGPT sign-in. Please retry shortly.");
       await delay(50);
     }
   }
@@ -353,6 +385,8 @@ export class ChatGptPlanAuthController {
   async accessToken(): Promise<string> {
     if (this.disposed) throw new Error("This ChatGPT provider was removed.");
     this.prepare();
+    const cached = this.read()?.tokens;
+    if (cached?.scopes.includes(DIRECT_SCOPE) && cached.expiresAt > Date.now() + 60_000) return cached.access;
     return locked(this.options.directory, async () => {
       if (this.disposed) throw new Error("This ChatGPT provider was removed.");
       const record = this.read();
