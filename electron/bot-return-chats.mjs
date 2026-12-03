@@ -89,13 +89,22 @@ export async function returnCloudBot(cloud, local, id) {
   const here = await local.call("GET", "/api/bots?messages=0");
   if (!here.ok || !Array.isArray(here.body?.bots)) throw Error("Could not open this computer's bot list.");
   await ensureReturnedBot(local, bot, here.body.bots.find(row => row.id === id));
+  await pauseAndReturnChats(cloud, local, id);
+}
+
+export async function pauseAndReturnChats(cloud, local, id, { allowMissing = false, activateLocal = false } = {}) {
   const before = await cloud.call("GET", "/api/paused");
   if (!before.ok || !Array.isArray(before.body?.bots)) throw Error("Could not check this bot's Cloud state.");
-  const pause = paused => cloud.call("POST", "/api/paused", { kind: "bot", id, paused });
-  if (!(await pause(true)).ok) throw Error("Could not pause this bot on My Cloud.");
-  try { await copyReturnedChats(cloud, local, id); }
+  const pause = paused => cloud.call("POST", "/api/paused", { kind: "bot", id, paused }, { timeoutMs: 60_000 });
+  const paused = await pause(true);
+  if (!paused.ok && !(allowMissing && paused.status === 404 && paused.body?.error === "No such bot.")) throw Error("Could not pause this bot on My Cloud.");
+  try { if (paused.ok) await copyReturnedChats(cloud, local, id); }
   catch (error) {
-    if (!before.body.bots.includes(id) && !(await pause(false)).ok) throw Error("The bot is paused on My Cloud. Retry the transfer.");
+    if (!before.body.bots.includes(id) && !(await pause(false).catch(() => null))?.ok) throw Error("The bot is paused on My Cloud. Retry the transfer.");
     throw error;
+  }
+  if (activateLocal) {
+    const result = await local.call("POST", `/api/bot-moves/${id}`, { v: 1, state: "back", team: { id: "my-cloud", name: "My Cloud" } });
+    if (!result.ok) throw Error("This computer could not activate the returned bot.");
   }
 }

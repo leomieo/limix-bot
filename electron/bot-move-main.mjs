@@ -4,7 +4,7 @@
 // here one move carries a whole choice of bots to the "team" My Cloud, with the send kept to those bots (cloud-send.mjs).
 import { randomUUID } from "node:crypto";
 
-import { copyReturnedChats } from "./bot-return-chats.mjs";
+import { pauseAndReturnChats } from "./bot-return-chats.mjs";
 import { createTeamMove, parseTeamMoves } from "./team-move.mjs";
 import { QUEUE_POLL_MS, switchOn } from "./one-home.mjs";
 
@@ -205,34 +205,20 @@ export function createBotMove({ journal, local, send, session, lease = null, rea
       onChange();
       return stopped;
     },
-    async bringBack(ids, account = null) {
+    async bringBack(ids, account = null, alreadyReturned = new Set()) {
       if (returning) throw new Error("A bot is already coming back to this computer.");
       const asked = new Set(ids);
       const done = moves().filter((move) => move.phase === "done" && (!move.account || move.account === account) && list(move.bots).some((bot) => asked.has(bot.id)));
       if (!done.length) throw Object.assign(new Error("This bot is not on My Cloud."), { status: 404 });
       returning = true;
       try {
-        const there = await session();
+        let there;
         for (const move of done) {
           for (const bot of list(move.bots).filter((entry) => asked.has(entry.id))) {
-            const hold = { kind: "bot", id: bot.id };
-            const before = await there.call("GET", "/api/paused");
-            if (!before.ok || !Array.isArray(before.body?.bots)) throw new Error("My Cloud could not check whether this bot is paused.");
-            const paused = await there.call("POST", "/api/paused", { ...hold, paused: true }, { timeoutMs: 60_000 });
-            if (!paused.ok && !(paused.status === 404 && paused.body?.error === "No such bot.")) {
-              throw Object.assign(new Error(paused.body?.error ?? `My Cloud did not pause ${bot.name}.`), { status: paused.status });
+            if (!alreadyReturned.has(bot.id)) {
+              there ??= await session();
+              await pauseAndReturnChats(there, local, bot.id, { allowMissing: true, activateLocal: true });
             }
-            try {
-              await copyReturnedChats(there, local, bot.id);
-            } catch (error) {
-              if (paused.ok && !before.body.bots.includes(bot.id)) {
-                const resumed = await there.call("POST", "/api/paused", { ...hold, paused: false }).catch(() => null);
-                if (!resumed?.ok) throw new Error("This bot is still paused on My Cloud. Try bringing it back again.", { cause: error });
-              }
-              throw error;
-            }
-            const answer = await local.call("POST", `/api/bot-moves/${bot.id}`, { v: 1, state: "back", team: MY_CLOUD });
-            if (!answer.ok) throw Object.assign(new Error(answer.body?.error ?? `${bot.name} could not run here again.`), { status: answer.status });
             const left = parseTeamMoves(journal.read());
             journal.write({ ...left, moves: left.moves.flatMap((entry) => {
               if (entry.bot.id !== move.bot.id) return [entry];

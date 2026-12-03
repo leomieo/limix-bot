@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -40,12 +40,33 @@ it("resumes a legacy all-bot return in the original workspace, retaining local c
       expect(seeded.body.accepted).toContain(bot.threadId);
     }
   }
+  const memory = join(fx.desktopDataDir, "workspaces", ids[0]!, "MEMORY.md");
+  mkdirSync(dirname(memory), { recursive: true });
+  writeFileSync(memory, "Local-only memory");
+  const scope = { id: "my-cloud", name: "My Cloud" };
+  const localIds = ids.slice(0, -1);
+  for (const id of localIds) {
+    expect((await fx.local("POST", `/api/bot-moves/${id}`, { v: 1, state: "moving", team: scope })).status).toBe(200);
+    expect((await fx.local("POST", `/api/bot-moves/${id}`, { v: 1, state: "moved", team: scope })).status).toBe(200);
+  }
+  writeFileSync(join(dirname(fx.journalFile), "bot-moves.json"), JSON.stringify({ v: 1, moves: [{
+    bot: { id: "legacy-move-13", name: "Fixture bots" }, team: scope, phase: "done", startedAt: 1, account: "acct-fixture",
+    bots: localIds.map(id => ({ id, name: id })),
+  }] }));
   fx.account.state = { ...fx.account.state, machine: { status: "ready", origin: fx.cloudBase, moves: true } };
   writeFileSync(fx.journalFile, JSON.stringify({ v: 1, phase: "keeping", keptFrom: "done", doneAt: 1, startedAt: 1,
     cloud: { origin: fx.cloudBase, account: "acct-fixture", machine: fx.cloudBase } }));
+  fx.intercept = url => url.includes(`?bot=${ids[4]}`) ? Response.json({}, { status: 503 }) : null;
+  await fx.call("one-home:keep-set", "local", true);
+  await fx.oneHome.kick();
+  expect(await fx.call("one-home:keep", "local")).toMatchObject({ returnPending: true, returnError: "transfer" });
+  expect((await fx.onCloud("GET", "/api/paused")).body.bots).not.toContain(ids[4]);
+  fx.intercept = null;
   await fx.call("one-home:keep-set", "local", true);
   await fx.oneHome.kick();
   expect(fx.oneHome.view()?.phase, fx.logs().split("\n").filter(line => line.startsWith("[main")).slice(-8).join("\n")).toBe("back");
+  expect((await fx.onCloud("GET", "/api/paused")).body.bots).toEqual(expect.arrayContaining(ids));
+  expect(await fx.call("cloud-send:bot-move-state", "local")).not.toHaveProperty("copied");
   const roster = (await fx.local("GET", "/api/bots?messages=0")).body.bots as Array<{ id: string; section: string }>;
   for (const id of ids) {
     expect(roster.find(bot => bot.id === id)?.section).toBe(id === ids[12] ? "Cloud group" : "Original group");
@@ -53,4 +74,6 @@ it("resumes a legacy all-bot return in the original workspace, retaining local c
   }
   expect(instances()).toEqual(before);
   expect(readFileSync(join(profile, "test-marker"), "utf8")).toBe("original");
+  expect(readFileSync(memory, "utf8")).toBe("Local-only memory");
+  expect((await fx.local("POST", `/api/bots/${ids[0]}/messages`, { text: "Verify local turn", threadId: `thread-${ids[0]}` })).status).toBe(202);
 }, hostTimeout(120_000));
