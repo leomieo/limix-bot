@@ -12670,7 +12670,7 @@ const instanceRoutes = createInstanceRoutes({
       driverKind: target?.driverKind, canWorkOnCloud: canWorkOnCloud(cloudEngine(target)),
       keepCloud: () => false,
     });
-    if (cfg.defaultModelSelection?.instanceId === id || cfg.newBotDefaults?.profile.modelSelection.instanceId === id) saveNewBotModel(replacement);
+    if (cfg.defaultModelSelection?.instanceId === id || cfg.newBotDefaults?.profile.modelSelection?.instanceId === id) saveNewBotModel(replacement);
     if (cfg.automaticRecovery?.backup?.instanceId === id) {
       saveConfig({ automaticRecovery: { enabled: false } });
       cfg.automaticRecovery = { enabled: false };

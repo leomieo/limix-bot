@@ -546,7 +546,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (!addedChatgpt && !addedAntigravity && !isCodexEndpoint(instances[instanceId]) && !isAddedEndpoint(instanceId, instances[instanceId]) && (instances[instanceId].driver !== "claudeAgent" || instanceId === "claude")) {
         return json(res, 400, { error: "Only added accounts and custom endpoints can be removed here." });
       }
-      const inUse = providerInUse(instanceId) || cfg.newBotDefaults?.profile.modelSelection.instanceId === instanceId || cfg.automaticRecovery?.backup?.instanceId === instanceId;
+      const inUse = providerInUse(instanceId) || cfg.newBotDefaults?.profile.modelSelection?.instanceId === instanceId || cfg.automaticRecovery?.backup?.instanceId === instanceId;
       if (inUse && (url.searchParams.get("reassign") !== "1" || !deps.reassignAccount)) {
         return json(res, 409, { error: "Choose another account for the bots and default model using this account before removing it." });
       }
