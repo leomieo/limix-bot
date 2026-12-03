@@ -150,6 +150,210 @@
         "cách làm video"
       ],
       "defaultEnabled": true
+    },
+    {
+      "id": "obsidian-markdown",
+      "name": "Obsidian Markdown",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/obsidian-markdown",
+      "skillFile": "plugins/obsidian/skills/obsidian-markdown/SKILL.md",
+      "include": [
+        "SKILL.md",
+        "references/CALLOUTS.md",
+        "references/EMBEDS.md",
+        "references/PROPERTIES.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/obsidian-markdown.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Write and edit Obsidian notes with links, embeds, properties and callouts.",
+      "triggerTerms": [
+        "obsidian markdown",
+        "obsidian note",
+        "ghi chú obsidian",
+        "wikilink",
+        "obsidian callout",
+        "liên kết nội bộ obsidian"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "obsidian-bases",
+      "name": "Obsidian Bases",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/obsidian-bases",
+      "skillFile": "plugins/obsidian/skills/obsidian-bases/SKILL.md",
+      "include": [
+        "SKILL.md",
+        "references/FUNCTIONS_REFERENCE.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/obsidian-bases.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Create Obsidian Bases views, filters, formulas and summaries.",
+      "triggerTerms": [
+        "obsidian bases",
+        "obsidian base",
+        "bảng obsidian",
+        "cơ sở dữ liệu obsidian",
+        ".base file",
+        "tệp .base"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "json-canvas",
+      "name": "JSON Canvas",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/json-canvas",
+      "skillFile": "plugins/obsidian/skills/json-canvas/SKILL.md",
+      "include": [
+        "SKILL.md",
+        "references/EXAMPLES.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/json-canvas.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Create and edit Obsidian canvases with cards, groups and connections.",
+      "triggerTerms": [
+        "json canvas",
+        "obsidian canvas",
+        "canvas obsidian",
+        "sơ đồ obsidian",
+        ".canvas file",
+        "tệp .canvas"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "obsidian-cli",
+      "rewrite": [["name: obsidian-cli\ndescription:", "name: obsidian-cli\nmetadata:\n  requires:\n    bins: [obsidian]\ndescription:"]],
+      "name": "Obsidian CLI",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/obsidian-cli",
+      "skillFile": "plugins/obsidian/skills/obsidian-cli/SKILL.md",
+      "include": [
+        "SKILL.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/obsidian-cli.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Search and manage a vault through the running Obsidian desktop app.",
+      "triggerTerms": [
+        "obsidian cli",
+        "obsidian desktop",
+        "search my vault",
+        "tìm trong vault",
+        "tìm trong kho obsidian"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "obsidian-headless",
+      "rewrite": [["name: obsidian-headless\ndescription:", "name: obsidian-headless\nmetadata:\n  requires:\n    bins: [ob]\ndescription:"]],
+      "name": "Obsidian Headless",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/obsidian-headless",
+      "skillFile": "plugins/obsidian/skills/obsidian-headless/SKILL.md",
+      "include": [
+        "SKILL.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/obsidian-headless.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Sync or publish an Obsidian vault from a server or terminal.",
+      "triggerTerms": [
+        "obsidian headless",
+        "obsidian sync",
+        "obsidian publish",
+        "đồng bộ vault",
+        "xuất bản vault",
+        "đồng bộ obsidian",
+        "xuất bản obsidian"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "defuddle",
+      "rewrite": [["name: defuddle\ndescription:", "name: defuddle\nmetadata:\n  requires:\n    bins: [defuddle]\ndescription:"]],
+      "name": "Defuddle",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/defuddle",
+      "skillFile": "plugins/obsidian/skills/defuddle/SKILL.md",
+      "include": [
+        "SKILL.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/defuddle.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Extract clean Markdown from web pages for notes.",
+      "triggerTerms": [
+        "defuddle",
+        "web page to markdown",
+        "web sang markdown",
+        "bài viết sang markdown",
+        "lưu bài viết vào obsidian"
+      ],
+      "defaultEnabled": true
+    },
+    {
+      "id": "knap",
+      "rewrite": [["name: knap\ndescription:", "name: knap\nmetadata:\n  requires:\n    bins: [knap]\ndescription:"]],
+      "name": "Knap",
+      "repo": "obsidianmd/obsidian-skills",
+      "ref": "main",
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "folder": "plugins/obsidian/skills/knap",
+      "skillFile": "plugins/obsidian/skills/knap/SKILL.md",
+      "include": [
+        "SKILL.md"
+      ],
+      "vietnameseGuide": "limix/skills/obsidian-vi/knap.md",
+      "mirrorBundled": true,
+      "versionFile": "plugins/obsidian/plugin.json",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "needs": "instructions",
+      "description": "Generate Markdown notes from templates and JSON or CSV data.",
+      "triggerTerms": [
+        "knap",
+        "json to obsidian",
+        "csv to obsidian",
+        "json thành ghi chú",
+        "csv thành ghi chú",
+        "ghi chú hàng loạt từ mẫu"
+      ],
+      "defaultEnabled": true
     }
   ]
 }

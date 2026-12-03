@@ -1,0 +1,23 @@
+{
+  "id": "obsidian-headless",
+  "name": "Obsidian Headless",
+  "version": "1.2.3",
+  "description": "Sync or publish an Obsidian vault from a server or terminal.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "obsidian headless",
+    "obsidian sync",
+    "obsidian publish",
+    "đồng bộ vault",
+    "xuất bản vault",
+    "đồng bộ obsidian",
+    "xuất bản obsidian"
+  ],
+  "requiredCapabilities": [],
+  "source": {
+    "repo": "obsidianmd/obsidian-skills",
+    "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+    "folder": "plugins/obsidian/skills/obsidian-headless",
+    "license": "MIT"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "obsidian-markdown",
+  "name": "Obsidian Markdown",
+  "version": "1.2.3",
+  "description": "Write and edit Obsidian notes with links, embeds, properties and callouts.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "obsidian markdown",
+    "obsidian note",
+    "ghi chú obsidian",
+    "wikilink",
+    "obsidian callout",
+    "liên kết nội bộ obsidian"
+  ],
+  "requiredCapabilities": [],
+  "source": {
+    "repo": "obsidianmd/obsidian-skills",
+    "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+    "folder": "plugins/obsidian/skills/obsidian-markdown",
+    "license": "MIT"
+  }
+}

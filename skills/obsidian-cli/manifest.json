@@ -1,0 +1,21 @@
+{
+  "id": "obsidian-cli",
+  "name": "Obsidian CLI",
+  "version": "1.2.3",
+  "description": "Search and manage a vault through the running Obsidian desktop app.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "obsidian cli",
+    "obsidian desktop",
+    "search my vault",
+    "tìm trong vault",
+    "tìm trong kho obsidian"
+  ],
+  "requiredCapabilities": [],
+  "source": {
+    "repo": "obsidianmd/obsidian-skills",
+    "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+    "folder": "plugins/obsidian/skills/obsidian-cli",
+    "license": "MIT"
+  }
+}

@@ -38,3 +38,19 @@ Limix Bot đóng gói hướng dẫn sử dụng, tài liệu ghi nhận bằng 
 Trên Windows, mở **Cài đặt → Kỹ năng → Công cụ cho kỹ năng** để thêm **rea (MCP)** khi cần. Sau khi thêm, bật máy chủ và cấp quyền cho bot trong **Ứng dụng → Máy chủ MCP**. Java, JADX và Ghidra có thể cài riêng khi cần. Cấu hình MCP đã đăng ký giữ phiên bản hiện có.
 
 Cập nhật tài liệu nguồn bằng `python limix/skills/sync.py --update --skill reverse-engineer-anything`. Xem các thay đổi trong thư mục kỹ năng trước khi đưa vào bản phát hành.
+
+## Obsidian
+
+Trong **Bot → Kỹ năng → Kho kỹ năng**, tìm **Obsidian** rồi chọn **Thêm** cho từng kỹ năng cần dùng. Ví dụ, sau khi thêm `json-canvas`, nhắn “Tạo sơ đồ Obsidian gồm ba thẻ” hoặc gọi trực tiếp `/json-canvas`.
+
+| Kỹ năng | Công việc | Điều kiện |
+|---|---|---|
+| `obsidian-markdown`, `obsidian-bases`, `json-canvas` | Soạn ghi chú, tạo bảng và vẽ sơ đồ | Bot có quyền đọc hoặc ghi ở thư mục vault đích. |
+| `obsidian-cli` | Tìm và thao tác ghi chú trong ứng dụng desktop | Obsidian đang mở, đã bật CLI trên cùng máy chạy lệnh. |
+| `obsidian-headless` | Đồng bộ hoặc xuất bản vault từ máy chủ | Lệnh `ob`, Node.js 22 trở lên và gói Obsidian Sync hoặc Publish tương ứng. |
+| `defuddle` | Trích nội dung trang web thành Markdown | Lệnh `defuddle` trên máy chạy bot. |
+| `knap` | Tạo ghi chú theo mẫu từ JSON hoặc CSV | Lệnh `knap` và Node.js 20 trở lên. |
+
+Trên My Cloud, chọn thư mục vault mà bot trên máy chủ có thể truy cập. Việc gán skill cho bot và việc đồng bộ vault qua Obsidian Sync là hai thao tác riêng.
+
+Mỗi skill giữ hướng dẫn tiếng Anh, tài liệu tham chiếu và giấy phép MIT của bản nguồn đã ghim. Luồng dựng ghép thêm hướng dẫn từ `limix/skills/obsidian-vi/` và tạo cùng một gói cho thư mục runtime và overlay. [Bộ skill Obsidian 1.2.3](https://github.com/obsidianmd/obsidian-skills/tree/9c9560a870fd490b0e1a847f2c8401a50e2d931d/plugins/obsidian/skills)

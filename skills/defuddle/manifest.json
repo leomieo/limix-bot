@@ -1,0 +1,21 @@
+{
+  "id": "defuddle",
+  "name": "Defuddle",
+  "version": "1.2.3",
+  "description": "Extract clean Markdown from web pages for notes.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "defuddle",
+    "web page to markdown",
+    "web sang markdown",
+    "bài viết sang markdown",
+    "lưu bài viết vào obsidian"
+  ],
+  "requiredCapabilities": [],
+  "source": {
+    "repo": "obsidianmd/obsidian-skills",
+    "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+    "folder": "plugins/obsidian/skills/defuddle",
+    "license": "MIT"
+  }
+}
