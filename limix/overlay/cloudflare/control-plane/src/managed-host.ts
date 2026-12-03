@@ -3,7 +3,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readConfig } from "./config";
 import { HTTPError, json } from "./http";
 import { managedHomeOrigin } from "./managed-grant";
-import { hostConnectorToken, syncHostRouting } from "./managed-routing";
+import { hostConnectorToken, routedHostnames, syncHostRouting } from "./managed-routing";
+import { managedAccountHostname } from "./managed-hostname";
 
 interface HostBindings { LIMIX_BETA_HOST_TOKEN?: string }
 
@@ -66,22 +67,29 @@ export async function managedHostAssignments(request: Request, env: Env & HostBi
     ).bind(cpus, memoryGb, capacity, Date.now()).run();
   }
   const { results } = await env.DB.prepare(
-    "SELECT workspace_id AS id, power_desired, power_since, power_revision, next_due_at, sleep_enabled, sleep_blocked, runtime_state FROM managed_cloud_beta WHERE workspace_id IS NOT NULL ORDER BY requested_at, workspace_id LIMIT 1001",
-  ).all<PowerRow>();
+    "SELECT workspace_id AS id, principal, power_desired, power_since, power_revision, next_due_at, sleep_enabled, sleep_blocked, runtime_state FROM managed_cloud_beta WHERE workspace_id IS NOT NULL ORDER BY requested_at, workspace_id LIMIT 1001",
+  ).all<PowerRow & { principal: string }>();
   if (results.length > 1000) throw new HTTPError(503, "beta_registry_too_large");
   await Promise.all(results.filter(row => row.power_desired === "asleep").map(row => sampleHomePower(env, row)));
   await Promise.all(results.filter(row => row.power_desired !== "asleep" && row.sleep_enabled && !row.sleep_blocked && row.runtime_state === "running").slice(0, 8).map(row => sampleHomePower(env, row)));
   const { results: current } = await env.DB.prepare("SELECT workspace_id AS id, power_desired FROM managed_cloud_beta WHERE workspace_id IS NOT NULL").all<{id: string; power_desired: string}>();
   const power = Object.fromEntries(current.map(row => [row.id, row.power_desired]));
   const homes = results.map(row => row.id);
+  const suffix = readConfig(env).cloudflare.companionHostSuffix;
+  const accountHosts = new Map<string, string>();
+  if (query.get("accountHostnames") === "1") for (const row of results) {
+    const hostname = managedAccountHostname(row.principal, suffix);
+    if (hostname) accountHosts.set(row.id, hostname);
+  }
   let routing = "pending";
   try {
-    routing = await syncHostRouting(env, homes) ? "ready" : "pending";
+    routing = await syncHostRouting(env, homes, fetch, accountHosts) ? "ready" : "pending";
   } catch (error) {
     console.error(JSON.stringify({ message: "managed host routing sync failed", error: error instanceof Error ? error.message : "unknown" }));
   }
-  const suffix = readConfig(env).cloudflare.companionHostSuffix;
+  const routed = accountHosts.size ? await routedHostnames(env) : new Set<string>();
+  const accountOrigins = Object.fromEntries([...accountHosts].filter(([, hostname]) => routed.has(hostname)).map(([id, hostname]) => [id, `https://${hostname}`]));
   const { results: resourceRows } = await env.DB.prepare('SELECT b.workspace_id AS id,r.cpus,r.memory_gb FROM managed_cloud_beta b JOIN limix_cloud_resource_overrides r ON r.principal=b.principal WHERE b.workspace_id IS NOT NULL').all<{id:string;cpus:number;memory_gb:number}>();
   const resources = Object.fromEntries(resourceRows.map(row=>[row.id,{cpus:row.cpus,memoryGb:row.memory_gb}]));
-  return json({ homes, power, resources, origins: Object.fromEntries(homes.map(id => [id, managedHomeOrigin(id, suffix)])), routing });
+  return json({ homes, power, resources, origins: Object.fromEntries(homes.map(id => [id, managedHomeOrigin(id, suffix)])), ...(Object.keys(accountOrigins).length ? { accountOrigins } : {}), routing });
 }

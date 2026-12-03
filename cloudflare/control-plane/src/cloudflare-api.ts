@@ -63,6 +63,7 @@ const configurationSchema = z.object({
     ingress: z.array(z.object({
       hostname: z.string().optional(),
       service: z.string(),
+      originRequest: z.object({ httpHostHeader: z.string().optional() }).optional(),
     })).min(1),
   }),
 });
@@ -395,7 +396,7 @@ export class CloudflareAPI {
   }
 
   /** Replaces the whole ingress of a tunnel this Worker owns; a 404 catch-all is always appended. */
-  async configureTunnelIngress(tunnelId: string, rules: Array<{ hostname: string; service: string }>): Promise<void> {
+  async configureTunnelIngress(tunnelId: string, rules: Array<{ hostname: string; service: string; originRequest?: { httpHostHeader: string } }>): Promise<void> {
     const ingress = [...rules, { service: "http_status:404" }];
     const result = await this.request(
       `accounts/${encodeURIComponent(this.config.accountId)}/cfd_tunnel/${encodeURIComponent(tunnelId)}/configurations`,
@@ -403,7 +404,9 @@ export class CloudflareAPI {
       { body: { config: { ingress } }, method: "PUT" },
     );
     const saved = result.config.ingress;
-    if (saved.length !== ingress.length || ingress.some((rule, index) => saved[index]?.service !== rule.service || saved[index]?.hostname !== ("hostname" in rule ? rule.hostname : undefined))) {
+    if (saved.length !== ingress.length || ingress.some((rule, index) =>
+      saved[index]?.service !== rule.service || saved[index]?.hostname !== ("hostname" in rule ? rule.hostname : undefined) ||
+      saved[index]?.originRequest?.httpHostHeader !== ("originRequest" in rule ? rule.originRequest?.httpHostHeader : undefined))) {
       throw new CloudflareAPIError("cf_invalid_response");
     }
   }

@@ -30,7 +30,7 @@ export async function hostConnectorToken(env: Env, fetcher: CloudflareFetch = fe
 export async function routedHostnames(env: Env): Promise<Set<string>> {
   const routed = await env.DB.prepare("SELECT routed, configured FROM managed_cloud_host WHERE id = 1").first<{ routed: string; configured: string | null }>();
   if (!routed?.configured) return new Set();
-  const live = new Set(routed.configured.replace(/^wake-v1:/, "").split(",").filter(Boolean));
+  const live = new Set(routed.configured.replace(/^wake-v[12]:/, "").split(",").map(entry => entry.split("=")[0]!).filter(Boolean));
   return new Set(Object.keys(JSON.parse(routed.routed) as Record<string, string>).filter(name => live.has(name)));
 }
 
@@ -38,17 +38,19 @@ const RECHECK_MS = 5 * 60_000;
 const lastChecked = new Map<string, number>();
 
 /** Brings DNS and ingress in line with the workspaces; progress is saved after each step, so a failure resumes later. */
-export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher: CloudflareFetch = fetch): Promise<boolean> {
+export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher: CloudflareFetch = fetch, accountHosts: Map<string, string> = new Map()): Promise<boolean> {
   const tunnelId = await hostTunnelId(env, fetcher);
   const { client, suffix } = api(env, fetcher);
   const target = `${tunnelId}.cfargotunnel.com`;
   const row = (await env.DB.prepare("SELECT tunnel_id, routed, configured FROM managed_cloud_host WHERE id = 1").first<HostRow>())!;
   const routed = JSON.parse(row.routed) as Record<string, string>;
   const desired = new Map(workspaceIds.map(id => [managedHomeHostname(id, suffix), id]));
+  for (const [id, hostname] of accountHosts) desired.set(hostname, id);
   const save = () => env.DB.prepare("UPDATE managed_cloud_host SET routed = ? WHERE id = 1").bind(JSON.stringify(routed)).run();
   let complete = true;
 
   for (const hostname of desired.keys()) {
+    const alias = accountHosts.get(desired.get(hostname)!) === hostname;
     if (routed[hostname]) {
       // A record we made can go missing (deleted in the dashboard) or point at an older tunnel (the host's tunnel was made
       // again): the home then looks ready while nothing reaches it, and pairing and moves fail with "not ready". Checked
@@ -57,21 +59,24 @@ export async function syncHostRouting(env: Env, workspaceIds: string[], fetcher:
       lastChecked.set(hostname, Date.now());
       const record = await client.getDNSRecord(routed[hostname]!);
       if (record && record.content.toLowerCase() === target && record.name.toLowerCase() === hostname) continue;
-      if (record && record.name.toLowerCase() === hostname) await client.deleteDNSRecord(routed[hostname]!);
+      if (!alias && record && record.name.toLowerCase() === hostname) await client.deleteDNSRecord(routed[hostname]!);
       delete routed[hostname];
       await save();
     }
     const records = await client.listDNSRecords(hostname);
     const ours = records.find(record => record.content.toLowerCase() === target);
-    if (ours) routed[hostname] = ours.id;
-    else if (records.length) { complete = false; continue; }
+    if (ours && !alias) routed[hostname] = ours.id;
+    else if (records.length) { if (!alias) complete = false; continue; }
     else routed[hostname] = (await client.createDNSRecord(hostname, tunnelId)).id;
     await save();
   }
   const rules = [...desired].filter(([hostname]) => routed[hostname]).sort(([a], [b]) => a.localeCompare(b))
-    .map(([hostname]) => ({ hostname, service: "http://limix-managed-wake:8080" }));
-  const configured = rules.map(rule => rule.hostname).join(",");
-  const wakeVersion = "wake-v1:";
+    .map(([hostname, id]) => ({
+      hostname, service: "http://limix-managed-wake:8080",
+      ...(accountHosts.get(id) === hostname ? { originRequest: { httpHostHeader: managedHomeHostname(id, suffix) } } : {}),
+    }));
+  const configured = rules.map(rule => rule.originRequest ? `${rule.hostname}=${rule.originRequest.httpHostHeader}` : rule.hostname).join(",");
+  const wakeVersion = rules.some(rule => rule.originRequest) ? "wake-v2:" : "wake-v1:";
   if (wakeVersion + configured !== row.configured) {
     await client.configureTunnelIngress(tunnelId, rules);
     await env.DB.prepare("UPDATE managed_cloud_host SET configured = ? WHERE id = 1").bind(wakeVersion + configured).run();
