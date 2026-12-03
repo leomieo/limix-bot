@@ -68,3 +68,40 @@ it("calls the shipped department workflow through the owner's scoped MCP gate", 
     await removeTempDir(scratch);
   }
 }, 90_000);
+
+it("offers a one-time reminder for operator approval on an existing customer care bot", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "limix-care-reminder-"));
+  const finish = join(scratch, "finish");
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_SLOW_FINISH_GATE: finish });
+  let client: ChildProcessWithoutNullStreams | undefined;
+  try {
+    const post = (path: string, body: unknown) => request(path, { method: "POST", body: JSON.stringify(body) }, fixture.info.url);
+    const { bot } = await post("/api/bots", { industryTemplate: INDUSTRY_CARE_SKILL });
+    const at = Date.now() + 265 * 60_000;
+    await post(`/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "4 giờ 25 phút nữa nhắn hi", sendId: "care-schedule-fixture-01" });
+    await expect.poll(() => {
+      try { return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents; } catch { return undefined; }
+    }, { timeout: 20_000 }).toBeDefined();
+    const agents: StdioMcpSpec = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents;
+    client = spawn(agents.command, ["--experimental-strip-types", "--no-warnings", ...agents.args], { stdio: "pipe", env: { ...process.env, ...agents.env } });
+    const lines = createInterface({ input: client.stdout })[Symbol.asyncIterator]();
+    const rpc = async (id: number, method: string, params: unknown) => {
+      client!.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+      const reply = await lines.next();
+      expect(reply.done).toBe(false);
+      return JSON.parse(reply.value!);
+    };
+    await rpc(1, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "care-reminder", version: "1" } });
+    const response = await rpc(2, "tools/call", { name: "trigger", arguments: { action: "create", when: "schedule", name: "Nhắn hi", instructions: "Nhắn hi", schedule: { type: "once", at: new Date(at).toISOString() } } });
+    expect(response.error ?? response.result?.isError, JSON.stringify(response)).toBeFalsy();
+    await expect.poll(async () => {
+      const { messages } = await request(`/api/threads/${bot.threadId}/messages`, {}, fixture.info.url);
+      return messages.find((message: { card?: { tool?: string } }) => message.card?.tool === "schedule_routine")?.card.routineRequest.operation.routine.schedule;
+    }, { timeout: 20_000 }).toMatchObject({ type: "once", at });
+  } finally {
+    writeFileSync(finish, "");
+    client?.stdin.end();
+    await fixture.close();
+    await removeTempDir(scratch);
+  }
+}, 45_000);

@@ -1,3 +1,13 @@
+Limix Bot 0.3.155
+
+## Tiếng Việt
+
+- Sửa lỗi chọn công cụ khi Siêu bot CSKH dùng Codex và các agent tương tự. Trong cuộc trò chuyện của người vận hành, bot có thể đề xuất lịch nhắn một lần.
+
+## English
+
+- Fixed tool selection for the Customer Support Bot on Codex and similar agents. The bot can now propose one-time reminders in operator conversations.
+
 Limix Bot 0.3.154
 
 ## Tiếng Việt

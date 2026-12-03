@@ -2,7 +2,7 @@
   "server/index.ts": [
     {
       "before": "} from \"./mcp-registry.ts\";\nimport { attachCustomMcp } from \"./mcp-result-budget.ts\"; import { mcpToolProblem } from \"./mcp-failure.ts\";\n",
-      "after": "} from \"./mcp-registry.ts\";\nimport { industryGuestFacts, isIndustryCareBot, withIndustryCareMcp } from \"./industry-care.ts\";\nimport { attachCustomMcp } from \"./mcp-result-budget.ts\"; import { mcpToolProblem } from \"./mcp-failure.ts\";\n"
+      "after": "} from \"./mcp-registry.ts\";\nimport { industryGuestFacts, isIndustryCareBot, operatorIndustryScope, withIndustryCareMcp } from \"./industry-care.ts\";\nimport { attachCustomMcp } from \"./mcp-result-budget.ts\"; import { mcpToolProblem } from \"./mcp-failure.ts\";\n"
     },
     {
       "before": "} from \"./workspace.ts\";\nimport { listMemoryTopics, memoryDate, readMemoryFile, readMemoryTopic, writeMemoryFile, writeMemoryTopic } from \"./workspace.ts\";\nimport {\n",
@@ -47,6 +47,14 @@
     {
       "before": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) }; attachCustomMcp(integrations, custom, cfg, { botId: bot.id, threadId }); Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n",
       "after": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };\n    attachCustomMcp(integrations, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n    Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n"
+    },
+    {
+      "before": "        toolScope,\n        ...(guestConfined",
+      "after": "        toolScope: guestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? toolScope : operatorIndustryScope(bot.id, toolScope, instance.driverKind),\n        ...(guestConfined"
+    },
+    {
+      "before": "        toolScope: roomToolScope,",
+      "after": "        toolScope: roomGuestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? roomToolScope : operatorIndustryScope(readyBot.id, roomToolScope, instance.driverKind),"
     }
   ],
   "server/drivers/claude.ts": [
