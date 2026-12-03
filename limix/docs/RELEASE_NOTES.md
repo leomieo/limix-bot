@@ -1,3 +1,13 @@
+Limix Bot 0.3.147
+
+## Tiếng Việt
+
+- Sửa lỗi Limix Bot có thể dừng ở màn hình “Đang mở Limix Bot…” sau khi đăng xuất My Cloud trên máy từng chuyển bot lên Cloud. Ứng dụng nay mở được không gian làm việc trên máy tính.
+
+## English
+
+- Fixed a startup hang after signing out of My Cloud on a computer that previously moved its bots to Cloud. Limix Bot now opens the local workspace.
+
 Limix Bot 0.3.146
 
 ## Tiếng Việt

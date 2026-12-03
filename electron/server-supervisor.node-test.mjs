@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { world } from "./fixtures/home-window-world.mjs";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -378,6 +379,24 @@ function switchFixture(t, { startResults = [], releaseLeaseThrows = false, stopU
   vm.runInContext(`${body}; this.switchLocalEnvironmentTo = switchLocalEnvironmentTo;`, context);
   return { context, forks, targetDir };
 }
+
+test("a signed-out launch finishes opening the local window after switching workspaces", async (t) => {
+  for (const mainWindow of [null, { isDestroyed: () => false, loadURL: async () => {} }]) {
+    const { context, targetDir } = switchFixture(t);
+    const clean = {
+      active: () => context.runningDataDir === targetDir,
+      enter: async () => (await context.switchLocalEnvironmentTo(targetDir, "local", true)).ok,
+    };
+    const w = world({ clean, state: { status: "signed-out" }, url: "" });
+    context.mainWindow = mainWindow;
+    context.homeWindow = w.home;
+    const start = MAIN_SOURCE.indexOf("function navigateMainWindow(");
+    const end = MAIN_SOURCE.indexOf("let rememberedHome", start);
+    vm.runInContext(MAIN_SOURCE.slice(start, end), context);
+    await w.home.show();
+    assert.deepEqual(w.local, [true]);
+  }
+});
 
 test("a failed switch with no live child reforks the active environment once and adopts it", async (t) => {
   // releaseLease throws, so the orchestrator rejects before any rollback: only the safety net serves this environment again.
