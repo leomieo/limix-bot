@@ -144,7 +144,7 @@ test("the switcher lists another own Cloud like a team's: no Forget, the window 
   assert.deepEqual(menu.map(item => item.id), ["workspace-home", "workspace-a"]);
   const before = environments.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {} });
   assert.equal(before.some(item => item.id === "workspace-forget"), false);
-  assert.equal(environments.workspaceWindowTitle(state, null, HOME), "OpenMausBot — Client A");
+  assert.equal(environments.workspaceWindowTitle(state, null, HOME), "Limix Bot — Client A");
 });
 
 test("home places: the session's other Clouds become saved places, one remembered is opened next time, and one the session drops is forgotten", () => {
@@ -236,4 +236,18 @@ test("the saved place of My Cloud takes the name and colour the Admin lists it u
   assert.equal(homeLook(at([cloud({ id: "c-new", name: "Anagama", origin: now, primary: true, role: "member" })])), null, "only the person's own");
   assert.equal(homeLook(at(undefined)), null);
   assert.equal(homeLook({ status: "signed-out" }), null);
+});
+test("an old Limix My Cloud bookmark and the account subdomain share one saved place", () => {
+  const origin = "https://customer.limixmedia.com";
+  const old = { id: "old", kind: "remote", name: "My Cloud", origin: "https://lc-f78792ec9d1c40f8b8d07f2cbf6ff1e5.limixmedia.com" };
+  const current = { id: "new", kind: "remote", name: "My Cloud", origin, home: true };
+  const other = { id: "other", kind: "remote", name: "Office", origin: "https://office.example.net" };
+  const state = { status: "connected", machine: { status: "ready", origin } };
+  const saved = { activeId: "old", environments: [old, other, current] };
+  assert.deepEqual(withoutOldCloudHome(saved, state), { activeId: "new", environments: [other, current] });
+  assert.deepEqual(withoutOldCloudHome({ ...saved, environments: [old, other] }, state), {
+    activeId: "old", environments: [{ ...old, origin, home: true }, other],
+  });
+  const listed = { ...state, clouds: [{ origin: old.origin, id: "other-cloud" }] };
+  assert.equal(withoutOldCloudHome(saved, listed), saved);
 });

@@ -1,5 +1,5 @@
 import { botOwner, nameFromEmail } from "../shared/bot-owner.ts";
-import { canManage, hasAuthority, peerName, renderRoster, reachablePeers, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
+import { canManage, hasAuthority, inCoordinationGroup, peerName, renderRoster, reachablePeers, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import type { TaskRecord } from "./store.ts";
 
 export type ChiefTeamMember = RosterMember;
@@ -44,7 +44,7 @@ export function chiefOfStaffSystemPrompt(
   const sectionName = peerName(chiefSection) || "General";
   const owner = chief ? botOwner(chief) : null;
   const person = owner ? peerName(nameFromEmail(owner)) || "your person" : null;
-  const reachable = reachablePeers(bots, chief ?? { id: chiefId, name: "" }, also);
+  const reachable = reachablePeers(chief ? bots.filter(bot => inCoordinationGroup(chief, bot)) : bots, chief ?? { id: chiefId, name: "" }, also);
   const team = chief ? reachable.filter((bot) => hasAuthority(chief, bot)) : reachable;
   const others = chief ? reachable.filter((bot) => !hasAuthority(chief, bot)) : [];
   const roster = renderRoster(team, {
@@ -76,7 +76,9 @@ export function chiefOfStaffSystemPrompt(
     chief?.managedSections?.length
       ? `The owner also made you responsible for these departments: ${chief.managedSections.map(s => peerName(s) || "General").join(", ")}. You supervise their bots and may propose setup changes there. You remain the user's single point of contact. This does not grant other bots your access, change their tool permissions, or expose unrelated conversation history.`
       : "",
-    canDelegate && "Every other bot on this team, in any department, is reachable too: consult it or hand it work with coordinate_bots whenever a job needs it, without asking anyone to set anything up. Reaching a bot gives you no authority over it: its setup, its threads and its incidents stay with its own Chief, so ask rather than direct.",
+    canDelegate && chief?.chiefOfStaff && chiefSection && !chief.defaultBot
+      ? "Assign work and request advice only from bots in your own department. If nobody there fits, do the work yourself or explain which skill is missing."
+      : canDelegate && "Every other bot on this team, in any department, is reachable too: consult it or hand it work with coordinate_bots whenever a job needs it, without asking anyone to set anything up. Reaching a bot gives you no authority over it: its setup, its threads and its incidents stay with its own Chief, so ask rather than direct.",
     "Do the work yourself, bring in a teammate when one fits the job, and return one concise consolidated answer. Never invent a teammate's progress or result. Normal permission and approval rules still apply.",
     canDelegate && "A standing preference the person states for all their bots (where reminders go, how replies should sound) is one line you save yourself with memory_update action prefer: every bot reads it. Never send it to each bot with coordinate_bots.",
     canDelegate ? SPECIALISTS : "",

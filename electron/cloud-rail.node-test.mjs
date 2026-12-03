@@ -25,10 +25,19 @@ const session = (over = {}) => ({ status: "connected", account: { id: "acct-1" }
   clouds: parseCloudList([PRIMARY, entry(), entry({ id: "c-team", name: "Acme", color: "amber", teamId: "team-acme", role: "member", origin: TEAM })]), ...over });
 
 test("signing out hides saved account clouds while keeping independent places and allowing sign-in again", () => {
-  const registry = saved("local");
+  const registry = saved("local", [
+    { id: "legacy", kind: "remote", name: "My Cloud", origin: "https://lc-f78792ec9d1c40f8b8d07f2cbf6ff1e5.limixmedia.com" },
+    { id: "named", kind: "remote", name: "My Cloud", origin: "https://customer.limixmedia.com" },
+  ]);
   const signedOut = { saved: registry, home: HOME, mine: HOME, state: { status: "signed-out" } };
-  assert.deepEqual(railPlaces(signedOut).map(place => place.id), ["local", "vps"]);
+  for (const state of [null, signedOut.state, { status: "connecting" }, { status: "reauth-required" }, { status: "unavailable" }]) {
+    assert.deepEqual(railPlaces({ ...signedOut, state }).map(place => place.id), ["local", "vps"]);
+  }
   assert.deepEqual(railPlaces({ ...signedOut, saved: { ...registry, environments: registry.environments.filter(place => place.id !== "vps") } }), []);
+  const waitingHome = { id: "waiting-home", name: "My Cloud", color: null, kind: "cloud", opens: true };
+  const accounts = [{ id: "waiting-account", email: "waiting@example.test", places: [], rows: [waitingHome] }];
+  assert.ok(railPlaces({ ...signedOut, accounts }).every(place => place.kind !== "cloud"));
+  assert.ok(railPlaces({ ...signedOut, state: session(), accounts }).some(place => place.id === waitingHome.id));
   assert.ok(railPlaces({ saved: registry, mine: HOME, state: session() }).some(place => place.id === "home"));
 });
 
@@ -60,7 +69,7 @@ test("a Cloud of your own is a rail even alone, for its ＋; otherwise one place
     "before the move, This computer and My Cloud are two places: two circles");
   assert.deepEqual(railPlaces({ saved: { activeId: "local", environments: [] }, state: null }), []);
   const two = railPlaces({ saved: { activeId: "home", environments: [alone.environments[0], { id: "vps", kind: "remote", name: "Office", origin: VPS }] }, home: HOME, mine: HOME, state: null });
-  assert.deepEqual(two.map(place => place.id), ["home", "vps"], "a server saved by hand is a place");
+  assert.deepEqual(two.map(place => place.id), ["local", "vps"], "a server saved by hand remains available");
   const typed = { activeId: "local", environments: [{ id: "vps", kind: "remote", name: "Office", origin: VPS }] };
   assert.deepEqual(railPlaces({ saved: typed, home: null, state: null }).map(place => place.id), ["local", "vps"], "This computer and one server: two circles");
   assert.deepEqual(railPlaces({ saved: { activeId: "local", environments: [] }, home: null, state: null }), [], "This computer alone: no rail");
@@ -306,7 +315,7 @@ test("My Cloud that ended and was removed from the list leaves the rail; while i
   assert.deepEqual(removed.map(place => place.id), ["local", "a"], "the session no longer lists it: no circle, though its machine still keeps its files");
   const unknown = railPlaces({ saved: before, home: null, mine: OLD, state: session({ machine: { status: "stopped", origin: OLD }, teams: [], clouds: undefined }) });
   assert.deepEqual(unknown.map(place => place.id), ["local", "mine", "a"], "an Admin without the list: as it was");
-  assert.deepEqual(railPlaces({ saved: before, home: null, mine: OLD, state: { status: "unavailable" } }).map(place => place.id), ["local", "mine", "a"], "the Admin can't be asked: as saved");
+  assert.deepEqual(railPlaces({ saved: before, home: null, mine: OLD, state: { status: "unavailable" } }), []);
 });
 
 test("Remove from list from a circle's menu: only the rail's own page, only a circle main listed as removable, and by main's own word for the Cloud", async () => {

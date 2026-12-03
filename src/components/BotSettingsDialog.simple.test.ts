@@ -668,6 +668,14 @@ describe("the Details tab", () => {
 });
 
 describe("the Bot settings page", () => {
+  it("offers chat channels on the main assistant to editors", () => {
+    const bot = makeBot({ defaultBot: {}, yourAccess: "edit" });
+    const html = settingsPage(bot).html;
+    for (const kind of ["telegram", "zalo", "discord", "facebook"]) {
+      expect(html).toContain(`data-testid="channel-tab-${kind}"`);
+    }
+    expect(settingsPage({ ...bot, yourAccess: "view" }).html).not.toContain('data-testid="channels-card"');
+  });
   it.each(["整理文件。", "整理檔案。"])("migrates the full SOUL while retaining only %s as the description", (first) => {
     const description = `${first}${"遵守安全要求。".repeat(80)}`;
     const rendered = capture(() => SoulField({ bot: makeBot({ description, soul: "" }), onPatch: patch }));
@@ -1214,7 +1222,7 @@ describe("the drill-in pages", () => {
     const shared = skill("triage", true, "library");
     fixture.skills.skills = [shared, off];
     const rendered = body("skills");
-    expect(row(rendered, "skill:summarise").props).toMatchObject({ checked: false, label: "Use summarise", hint: "summarise helper", disabled: false });
+    expect(row(rendered, "skill:summarise").props).toMatchObject({ checked: false, label: "Use summarise", hint: { props: { text: "summarise helper" } }, disabled: false });
     (row(rendered, "skill:summarise").props.onChange as () => void)();
     expect(fixture.skills.toggle).toHaveBeenCalledWith(off);
     expect(rendered.html).not.toContain("Write a command");
