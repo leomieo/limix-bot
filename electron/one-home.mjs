@@ -607,11 +607,11 @@ export function createOneHome(deps) {
     if (!deps.again || next.forgot) return write({ ...next, phase: "back", lost: true });
     const retry = (ms) => { write({ ...next, retryAt: now() + ms }); later(ms); return null; };
     let brought;
-    try { brought = await deps.again.bring(); }
+    try { brought = await (next.localRetained ? deps.again.merge() : deps.again.bring()); }
     catch (error) { log(`one home: bringing My Cloud's things back waits (${error?.message ?? error})`); return retry(5 * MINUTE); }
     if ("later" in brought) return retry(brought.later);
     if ("deleted" in brought) return write({ ...next, phase: "back", lost: true });
-    write({ ...next, phase: "back", restoreId: brought.restored, switchBack: brought.switches, retryAt: undefined });
+    write({ ...next, phase: "back", restoreId: brought.restored, switchBack: next.localRetained ? keptSwitches(next.switched ?? {}, brought.switches) : brought.switches, retryAt: undefined });
     deps.restart?.();
     return null;
   }
@@ -628,7 +628,7 @@ export function createOneHome(deps) {
       }
       delete pending[key];
     }
-    await deps.local.call("POST", "/api/cloud-send/home", { v: 1, ...(journal.kept ? { webhooks: journal.webhooks ?? [] } : {}) }).catch(() => null);
+    await deps.local.call("POST", "/api/cloud-send/home", { v: 1, ...(journal.localRetained ? { retainedAt: journal.doneAt, webhooks: Object.keys(journal.switchBack ?? {}).filter(key => key.startsWith("webhook:")).map(key => key.slice(8)) } : journal.kept ? { webhooks: journal.webhooks ?? [] } : {}) }).catch(() => null);
     const { switchBack: _, webhooks: _webhooks, ...rest } = journal;
     write(rest);
     return null;
@@ -653,7 +653,7 @@ export function createOneHome(deps) {
       again = true;
       return null;
     }
-    if (awayIn(journal)) return comeHome(journal, cloud);
+    if (awayIn(journal) || journal.localRetained) return comeHome(journal, cloud);
     if ((FROZEN.has(journal.phase) || journal.thaw) && !(await thaw({ ...journal, thaw: true }))) return null;
     deps.journal.write(null);
     publish();
@@ -675,12 +675,24 @@ export function createOneHome(deps) {
       later(ms);
       return null;
     };
-    let staged;
-    try { staged = await deps.keepHome.stage(); } catch (error) { return retry(5 * MINUTE, error); }
-    if (!("staged" in staged)) return retry("later" in staged ? staged.later : HOUR);
-    if (!kept() && !underWay(next)) return null;
     if (!next.switchBack) {
-      const switchBack = keptSwitches(deps.send.switches(), staged.switches);
+      let switches;
+      try {
+        if (next.localRetained) {
+          const session = await deps.session();
+          try {
+            const result = await session.call("GET", "/api/cloud-send/manifest");
+            if (!result.ok || !Array.isArray(result.body?.automations)) throw Error("My Cloud could not list its automations.");
+            switches = automationsOn(result.body);
+          } finally { await session.close(); }
+        } else {
+          const staged = await deps.keepHome.stage();
+          if (!("staged" in staged)) return retry("later" in staged ? staged.later : HOUR);
+          switches = staged.switches;
+        }
+      } catch (error) { return retry(5 * MINUTE, error); }
+      if (!kept() && !underWay(next)) return null;
+      const switchBack = keptSwitches(next.localRetained ? next.switched ?? {} : deps.send.switches(), switches);
       next = write({ ...next, switchBack, webhooks: Object.keys(switchBack).flatMap((key) => (key.startsWith("webhook:") ? [key.slice("webhook:".length)] : [])) });
     }
     const on = Object.keys(next.switchBack).filter((key) => next.switchBack[key]);
@@ -700,7 +712,7 @@ export function createOneHome(deps) {
       next = write({ ...next, thawed: true });
     }
     let brought;
-    try { brought = await deps.keepHome.bring(); } catch (error) { return retry(5 * MINUTE, error); }
+    try { brought = await (next.localRetained ? deps.keepHome.merge() : deps.keepHome.bring()); } catch (error) { return retry(5 * MINUTE, error); }
     if (!("restored" in brought)) return retry("later" in brought ? brought.later : HOUR);
     const { keptFrom: _from, keptAt: _at, offThere: _off, thawed: _thawed, updating: _updating, retryAt: _retry, ...rest } = next;
     write({ ...rest, phase: "back", kept: true, told: undefined, restoreId: brought.restored });
@@ -737,12 +749,12 @@ export function createOneHome(deps) {
     }
     if (deps.retainLocalCopy && journal?.phase === "done" && journal.retainLocal && !journal.forgot) {
       if (!journal.localRetained) { await retain(journal); return; }
-      if (cloud?.ended || (cloud?.verified && cloud.origin && anotherCloud(cloud, journal.cloud))) {
+      if (cloud?.ended && !anotherCloud(cloud, journal.cloud)) return void await ended(journal, cloud);
+      if (cloud?.verified && cloud.origin && anotherCloud(cloud, journal.cloud)) {
         deps.keep?.write({ v: 1, on: true, at: now() });
         write({ ...journal, phase: "back", endedAt: now(), told: true });
       } else if (kept()) {
-        deps.journal.write(null);
-        publish();
+        await comeHome(journal, cloud);
       } else { await settle(journal, cloud); }
       return;
     }

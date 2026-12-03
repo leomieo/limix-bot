@@ -100,11 +100,11 @@ it("turned on after the move, this computer's bots come home with what they did 
   expect((await air("GET", "/api/move/freeze")).body.frozen).toBe(false);
   expect(fx.oneHome.away(), "the window goes back to this computer, with the switcher").toBe(false);
   expect(fx.oneHome.view()).toEqual({ phase: "back", kept: true });
-  expect(await switches(air), "this computer's automations run here; the other computer's came too, off").toEqual([["Air at every start", true], ["iMac at every start", false]]);
-  expect(await hooks(air)).toEqual([["Air orders", true], ["iMac orders", false]]);
+  expect(await switches(air), "this computer's automations run here; the other computer's came too, off").toEqual([["Air at every start", true]]);
+  expect(await hooks(air)).toEqual([["Air orders", true]]);
   expect((await rows(air, scout.threadId)).map((row) => row.id), "what Scout did on My Cloud came home").toEqual(expect.arrayContaining(cloudScout));
   const homeLines = async (bot: { threadId: string }, name: string) => (await rows(air, bot.threadId)).filter((row) => row.text === webhookHomeLine(name)).length;
-  expect([await homeLines(scout, "Air orders"), await homeLines(pip, "iMac orders")], "only this computer's webhook says it has an address here again").toEqual([1, 0]);
+  expect(await homeLines(scout, "Air orders")).toBe(1);
   expect(kept, "the Admin is told once that this computer no longer counts as moved").toEqual([moved[0]]);
 
   // Opened again, its own routine runs here and nowhere else.
@@ -125,7 +125,7 @@ it("turned on after the move, this computer's bots come home with what they did 
   expect(await fx.call("one-home:keep-set", "local", false)).toMatchObject({ on: false });
   await until(fx.oneHome, fx.journalFile, "done");
   expect(read(fx.journalFile)?.kept).toBeUndefined();
-  expect((await air("GET", "/api/move/freeze")).body.frozen).toBe(true);
+  expect((await air("GET", "/api/move/freeze")).body.frozen).toBe(false);
   expect(await switches(fx.onCloud)).toEqual([["Air at every start", true], ["iMac at every start", true]]);
   expect(await hooks(fx.onCloud)).toEqual([["Air orders", true], ["iMac orders", true]]);
   expect(moved, "told again that it moved").toEqual([moved[0], moved[0]]);

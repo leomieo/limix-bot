@@ -186,7 +186,7 @@ function blockedHint(blocked: BotMoveState["blocked"]): string {
 }
 
 /** A bot's own "Move to My Cloud", and the one confirm it opens. */
-export function useMoveToMyCloud(localPage = true) {
+export function useMoveToMyCloud(localPage = true, cloudPage = false) {
   const known = useBotMoveState(localPage);
   const [asked, setAsked] = useState<Bot | null>(null);
   // A bot already on its way, asked to carry another amount: its move's next pass carries the new level.
@@ -218,6 +218,9 @@ export function useMoveToMyCloud(localPage = true) {
   const page = bridge();
   return {
     items(bot: Bot, item: MenuItem): ReactNode[] {
+      if (cloudPage && page?.botBringBack && !bot.defaultBot) return [
+        item(<ArrowRightLeft size={16} />, lx("Chuyển về máy tính này", "Bring to this computer"), () => { setError(null); setAsked(bot); }),
+      ];
       if (!localPage || !bridge()?.botMoveState || bot.defaultBot) return [];
       const moving = known?.moving.includes(bot.id);
       const status = known?.moves?.find((entry) => entry.id === bot.id);
@@ -242,7 +245,14 @@ export function useMoveToMyCloud(localPage = true) {
       }),
         item(<ArrowRightLeft size={16} className="text-ink-secondary" />, lx("Chọn nhiều bot để chuyển lên Cloud…", "Choose bots to move to Cloud…"), () => setChoosing(true))];
     },
-    dialog: localPage && <>{choosing && <MoveChooser everything={false} onClose={() => { setChoosing(false); readShared(); }} />}
+    dialog: cloudPage && asked && page?.botBringBack ? <ConfirmDialog open tone="neutral" icon={<ArrowRightLeft size={18} />}
+      title={lx(`Chuyển ${asked.name} về máy tính này?`, `Bring ${asked.name} to this computer?`)}
+      body={<><span>{lx("Lưu bot và hội thoại trên máy tính đang mở Limix Bot. Bot trên My Cloud sẽ được tạm dừng.", "Save this bot and its conversations on the computer running Limix Bot. Its Cloud copy will be paused.")}</span>
+        {error && <p role="alert">{error}</p>}</>}
+      confirmLabel={lx("Chuyển về", "Bring back")} pending={busy} onCancel={() => { if (!busy) setAsked(null); }}
+      onConfirm={() => { if (busy) return; setBusy(true); setError(null);
+        void page.botBringBack!([asked.id]).then(() => setAsked(null), cause => setError(ipcErrorText(cause) ?? t("cloudSend.choose.failed"))).finally(() => setBusy(false));
+      }} /> : localPage && <>{choosing && <MoveChooser everything={false} onClose={() => { setChoosing(false); readShared(); }} />}
     {submitted && asked && page?.openCloudAgentSettings
       ? <CloudSignInAfterMove openSettings={page.openCloudAgentSettings} onClose={() => { setSubmitted(false); setAsked(null); }} />
       : <ConfirmDialog open={asked !== null} tone="neutral" icon={<Cloud size={18} />}

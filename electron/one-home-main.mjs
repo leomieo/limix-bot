@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 
 import { installCloudSend, openOwnerSession } from "./cloud-send-main.mjs";
+import { returnCloudBot } from "./bot-return-chats.mjs";
 import { choosable, createBotMove } from "./bot-move-main.mjs";
 import { createMoveLease } from "./move-lease.mjs";
 import { createMoveSession } from "./move-session.mjs";
@@ -202,15 +203,15 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     return lastInput;
   };
 
-  const local = {
-    call: async (method, route, body) => answer(await localRequest(route, { method, signal: AbortSignal.timeout(120_000),
+  const transport = request => ({
+    call: async (method, route, body) => answer(await request(route, { method, signal: AbortSignal.timeout(120_000),
       ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) })),
     receiveAttachment: async (route, file) => {
       const headers = { "content-type": "application/octet-stream" };
       const length = file.headers.get("content-length");
       if (length !== null) headers["content-length"] = length;
       try {
-        const response = await localRequest(route, { method: "POST", body: file.body, duplex: "half", headers, signal: AbortSignal.timeout(120_000) });
+        const response = await request(route, { method: "POST", body: file.body, duplex: "half", headers, signal: AbortSignal.timeout(120_000) });
         await response.body?.cancel();
         return response;
       } catch (error) {
@@ -219,11 +220,12 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
       }
     },
     async json(route) {
-      const got = await local.call("GET", route);
+      const got = await this.call("GET", route);
       if (!got.ok) throw new Error("Limix Bot on this computer did not answer. Try again in a moment.");
       return got.body;
     },
-  };
+  });
+  const local = transport(localRequest);
   const cloudOrigin = () => journal.read()?.cloud?.origin ?? null;
   let known = null;
   /** This computer's installation (`installationOf`), once its server has said who it is; null until then. */
@@ -242,7 +244,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   };
 
   const backupLocal = {
-    json: local.call,
+    json: local.call, call: local.call, receiveAttachment: local.receiveAttachment,
     upload: async (file, bytes) => answer(await localRequest("/api/workspace-backup/upload", { method: "POST", duplex: "half", signal: AbortSignal.timeout(60 * 60_000),
       headers: { "content-type": "application/octet-stream", "content-length": String(bytes) }, body: Readable.toWeb(createReadStream(file)) })),
   };
@@ -330,7 +332,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
    * applies to; `moved`, turning it on brings this computer's bots home; `coming`, they are on their way past turning back. */
   const keepState = () => {
     const cloud = oneHomeCloud(account()?.state()), moving = parseJournal(journal.read());
-    return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: awayIn(moving) && moving.phase !== "keeping",
+    return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: (awayIn(moving) || moving?.localRetained === true) && moving.phase !== "keeping",
       coming: underWay(moving) };
   };
   const withPageEvent = (channel, handler) => (event, ...args) => {
@@ -427,8 +429,23 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     if (!(await botMove.cancel(Array.isArray(ids) ? ids.map(String) : []))) throw new Error(t("cloudSend.botMove.levelLate"));
     return botMoveState();
   }));
-  sendDeps.ipcMain.handle("cloud-send:bot-bring-back", onPage("cloud-send:bot-bring-back", async (ids) => {
-    await botMove.bringBack(Array.isArray(ids) ? ids.map(String) : [], oneHomeCloud(account()?.state())?.account ?? null);
+  let returningFromCloud = false;
+  sendDeps.ipcMain.handle("cloud-send:bot-bring-back", withPageEvent("cloud-send:bot-bring-back", async (event, ids) => {
+    const owner = oneHomeCloud(account()?.state());
+    if (sendDeps.cloudPage(event) === "cloud") {
+      if (returningFromCloud || !owner?.ready || !owner.account || ids?.length !== 1 || !/^[\w-]{8,128}$/u.test(ids[0])) throw Error("My Cloud is not ready to return this bot.");
+      returningFromCloud = true;
+      try {
+        if (botMove.copied(owner.account).includes(ids[0]) && !clean?.marker().frozen) {
+          await botMove.bringBack(ids, owner.account);
+        } else {
+          if (clean?.marker().frozen && !(await clean.open())) throw Error("Could not open the local workspace.");
+          const destination = transport(anyServer);
+          const session = await openOwnerSession({ origin: owner.origin, grant: () => account().pairHome() }, fetchImpl, { label: KEEP_LABEL, background: false });
+          try { await returnCloudBot(session, destination, ids[0]); } finally { await session.close(); }
+        }
+      } finally { returningFromCloud = false; }
+    } else await botMove.bringBack(Array.isArray(ids) ? ids.map(String) : [], owner?.account ?? null);
     return botMoveState();
   }));
   sendDeps.ipcMain.handle("cloud-send:bot-move-level", onPage("cloud-send:bot-move-level", (ids, level) => {

@@ -83,3 +83,20 @@ it("Move everything later carries the rest, without touching the bots that alrea
   await expect.poll(async () => (await fx.local("GET", "/api/move/freeze")).body.frozen).toBe(false);
   await turn((await listed(fx.local)).find(bot => bot.id === before[0])!, "Continue after copying everything.");
 }, hostTimeout(300_000));
+it("returns a Cloud-created bot from the desktop Cloud page with its original conversation", async () => {
+  fx.account.state = { ...fx.account.state, machine: { status: "ready", origin: fx.cloudBase, moves: true } };
+  const made = await fx.onCloud("POST", "/api/bots", { name: "Cloud-only", useDefaults: false });
+  const bot = made.body.bot as Bot;
+  expect(bot.id).toBeTruthy();
+  expect((await fx.onCloud("POST", `/api/bots/${bot.id}/messages`, { text: "Cloud-only message", threadId: bot.threadId })).status).toBe(202);
+  await expect.poll(async () => (await rows(fx.onCloud, bot.threadId)).length, { timeout: 60000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await fx.onCloud("GET", `/api/cloud-send/chats?bot=${bot.id}`)).body.conversations.every((head: { busy?: boolean }) => !head.busy), { timeout: 60000 }).toBe(true);
+  const original = await rows(fx.onCloud, bot.threadId);
+  await fx.call("cloud-send:bot-bring-back", "cloud", [bot.id]);
+  await fx.call("cloud-send:bot-bring-back", "cloud", [bot.id]);
+  expect((await listed(fx.local)).filter(row => row.id === bot.id)).toHaveLength(1);
+  const copied = await rows(fx.local, bot.threadId);
+  expect(copied).toEqual(expect.arrayContaining(original));
+  expect(new Set(copied).size).toBe(copied.length);
+  expect((await fx.onCloud("GET", "/api/paused")).body.bots).toContain(bot.id);
+});

@@ -77,7 +77,7 @@ export async function arrivedRoute(deps: ArrivedDeps, { req, res, path, method, 
 }
 
 const webhookIds = z.array(z.string().regex(/^[\w-]{1,128}$/u)).max(500);
-const homeBody = z.object({ v: z.literal(1), webhooks: webhookIds.optional() });
+const homeBody = z.object({ v: z.literal(1), webhooks: webhookIds.optional(), retainedAt: z.number().int().positive().optional() });
 
 /** POST /api/cloud-send/home, on this computer once the bots came home with what they did on My Cloud: each bot that said
  * on My Cloud that its webhook had a new address says once that it has an address here again; `webhooks`: only these, the
@@ -89,7 +89,18 @@ export async function homeRoute(deps: Omit<ArrivedDeps, "owner">, { req, res, pa
   const body = homeBody.safeParse(await readBody(req, 64 * 1024));
   if (!body.success) { json(res, 400, { error: "send { v: 1 }" }); return true; }
   const only = body.data.webhooks ? new Set(body.data.webhooks) : null;
-  const told = (movedFrom(deps.dataDir)?.told ?? []).filter((id) => !only || only.has(id));
+  const retained = body.data.retainedAt;
+  const marker = join(deps.dataDir, "cloud-return-notified.json");
+  let told: string[];
+  if (retained && only) {
+    let previous = 0;
+    try { previous = Number(readFileSync(marker, "utf8")); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    told = retained === previous ? [] : [...only];
+    writeFileAtomic(marker, String(retained), { mode: 0o600 });
+  } else {
+    told = (movedFrom(deps.dataDir)?.told ?? []).filter((id) => !only || only.has(id));
+  }
   const hooks = deps.webhooks()?.list() ?? [];
   const telling = told.flatMap((id) => {
     const hook = hooks.find((candidate) => candidate.id === id);
@@ -97,7 +108,7 @@ export async function homeRoute(deps: Omit<ArrivedDeps, "owner">, { req, res, pa
     return hook && bot ? [{ name: hook.name, threadId: bot.threadId }] : [];
   });
   // Gone before the lines go: coming home again after a crash here never has a bot say it twice.
-  rmSync(join(deps.dataDir, FILE), { force: true });
+  if (!retained) rmSync(join(deps.dataDir, FILE), { force: true });
   for (const line of telling) deps.store.appendMessage(line.threadId, botLine("chat.notice.webhookHome", line.name));
   json(res, 200, { v: 1, told: telling.length });
   return true;

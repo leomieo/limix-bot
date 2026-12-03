@@ -112,12 +112,13 @@ export function createOneHome(deps: {
   /** Whether this computer's own copy, the server on its own data folder, is the one answering now: while it isn't, no first
    * move starts and no top-up goes. */
   ownCopy?(): boolean;
-  again?: { bring(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }> };
+  again?: { bring(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>; merge?(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }> };
   /** The person's choice to keep this computer's bots here. */
   keep?: { read(): unknown; write(value: unknown): void };
   /** My Cloud's backup while it goes on, staged here first, then restored. */
   keepHome?: {
     stage(): Promise<{ staged: true; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
+    merge?(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
     bring(): Promise<{ restored: string; switches: Record<string, boolean> } | { deleted: true } | { later: number }>;
   };
   /** This computer's installation id; null while it can't be known. */
