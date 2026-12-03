@@ -233,7 +233,7 @@ import {
   parseStoredMcpServer,
 } from "./mcp-registry.ts";
 import { FACTORY, factoryMount } from "./limix-factory.ts";
-import { industryGuestFacts, isIndustryCareBot, withIndustryCareMcp } from "./industry-care.ts";
+import { industryGuestFacts, isIndustryCareBot, operatorIndustryScope, withIndustryCareMcp } from "./industry-care.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts"; import { mcpToolProblem } from "./mcp-failure.ts";
 import { bindWorkspaceRead, sameWorkspacePath, workspaceReadRootCurrent, workspaceReadRpc, WORKSPACE_READ, WORKSPACE_READ_PATH } from "./workspace-read.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
@@ -8595,7 +8595,7 @@ async function beginTurn(
         images: dispatchContext.images,
         approvalMode: approvalModeForTurn(bot, commsDepth > 0, threadId),
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
-        toolScope,
+        toolScope: guestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? toolScope : operatorIndustryScope(bot.id, toolScope, instance.driverKind),
         ...(guestConfined ? { guestConfined: true, confinedWhy: botApiThread(threadId) ? serverLine(threadLanguage(threadId), "server.botApi.confinedWhy") : confinedWhy(threadId) } : {}),
         model,
         effort,
@@ -10543,7 +10543,7 @@ async function runClaimedGroupMemberTurn(
         ...(roomRecalled ? { recalled: roomRecalled } : {}),
         images: turnImages,
         approvalMode: turnApprovalMode,
-        toolScope: roomToolScope,
+        toolScope: roomGuestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? roomToolScope : operatorIndustryScope(readyBot.id, roomToolScope, instance.driverKind),
         ...(roomGuestConfined ? { guestConfined: true, confinedWhy: confinedWhy(threadId) } : {}),
         system: roomSystem.text,
         systemStable: roomSystem.stable,

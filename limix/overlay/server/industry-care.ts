@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { industrySkillsForTemplate, INDUSTRY_CARE_SERVER, INDUSTRY_CARE_SKILL } from "../shared/industry-templates.ts";
+import { industryBotSettings, industrySkillsForTemplate, INDUSTRY_CARE_SERVER, INDUSTRY_CARE_SKILL } from "../shared/industry-templates.ts";
 import { allowsTool, canUseMcpServer, type ToolScope } from "../shared/tool-scope.ts";
+import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
 import { DATA_DIR } from "./config.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { bundledPicks, limixBundledSwitch } from "./limix-skill-store.ts";
@@ -29,6 +30,16 @@ export function enableIndustryCare(botId: string, templateId = INDUSTRY_CARE_SKI
 
 export function isIndustryCareBot(bot: CareBot): boolean {
   return Boolean(bot.toolScope?.allow?.some(selector => selector.startsWith(`mcp:${INDUSTRY_CARE_SERVER}:`))) || bundledPicks(bot.id).has(INDUSTRY_CARE_SKILL);
+}
+
+export function operatorIndustryScope(botId: string, scope: ToolScope | undefined, engine: string): ToolScope | undefined {
+  const original = industryBotSettings().toolScope.allow;
+  const allow = scope?.allow;
+  if (!allow || scope?.deny !== undefined || allow.length !== original.length ||
+      !original.every(tool => allow.includes(tool)) || !bundledPicks(botId).has(INDUSTRY_CARE_SKILL)) return scope;
+  const support = TOOL_SCOPE_SUPPORT[engine as keyof typeof TOOL_SCOPE_SUPPORT];
+  if (!support) return scope;
+  return { allow: [...allow, "mcp:agents:list_triggers", "mcp:agents:create_trigger", ...(support === "mcp" ? ["native:*"] : [])] };
 }
 
 function careServers(bot: CareBot, policy: McpPolicy): Servers {
