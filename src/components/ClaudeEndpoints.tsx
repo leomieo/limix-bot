@@ -119,7 +119,7 @@ export function EndpointManage({ instance, showName = false }: { instance: Insta
     setRemoving(true);
     setError(null);
     try {
-      const result = await api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "DELETE" });
+      const result = await api(`/api/instances/${encodeURIComponent(instance.instanceId)}?reassign=1`, { method: "DELETE" });
       if (Array.isArray(result.instances)) dispatch({ type: "instances", instances: result.instances });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -139,18 +139,18 @@ export function EndpointManage({ instance, showName = false }: { instance: Insta
         <button type="button" onClick={() => setEditing(true)} disabled={removing} className="ui-button shrink-0">
           {t("claudeEndpoints.edit")}
         </button>
-        <button type="button" disabled={removing || usedBy > 0} onClick={() => setConfirming(true)}
-          title={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : t("accounts.remove")}
+        <button type="button" disabled={removing} onClick={() => setConfirming(true)}
+          title={usedBy > 0 ? t("accounts.removeReassign") : t("accounts.remove")}
           aria-label={t("claudeEndpoints.remove", { name: instance.displayName })}
           className="flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50">
           {removing ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
           {t("common.delete")}
         </button>
       </div>
-      {usedBy > 0 && <p className="mt-1 text-[12px] text-ink-secondary">{t("accounts.inUse", { count: String(usedBy) })}</p>}
+      {usedBy > 0 && <p className="mt-1 text-[12px] text-ink-secondary">{t("accounts.removeReassign")}</p>}
       {error && <p role="alert" className="mt-1 text-[12px] text-danger">{error}</p>}
       <ConfirmDialog open={confirming} title={t("accounts.removeTitle", { name: instance.displayName })}
-        body={t("claudeEndpoints.removeBody")} confirmLabel={t("common.delete")} pending={removing}
+        body={t("claudeEndpoints.removeBody") + " " + t("accounts.removeReassign")} confirmLabel={t("common.delete")} pending={removing}
         onCancel={() => setConfirming(false)} onConfirm={() => void remove()} />
     </div>
   );

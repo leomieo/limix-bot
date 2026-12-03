@@ -4715,6 +4715,7 @@
   "accounts.menu": "Tùy chọn cho {name}",
   "accounts.rename": "Đổi tên",
   "accounts.remove": "Gỡ",
+  "accounts.removeReassign": "Các bot dùng tài khoản này sẽ chuyển sang agent sẵn sàng khác. Lượt đang chạy sẽ dừng.",
   "accounts.inUse": "{count} bot đang dùng tài khoản này. Hãy chọn mô hình khác cho các bot đó trước.",
   "accounts.signOutTitle": "Đăng xuất khỏi {name}?",
   "accounts.signOutBody": "Các bot dùng tài khoản này cần được đăng nhập lại trước nhiệm vụ tiếp theo. Các nhiệm vụ đang chạy sẽ không bị hủy.",

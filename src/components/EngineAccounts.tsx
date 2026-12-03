@@ -66,14 +66,14 @@ function summaryFor(group: AccountGroup, accounts: InstanceInfo[]): EngineCardSu
 }
 
 function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
-  const { state, dispatch, refreshInstances } = useStore();
+  const { dispatch, refreshInstances } = useStore();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { signOut: canSignOut, remove: canRemove } = accountActions(group, instance);
-  const usedBy = state.bots.filter((bot) => bot.modelSelection.instanceId === instance.instanceId).length;
+
 
   useEffect(() => {
     if (!open) return;
@@ -94,7 +94,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     setBusy(true);
     setError(null);
     try {
-      const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${action === "signOut" ? "/auth/sign-out" : ""}`;
+      const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${action === "signOut" ? "/auth/sign-out" : "?reassign=1"}`;
       const { instances } = await api(path, action === "signOut" ? { method: "POST" } : { method: "DELETE" });
       // The response is the confirmed state: a second request could fail and leave a stale row.
       if (Array.isArray(instances)) dispatch({ type: "instances", instances });
@@ -109,8 +109,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
   const item = "ui-menu-row w-full text-left disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <div ref={menuRef} className="relative flex items-center gap-1">
-      {canRemove && <button type="button" disabled={busy || usedBy > 0} onClick={() => setConfirm("remove")}
-        title={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : undefined}
+      {canRemove && <button type="button" disabled={busy} onClick={() => setConfirm("remove")}
         className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50">
         {t("accounts.remove")}
       </button>}
@@ -123,7 +122,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
         <div role="menu" className={cn("absolute right-0 top-full z-40 mt-1 w-[220px] overflow-hidden text-[13px]", MENU_SHEET)}>
           <button type="button" role="menuitem" className={cn(item, "text-ink")} onClick={() => { setOpen(false); onRename(); }}>{t("accounts.rename")}</button>
           {canSignOut && <button type="button" role="menuitem" className={cn(item, "text-ink")} onClick={() => { setOpen(false); setConfirm("signOut"); }}>{t("accounts.signOut")}</button>}
-          {canRemove && usedBy > 0 && <p className="px-3 pb-1 pt-0.5 text-[11px] leading-snug text-ink-secondary">{t("accounts.inUse", { count: String(usedBy) })}</p>}
+
         </div>
       )}
       {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-[12px] text-danger shadow-lg">{error}</p>}
@@ -138,7 +137,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
       <ConfirmDialog
         open={confirm === "remove"}
         title={t("accounts.removeTitle", { name: engineDisplayName(instance) })}
-        body={t(COPY[group].removeBody)}
+        body={t(COPY[group].removeBody) + " " + t("accounts.removeReassign")}
         confirmLabel={t("accounts.remove")}
         tone="neutral"
         onCancel={() => setConfirm(null)}
