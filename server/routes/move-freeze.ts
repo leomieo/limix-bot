@@ -23,7 +23,7 @@ export interface MoveFreezeRouteDeps {
 const freezeBody = z.object({ cloud: z.string().url().max(300).optional(), place: z.string().trim().min(1).max(120).optional() });
 const thawBody = z.object({ automations: z.literal("off").optional() });
 
-export function createMoveFreezeRoutes({ freeze, busy, restart, automationsOff, platform = process.platform }: MoveFreezeRouteDeps): RouteHandler {
+export function createMoveFreezeRoutes({ freeze, busy, automationsOff, platform = process.platform }: MoveFreezeRouteDeps): RouteHandler {
   return async ({ req, res, path, method, auth, json, readBody }) => {
     // Health still answers: without it the companion tells the phone OpenMausBot isn't ready here, and the phone keeps
     // trying instead of reading the reason.
@@ -34,10 +34,7 @@ export function createMoveFreezeRoutes({ freeze, busy, restart, automationsOff, 
     if (path === "/api/move/forget") {
       if (auth.kind !== "loopback") return json(res, 403, { error: "Only Limix Bot on this computer can do this." });
       if (method !== "POST") return json(res, 405, { error: "method not allowed" });
-      if (!freeze.forget()) return json(res, 409, { error: "Only a computer whose bots moved to My Cloud deletes its copy." });
-      json(res, 200, { forgot: true });
-      restart();
-      return;
+      return json(res, 409, { error: "This computer keeps its workspace after a transfer." });
     }
     if (path === "/api/move/freeze") {
       if (auth.kind !== "loopback") return json(res, 403, { error: "Only Limix Bot on this computer can do this." });

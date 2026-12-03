@@ -614,6 +614,9 @@ import { createPluginMcpRoutes, readPluginComponent } from "./routes/plugin-mcp.
 import { customMcpServers as pluginServerSpecs } from "./config.ts";
 import { withMcpSignIn } from "./mcp-oauth.ts";
 import { createPluginHub } from "./plugin-hub.ts";
+import { createKnowledgeHost, type KnowledgeActor } from "./knowledge/host.ts";
+import { KnowledgeError } from "./knowledge/schema.ts";
+import { knowledgeFailure, knowledgeRoutes } from "./routes/knowledge.ts";
 import { limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
@@ -1865,7 +1868,7 @@ function agentsIntegration(
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
-  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host },
+  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host: { ...host, knowledge: Boolean(bot && knowledge.enabled(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId)) } },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn, ...(workspaceRead ? { workspaceReadMounted: true } : {}) }), `http://127.0.0.1:${PORT}`) };
 }
@@ -2970,7 +2973,7 @@ const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threads
 
 /** Strips provider session ids (resumeCursors) here, not at call sites, so no broadcast or paired phone ever gets them. */
 const wireBot = (bot: BotRecord): WireBot => {
-  const { resumeCursors: _resumeCursors, tasks, approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, ...rest } = bot;
+  const { resumeCursors: _resumeCursors, tasks, approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, personalCloudCopyAt: _personalCloudCopyAt, ...rest } = bot;
   // Clients see Ask while an elevated grant awaits the desktop's confirmation, never a grant that may still roll back.
   const visible = approvalGrant && !approvalGrant.threadOnly
     ? { ...rest, approvalMode: "ask" as const, autoApprove: false }
@@ -2990,7 +2993,7 @@ function toolScopeForTurn(botId: string) {
 }
 
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
-  const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, ...rest } = bot;
+  const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, personalCloudCopyAt: _personalCloudCopyAt, ...rest } = bot;
   const awaiting = threadsAwaitingTeammates();
   return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
 };
@@ -12383,6 +12386,19 @@ const pluginHub = createPluginHub(DATA_DIR, () => ({
   teams: store.sections.filter(Boolean),
 }));
 pluginHub.pruneTeams(store.sections);
+const knowledge = createKnowledgeHost(DATA_DIR, ENVIRONMENT_ID, pluginHub, id => store.bot(id));
+ROUTES.push(knowledgeRoutes(knowledge, (auth, botId): KnowledgeActor => {
+  const admin = ownerOrAdmin(auth) && !(auth.kind === "loopback" && auth.companionDevice);
+  if ((!CLOUD_TEAM && !admin) || (CLOUD_PERSONAL && !cloudOwnerSession(auth)) ||
+      (auth.kind === "loopback" && (auth.trust === "service" || auth.companionDevice))) throw new KnowledgeError(403, "Workspace access required.");
+  if (auth.kind === "session" && !sessions.list().some(session => session.id === auth.session.id && session.expiresAt > Date.now())) throw new KnowledgeError(403, "Session expired.");
+  const level = levelOf(auth, botId);
+  if ((!admin && level === "none") || !store.bot(botId)) throw new KnowledgeError(404, "Unknown bot.");
+  const ownerId = CLOUD_TEAM && auth.kind === "session" ? personKey(auth.session) : "workspace-owner";
+  const canWrite = admin || level === "edit";
+  return { ownerId, canManage: admin, canWrite, human: true, memoryWrite: canWrite,
+    memoryId: CLOUD_TEAM ? layerId(botId, memberAudience(ownerId)) : botId };
+}));
 async function resolvePluginServer(name: string, botId?: string) {
   if (!Object.hasOwn(cfg.mcpServers ?? {}, name) || teamConnections.personMcp().includes(name)) return null;
   const spec = managedPolicy.filterMcp(pluginServerSpecs(cfg, [name]))[name];
@@ -13869,6 +13885,28 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           text: message.text.length > SESSION_READ_MAX_CHARS ? `${message.text.slice(0, SESSION_READ_MAX_CHARS)}…` : message.text,
           task: store.taskByThread(from.id, threadId)?.title,
         });
+      }
+      if (method === "POST" && path.startsWith("/api/internal/knowledge/")) {
+        const action = path.slice("/api/internal/knowledge/".length);
+        const input = await readInternalBody(256_000);
+        const identify = (): KnowledgeActor => {
+          const bot = store.bot(internalSender.id);
+          const thread = internalCapability.threadId;
+          if (!internalCapabilityIsActive(internalCapability) || !bot || cloudGuestDriven(thread) || botApiThread(thread)
+              || proactive.fence.confines(thread) || outsideDrivenThread(thread) || !allowsTool(bot.toolScope, { kind: "mcp", server: "agents", name: "knowledge_" + action }, input)
+              || (CLOUD_PERSONAL && cloudHomeOwnTurnRefusal(cloudLendingTurn(internalCapability)) !== null)) throw new KnowledgeError(403, "Knowledge is unavailable in this conversation.");
+          const audience = teamHost.audienceOf(thread);
+          const room = store.groupByThread(thread);
+          const ownerId = CLOUD_TEAM ? audienceMember(audience) ?? "audience-" + createHash("sha256").update(audience).digest("hex") : "workspace-owner";
+          return { ownerId, canManage: false, human: false, canWrite: true,
+            memoryWrite: (!room || roomFeedsBot(room, bot)) && turnOrigin(internalCapability).kind === "user",
+            memoryId: teamHost.layer(bot.id, thread) };
+        };
+        if (action === "archive") return json(res, 403, { error: "Only available in the offline viewer." });
+        if ((internalCapability.pluginReads ?? 0) >= 32) return json(res, 429, { error: "Knowledge tool budget exhausted for this turn." });
+        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
+        try { return json(res, 200, await knowledge.run(internalSender.id, action, input, identify, callSignal)); }
+        catch (error) { const failure = knowledgeFailure(error); return json(res, failure.status, failure.body); }
       }
       if (method === "POST" && path === "/api/internal/plugin-read") {
         const input = await readInternalBody();

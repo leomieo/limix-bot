@@ -275,13 +275,17 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     label: async () => String((await local.json("/api/cloud-connections").catch(() => null))?.computer?.label ?? "") });
   // The person says which bots go, once, when there is a choice to make.
   const choice = jsonFile(() => join(dirname(journalFile()), "one-home-choice.json"));
-  const botsHere = async () => choosable((await local.json("/api/bots?messages=0"))?.bots);
+  const botsHere = async () => {
+    const copied = new Set(botMove?.copied(oneHomeCloud(account()?.state())?.account) ?? []);
+    return choosable((await local.json("/api/bots?messages=0"))?.bots).filter(bot => !copied.has(bot.id));
+  };
   const cloudTakesBots = () => { const cloud = oneHomeCloud(account()?.state()); return Boolean(cloud?.origin && cloud.moves && !cloud.ended); };
   botMove = createBotMove({ journal: jsonFile(() => join(dirname(journalFile()), "bot-moves.json")), local, send, session: () => moveSession.open(target()), ready: cloudTakesBots, lend, log, onChange: () => send.publish(),
     lease: createMoveLease({ session: () => moveSession.open(target()), holder: installation, log, label: async () => String((await local.json("/api/cloud-connections").catch(() => null))?.computer?.label ?? "") }) });
   home = createOneHome({
     journal,
     t,
+    retainLocalCopy: true,
     lease,
     ...(chooses ? { choosing: async () => choice.read()?.answered !== true && (await botsHere()).length > 1 } : {}),
     // Every run starts here: the key watch is set up before any wait asks, so a key pressed since then counts.
@@ -300,10 +304,6 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
       },
       frozen: async () => (await local.json("/api/move/freeze"))?.frozen === true,
       marker: () => local.json("/api/move/freeze"),
-      async forget() {
-        const got = await onOwnCopy(() => local.call("POST", "/api/move/forget"));
-        if (!got.ok) throw Object.assign(new Error("This computer's copy could not be deleted."), { status: got.status });
-      },
     },
     gone: createGoneCheck({ ask: async (origin) => (await account()?.movedTo?.(origin)) ?? null, account: () => account()?.state()?.account?.id ?? null }),
     session: () => moveSession.open(target()),
@@ -353,7 +353,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   // A whole-team move that has not frozen anything yet (copying, or waiting for a quiet moment) gives way: moving chosen
   // bots turns on "keep this computer's bots here", which drops it before any bot leaves. Once frozen, switched or away,
   // it holds until it is done or back.
-  const blocksBotMoves = (journalMove) => Boolean(journalMove) && journalMove.phase !== "back"
+  const blocksBotMoves = (journalMove) => Boolean(journalMove) && !journalMove.localRetained && journalMove.phase !== "back"
     && !(["copy", "wait"].includes(journalMove.phase) && !journalMove.thaw);
   const moveBlock = (journalMove) => {
     const state = account()?.state();
@@ -370,7 +370,8 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     const moving = parseJournal(journal.read());
     const available = cloudTakesBots() && !blocksBotMoves(moving);
     const blocked = available ? null : moveBlock(moving) ?? "no-moves";
-    return { available, moving: botMove.moving(), moves: botMove.status?.() ?? [], ...(blocked ? { blocked } : {}) };
+    const copied = botMove.copied(oneHomeCloud(account()?.state())?.account);
+    return { available, moving: botMove.moving(), moves: botMove.status?.() ?? [], ...(copied.length ? { copied } : {}), ...(blocked ? { blocked } : {}) };
   };
   const agentCloud = () => personalAgentCloud(account()?.state());
   const importFor = async (event, destination) => {

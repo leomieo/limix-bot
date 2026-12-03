@@ -32,6 +32,7 @@ const NODE_REQUIRE = {
 const ENTRY_POINTS = [
   "index.ts",
   "message-search.worker.ts",
+  "knowledge-collection.worker.ts",
   // the `openmausbot` command
   "limixbot.ts",
   "pair-cli.ts",
@@ -147,6 +148,9 @@ if (existsSync(join(root, "enterprise", "server", "index.ts"))) {
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.
 copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist-server", "desktop-entry.mjs"));
+const knowledgeNotices = join(root, "dist-server", "licenses", "knowledge.txt");
+mkdirSync(dirname(knowledgeNotices), { recursive: true });
+copyFileSync(join(root, "third_party", "knowledge", "NOTICES.txt"), knowledgeNotices);
 
 // The model catalog snapshot (server/model-catalog/catalog.ts) is read from
 // disk, not inlined: 1.5 MB of JSON has no place in index.js. The bundle looks

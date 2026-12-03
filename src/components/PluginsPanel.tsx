@@ -1,4 +1,5 @@
 import { PluginLibrary } from "./PluginLibrary";
+import { KnowledgePanel } from "./lazy-screens";
 import { PluginIcon } from "./PluginIcon";
 import { pluginText } from "@/lib/hybrid-plugin-ui";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -488,14 +489,15 @@ export function PluginsPanel() {
           <nav aria-label="Plugin" className="mt-4 flex flex-wrap gap-1">
             {([
               ["library", pluginText("Kho plugin", "Library")],
+              ["knowledge", pluginText("Kho Tri Thức", "Knowledge Vault")],
               ["apps", pluginText("Kết nối ứng dụng", "Connected apps")],
               ["mcp", pluginText("Máy chủ MCP", "MCP servers")],
             ] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={surface === id}
-              onClick={() => id === "library" ? dispatch({ type: "togglePlugins", open: true, surface: id }) : chooseFilter(id === "mcp" ? "mcp" : "all")}
+              onClick={() => id === "library" || id === "knowledge" ? dispatch({ type: "togglePlugins", open: true, surface: id }) : chooseFilter(id === "mcp" ? "mcp" : "all")}
               className={cn("rounded-lg px-3 py-1.5 text-sm hover:bg-raised", surface === id ? "bg-raised text-ink" : "text-ink-secondary")}>{label}</button>)}
           </nav>
         </header>
-        {surface === "library" ? <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7"><PluginLibrary /></div> : <>
+        {surface === "library" || surface === "knowledge" ? <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7">{surface === "knowledge" ? <KnowledgePanel /> : <PluginLibrary />}</div> : <>
         <div className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div>
           <div className="flex items-center justify-between gap-3">

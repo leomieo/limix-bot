@@ -7,7 +7,7 @@
 import type { BotMovedTo } from "../shared/wire.ts";
 import type { AppTriggerManager } from "./app-triggers.ts";
 import type { RoutineManager } from "./routines.ts";
-import type { BotRecord, GroupRecord } from "./store.ts";
+import type { BotRecord } from "./store.ts";
 import type { WaitManager } from "./waits.ts";
 import type { WebhookManager } from "./webhooks.ts";
 
@@ -16,7 +16,7 @@ export const MY_CLOUD_TEAM = "my-cloud";
 
 export interface BotMovesDeps {
   store: { bot(id: string): BotRecord | null | undefined; patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null;
-    groups?: ReadonlyArray<Pick<GroupRecord, "id" | "memberIds" | "dm">>; patchGroup?(id: string, patch: { memberIds: string[] }): unknown };
+    bots?: ReadonlyArray<BotRecord> };
   routines(): Pick<RoutineManager, "listRoutines" | "update" | "removeForBot"> | null;
   webhooks(): Pick<WebhookManager, "list" | "update"> | null;
   appEvents(): Pick<AppTriggerManager, "list" | "update"> | null;
@@ -62,14 +62,12 @@ export function createBotMoves(deps: BotMovesDeps) {
     for (const wait of waits?.all() ?? []) if (wait.botId === botId) waits!.cancel(wait.id, botId);
   };
 
-  /** A room some of whose bots stay goes on here without this one; one all of whose bots left is kept as it was. */
-  const leaveRooms = (botId: string) => {
-    for (const room of deps.store.groups ?? []) {
-      if (room.dm || !room.memberIds.includes(botId)) continue;
-      if (room.memberIds.every((id) => id === botId || deps.store.bot(id)?.movedTo || deps.store.bot(id)?.defaultBot)) continue;
-      deps.store.patchGroup?.(room.id, { memberIds: room.memberIds.filter((id) => id !== botId) });
+  for (const bot of deps.store.bots ?? []) {
+    const held = movedOf(bot);
+    if (held?.state === "moved" && held.team.id === MY_CLOUD_TEAM) {
+      deps.store.patchBot(bot.id, { hidden: false, movedTo: undefined, personalCloudCopyAt: held.at });
     }
-  };
+  }
 
   return {
     /** The bot stops here for the move: no turns, its automations off and its waits cancelled. Busy while it answers; a
@@ -109,9 +107,17 @@ export function createBotMoves(deps: BotMovesDeps) {
     moved(botId: string, team: Team): { movedTo: Held } | { refused: string } {
       const bot = deps.store.bot(botId);
       const held = movedOf(bot);
+      if (team.id === MY_CLOUD_TEAM && bot && !held && bot.personalCloudCopyAt !== undefined) {
+        return { movedTo: { team, state: "moved", at: bot.personalCloudCopyAt } };
+      }
       if (!bot || !held || held.team.id !== team.id) return { refused: "This bot is not moving to that team." };
+      if (team.id === MY_CLOUD_TEAM) {
+        const completed: Held = { ...held, state: "moved", at: now() };
+        deps.store.patchBot(botId, { movedTo: undefined, hidden: false, personalCloudCopyAt: completed.at });
+        return { movedTo: completed };
+      }
       if (held.state !== "moved") {
-        if (team.id === MY_CLOUD_TEAM) leaveRooms(botId); else deps.routines()?.removeForBot(botId);
+        deps.routines()?.removeForBot(botId);
         cancelWaits(botId);
         deps.store.patchBot(botId, { movedTo: { ...held, state: "moved", at: now() }, hidden: true } as Partial<BotRecord>);
       }
@@ -121,6 +127,7 @@ export function createBotMoves(deps: BotMovesDeps) {
     back(botId: string): { released: true } | { refused: string } {
       const bot = deps.store.bot(botId);
       const held = movedOf(bot);
+      if (bot && !held && bot.personalCloudCopyAt !== undefined) deps.store.patchBot(botId, { personalCloudCopyAt: undefined });
       if (!bot || !held) return { released: true };
       if (held.team.id !== MY_CLOUD_TEAM) return { refused: botMoveRefusal(bot)! };
       deps.store.patchBot(botId, { movedTo: undefined, hidden: false } as Partial<BotRecord>);

@@ -145,11 +145,11 @@ function readShared() {
   const page = bridge();
   void page?.botMoveState?.().then((next) => { shared = next; for (const listener of listeners) listener(next); }, () => { shared = null; for (const listener of listeners) listener(null); });
 }
-function useBotMoveState(): BotMoveState | null {
+function useBotMoveState(localPage = true): BotMoveState | null {
   const [known, setKnown] = useState<BotMoveState | null>(shared);
   useEffect(() => {
     const page = bridge();
-    if (!page?.botMoveState) return;
+    if (!localPage || !page?.botMoveState) return;
     listeners.add(setKnown);
     if (!stopShared) {
       window.addEventListener("focus", readShared);
@@ -159,8 +159,8 @@ function useBotMoveState(): BotMoveState | null {
     }
     readShared();
     return () => { listeners.delete(setKnown); if (!listeners.size) { stopShared?.(); stopShared = null; } };
-  }, []);
-  return known;
+  }, [localPage]);
+  return localPage ? known : null;
 }
 
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -186,8 +186,8 @@ function blockedHint(blocked: BotMoveState["blocked"]): string {
 }
 
 /** A bot's own "Move to My Cloud", and the one confirm it opens. */
-export function useMoveToMyCloud() {
-  const known = useBotMoveState();
+export function useMoveToMyCloud(localPage = true) {
+  const known = useBotMoveState(localPage);
   const [asked, setAsked] = useState<Bot | null>(null);
   // A bot already on its way, asked to carry another amount: its move's next pass carries the new level.
   const [releveling, setReleveling] = useState(false);
@@ -200,7 +200,7 @@ export function useMoveToMyCloud() {
   const [error, setError] = useState<string | null>(null);
   const confirm = async () => {
     const page = bridge();
-    if (!asked || !page?.moveBots || busy || submitted) return;
+    if (!localPage || !asked || !page?.moveBots || busy || submitted) return;
     setBusy(true);
     setError(null);
     try {
@@ -218,11 +218,11 @@ export function useMoveToMyCloud() {
   const page = bridge();
   return {
     items(bot: Bot, item: MenuItem): ReactNode[] {
-      if (!bridge()?.botMoveState || bot.defaultBot) return [];
+      if (!localPage || !bridge()?.botMoveState || bot.defaultBot) return [];
       const moving = known?.moving.includes(bot.id);
       const status = known?.moves?.find((entry) => entry.id === bot.id);
       // A bot on its way already shows as moved (movedTo "moving"): its own move still answers here.
-      if (bot.movedTo && !status) return [];
+      if ((bot.movedTo || known?.copied?.includes(bot.id)) && !status) return [];
       if (status) return [
         item(<Cloud size={16} className="text-ink-secondary" />, t("cloudSend.botMove.menu"), undefined, { disabled: true, hint: moveStatusText(status) }),
         ...(status.phase === "failed" && bridge()?.botMoveRetry ? [item(<RotateCw size={16} className="text-ink-secondary" />, lx("Thử chuyển lên Cloud lại ngay", "Retry the move to Cloud now"), () => { void bridge()!.botMoveRetry!().then(readShared, readShared); })] : []),
@@ -242,7 +242,7 @@ export function useMoveToMyCloud() {
       }),
         item(<ArrowRightLeft size={16} className="text-ink-secondary" />, lx("Chọn nhiều bot để chuyển lên Cloud…", "Choose bots to move to Cloud…"), () => setChoosing(true))];
     },
-    dialog: <>{choosing && <MoveChooser everything={false} onClose={() => { setChoosing(false); readShared(); }} />}
+    dialog: localPage && <>{choosing && <MoveChooser everything={false} onClose={() => { setChoosing(false); readShared(); }} />}
     {submitted && asked && page?.openCloudAgentSettings
       ? <CloudSignInAfterMove openSettings={page.openCloudAgentSettings} onClose={() => { setSubmitted(false); setAsked(null); }} />
       : <ConfirmDialog open={asked !== null} tone="neutral" icon={<Cloud size={18} />}
@@ -267,7 +267,7 @@ export function CloudMark({ bot, words = false }: { bot: Pick<Bot, "id" | "moved
   // some bot is on its way so the rest read as "waiting", not as clutter on every bot).
   const state: "failed" | "moving" | "done" | "waiting" | null = status
     ? (status.phase === "failed" ? "failed" : "moving")
-    : moved ? (moved.state === "moving" ? "moving" : "done")
+    : known?.copied?.includes(bot.id) ? "done" : moved ? (moved.state === "moving" ? "moving" : "done")
     : !bot.defaultBot && !bot.movedTo && known && (known.moving.length > 0 || (known.moves?.length ?? 0) > 0) ? "waiting" : null;
   if (!state) return null;
   const label = status ? moveStatusText(status)
@@ -286,7 +286,8 @@ export function CloudMark({ bot, words = false }: { bot: Pick<Bot, "id" | "moved
 
 /** The bots that moved to My Cloud, each by name with its cloud, under one heading: any of them opens My Cloud. */
 export function MovedToMyCloudRow({ bots }: { bots: readonly Bot[] }) {
-  const moved = bots.filter((bot) => bot.movedTo?.state === "moved" && bot.movedTo.team.id === MY_CLOUD_TEAM);
+  const known = useBotMoveState();
+  const moved = bots.filter((bot) => known?.copied?.includes(bot.id) || (bot.movedTo?.state === "moved" && bot.movedTo.team.id === MY_CLOUD_TEAM));
   const [back, setBack] = useState<Bot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

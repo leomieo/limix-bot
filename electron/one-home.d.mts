@@ -27,7 +27,7 @@ type OneHomePhase =
   /** No move has started: the person is asked which bots go. */
   | { phase: "choose" }
   /** What arrived, checked on both sides; `at`: when the move was done; `phone`: a phone was paired with this computer; `held`: keys a trial's Cloud keeps unused while its Claude credit lasts; `left`: what My Cloud refused for good, which stayed where it was; `stayed`: connectors that work only on this computer (`needs`: a program My Cloud lacks). */
-  | { phase: "done"; at?: number; counts?: OneHomeCounts; phone: boolean; held: string[]; left?: OneHomeNotCarried[]; stayed?: OneHomeStayed[] }
+  | { phase: "done"; localRetained?: true; at?: number; counts?: OneHomeCounts; phone: boolean; held: string[]; left?: OneHomeNotCarried[]; stayed?: OneHomeStayed[] }
   /** This computer's bots are on their way home from a My Cloud that goes on, because the person keeps them here;
    * `updating`: My Cloud is too old to stop their automations and updates first. */
   | { phase: "keeping"; updating?: true }
@@ -80,6 +80,7 @@ export function arrivedCounts(here: unknown, there: unknown): OneHomeCounts;
 export function missingOf(report: unknown): string;
 
 export function createOneHome(deps: {
+  retainLocalCopy?: boolean;
   journal: { read(): unknown; write(value: unknown): void };
   cloud(): OneHomeCloud | null;
   send: { move(options?: { final?: boolean }): Promise<unknown>; check(options?: { stopped?(): boolean }): Promise<{ ok: boolean }>; switches(): Record<string, boolean>; snapshot(): any };

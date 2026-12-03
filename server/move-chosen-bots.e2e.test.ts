@@ -36,9 +36,9 @@ it("the chosen bot goes with its chats and routine; the other keeps answering he
   const roomId = (room.group ?? room).id as string;
   fx.account.state = { ...fx.account.state, machine: { status: "ready", origin: fx.cloudBase, moves: true } };
 
-  expect(await fx.call("cloud-send:bot-move-state", "local")).toEqual({ available: true, moving: [] });
+  expect(await fx.call("cloud-send:bot-move-state", "local")).toMatchObject({ available: true, moving: [] });
   expect(() => fx.call("cloud-send:bot-move-state", "cloud")).toThrow(/only available on this computer's page/u);
-  await fx.call("cloud-send:move-bots", "local", [go.id]);
+  await fx.call("cloud-send:move-bots", "local", [go.id], "chats");
   await settled();
   expect(moves().moves[0]!.bots.map((bot) => bot.id)).toEqual([go.id]);
 
@@ -53,14 +53,15 @@ it("the chosen bot goes with its chats and routine; the other keeps answering he
   expect((await fx.local("GET", "/api/move/freeze")).body.frozen, "this computer never froze").toBe(false);
   expect(existsSync(fx.journalFile) ? JSON.parse(readFileSync(fx.journalFile, "utf8")) : null, "no one-time move ran").toBeNull();
   await turn(stay, "Still here?");
-  const answer = await fx.local("POST", `/api/bots/${go.id}/messages`, { text: "Are you there?", threadId: go.threadId });
-  expect(answer.status, JSON.stringify(answer.body)).toBe(409);
+  await turn(go, "Continue on this computer.");
   const here = (await listed(fx.local)).find((bot) => bot.id === go.id)!;
-  expect(here).toMatchObject({ hidden: true, movedTo: { state: "moved", team: { id: "my-cloud" } } });
+  expect(here.hidden).toBeFalsy();
+  expect(here.movedTo).toBeUndefined();
+  expect(await fx.call("cloud-send:bot-move-state", "local")).toMatchObject({ copied: [go.id] });
   const routinesHere = (await fx.local("GET", "/api/routines")).body.routines as Array<{ id: string; enabled: boolean }>;
   expect(routinesHere.find((routine) => routine.id === daily)?.enabled, "it no longer runs here").toBe(false);
   const roomHere = ((await fx.local("GET", "/api/bots")).body.groups as Array<{ id: string; memberIds: string[] }>).find((group) => group.id === roomId);
-  expect(roomHere?.memberIds, "the room goes on here without it").toEqual([stay.id]);
+  expect(roomHere?.memberIds).toEqual([go.id, stay.id]);
   expect(((await fx.onCloud("GET", "/api/bots")).body.groups as Array<{ id: string }>).map((group) => group.id), "a room with a bot left behind stays").not.toContain(roomId);
   expect((await fx.call<{ on: boolean }>("one-home:keep", "local")).on, "this computer stays home").toBe(true);
 
@@ -72,12 +73,13 @@ it("the chosen bot goes with its chats and routine; the other keeps answering he
 }, hostTimeout(300_000));
 
 it("Move everything later carries the rest, without touching the bots that already live on My Cloud", async () => {
-  const before = (await listed(fx.local)).filter((bot) => bot.movedTo?.state === "moved").map((bot) => bot.id);
+  const before = (await fx.call<{ copied: string[] }>("cloud-send:bot-move-state", "local")).copied;
   expect(before.length).toBeGreaterThan(0);
   await fx.call("cloud-send:move-everything", "local");
   const journal = () => (existsSync(fx.journalFile) ? JSON.parse(readFileSync(fx.journalFile, "utf8")) as { phase?: string } | null : null);
   await expect.poll(async () => { await fx.oneHome.kick(); return journal()?.phase; }, { timeout: 200_000, interval: 500 }).toBe("done");
   const there = await listed(fx.onCloud);
   for (const id of before) expect(there.find((bot) => bot.id === id)?.hidden, "it stays a working bot there, not an archived one").toBeFalsy();
-  expect((await fx.local("GET", "/api/move/freeze")).body.frozen, "now everything has gone").toBe(true);
+  await expect.poll(async () => (await fx.local("GET", "/api/move/freeze")).body.frozen).toBe(false);
+  await turn((await listed(fx.local)).find(bot => bot.id === before[0])!, "Continue after copying everything.");
 }, hostTimeout(300_000));

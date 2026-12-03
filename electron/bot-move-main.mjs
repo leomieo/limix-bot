@@ -172,6 +172,7 @@ export function createBotMove({ journal, local, send, session, lease = null, rea
     }))),
     /** The bots on their way now, by id. */
     moving: () => moves().filter((move) => move.phase !== "done").flatMap((move) => list(move.bots).map((bot) => bot.id)),
+    copied: account => moves().filter(move => move.phase === "done" && account && move.account === account).flatMap(move => list(move.bots).map(bot => bot.id)),
     /** Everything is moving now instead: a choice still on its way stops, and its bots go on here until that move takes them.
      * One at its switch is past the point of no return (My Cloud has switched its automations on), so it finishes: let go
      * here, its bots would run in both places. */

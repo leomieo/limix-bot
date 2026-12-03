@@ -354,11 +354,11 @@ export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, o
 
 /** The account button's name: the person, then whatever its dot is raised for, then the move to My Cloud while it goes.
  * A failing move and automations that need the person share one segment. */
-export function accountLabel(name: string, { automationsNeedYou, update, move = null }: { automationsNeedYou: boolean; update: string | null; move?: AccountMoveKind | null }): string {
+export function accountLabel(name: string, { automationsNeedYou, update, move = null, sendingLabel }: { automationsNeedYou: boolean; update: string | null; move?: AccountMoveKind | null; sendingLabel?: string }): string {
   const needsYou = move === "failed"
     ? t(automationsNeedYou ? "sidebar.account.moveAndAutomationsNeedYou" : "sidebar.account.moveNeedsYou")
     : automationsNeedYou ? t("sidebar.account.automationsNeedYou") : "";
-  return [name, needsYou, move === "sending" ? t("sidebar.account.moving") : "", update ?? ""].filter(Boolean).join(" · ");
+  return [name, needsYou, move === "sending" ? sendingLabel ?? t("sidebar.account.moving") : "", update ?? ""].filter(Boolean).join(" · ");
 }
 
 export type AccountDot = "danger" | "accent";
@@ -649,7 +649,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const needsYou = account?.automationsNeedYou === true;
   const initials = profileInitials(profile);
   const nameless = simple && initials === "?" ? <UserRound size={18} strokeWidth={1.75} aria-hidden /> : undefined;
-  const label = accountLabel(name, { automationsNeedYou: needsYou, update: simple && noteworthy && update ? update.label : null, move: move.kind });
+  const label = accountLabel(name, { automationsNeedYou: needsYou, update: simple && noteworthy && update ? update.label : null, move: move.kind, sendingLabel: move.sendingLabel });
   const dot = accountDot({ automationsNeedYou: needsYou, update: noteworthy ? (update.phase === "error" ? "failed" : "news") : null, move: move.kind });
   // Advanced's full row has its own update badge: its avatar's dot is the move's alone.
   const moveDot = accountDot({ automationsNeedYou: false, update: null, move: move.kind });
@@ -700,7 +700,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-[14px] font-medium leading-5 text-ink">{name}</span>
-              <AccountMoveStatus kind={move.kind} place={move.place} />
+              <AccountMoveStatus kind={move.kind} place={move.place} sendingLabel={move.sendingLabel} />
             </span>
             {noteworthy && (
               <span
