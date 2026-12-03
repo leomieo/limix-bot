@@ -111,7 +111,7 @@ describe("official ChatGPT plan OAuth", () => {
     const controller = create();
     expect((await callback(controller)).phase).toBe("succeeded");
     expect(authorization.searchParams.get("client_id")).toBe("dynamic_agent_client");
-    expect(authorization.searchParams.get("agent_name_hint")).toBe("openmausbot");
+    expect(authorization.searchParams.get("agent_name_hint")).toBe("Limix Bot");
     expect(authorization.searchParams.get("ext_agent_host_id")).toMatch(/^urn:uuid:/);
     const exchange = calls.find((call) => call.path.endsWith("/token"))!;
     expect(exchange.params.get("client_id")).toBe("oaiapp_fixture_account_1");
@@ -253,6 +253,19 @@ describe("official ChatGPT plan OAuth", () => {
     expect(stored().tokens.refresh).toBe("fixture-refresh-rotated");
     expect(stored().tokens.scopes).toContain("chatgpt.tokens.use.direct");
   });
+  it("uses a valid token while locked and recovers a dead owner's lock before refreshing", async () => {
+    const controller = create();
+    await callback(controller);
+    const lock = join(directory, ".credentials.lock");
+    writeFileSync(lock, String(process.pid));
+    expect(await controller.accessToken()).toBe(stored().tokens.access);
+    expect(readFileSync(lock, "utf8")).toBe(String(process.pid));
+    const child = await promisify(execFile)(process.execPath, ["-p", "process.pid"]);
+    writeFileSync(lock, child.stdout.trim());
+    expire();
+    expect(await controller.accessToken()).toBe("fixture-access-rotated");
+  });
+
   it("serializes refresh across separate runtime processes sharing the same private account", async () => {
     const controller = create(); await callback(controller); expire();
     const script = `import { ChatGptPlanAuthController } from ${JSON.stringify(new URL("./chatgpt-plan-auth.ts", import.meta.url).href)};

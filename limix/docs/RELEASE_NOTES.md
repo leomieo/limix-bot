@@ -1,3 +1,13 @@
+Limix Bot 0.3.152
+
+## Tiếng Việt
+
+- Bot có thể tiếp tục dùng phiên ChatGPT còn hiệu lực khi một bot khác đang cập nhật đăng nhập. Nếu tiến trình giữ khóa đã thoát, Limix Bot tự thu hồi khóa khi cần làm mới phiên.
+
+## English
+
+- Bots can use a valid ChatGPT session while another bot updates the sign-in. Limix Bot recovers a lock left by an exited process when it needs to refresh the session.
+
 Limix Bot 0.3.151
 
 ## Tiếng Việt
