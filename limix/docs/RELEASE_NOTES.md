@@ -1,3 +1,15 @@
+Limix Bot 0.3.145
+
+## Tiếng Việt
+
+- Kho kỹ năng có bảy kỹ năng Obsidian kèm hướng dẫn tiếng Việt. Thêm kỹ năng theo từng bot để soạn ghi chú, tạo bảng và sơ đồ, trích nội dung web hoặc tạo ghi chú theo mẫu.
+- Khi chuyển bot sang My Cloud, Limix Bot giữ lựa chọn agent và model mà máy đích hỗ trợ. Có thể chọn mang theo phiên ChatGPT dạng tệp của Codex hoặc mở cài đặt AI để kết nối tài khoản trên Cloud.
+
+## English
+
+- The skill store includes seven Obsidian skills with Vietnamese guides. Add them per bot to write notes, build views and canvases, extract web content, or generate notes from templates.
+- My Cloud moves preserve agent and model selections supported by the destination. You can transfer a file-backed Codex ChatGPT sign-in or open Cloud AI settings to connect accounts.
+
 Limix Bot 0.3.144
 
 ## Tiếng Việt

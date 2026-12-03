@@ -5,6 +5,7 @@
 // moved to is gone while My Cloud is another (`gone`). The person's own
 // choice to keep this computer's bots here (Settings → MausBot Cloud, Advanced) is kept beside the journal.
 import { createHash } from "node:crypto";
+import { importCloudCodexSession, personalAgentCloud, sameAgentCloud } from "./cloud-agent-transfer.mjs";
 import { createReadStream, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
@@ -119,6 +120,8 @@ async function answer(response) {
  *   lend?(projects: string[]): Promise<unknown>,
  *   phone?: { paired(): boolean, start(): Promise<void> },
  *   openHome?(): void,
+ *   pickCodexFile?(origin: string): Promise<string | null>,
+ *   openAgentSettings?(): Promise<unknown>,
  *   openLocal?(): void,
  *   restart?(): void,
  *   version?: string,
@@ -143,7 +146,7 @@ async function answer(response) {
  * installCloudSend's.
  */
 export function installOneHome({ localRequest: anyServer, clean = null, account, journalFile, tempRoot, lend, phone, openHome, openLocal, restart, version, log = () => {}, journal: kept, keep: keptChoice, openTeam, teamJournal,
-  reportTimers, other = () => null, accountsHere = () => 1, chooses = false, t = nativeText.englishText.t, ...sendDeps }) {
+  reportTimers, other = () => null, accountsHere = () => 1, chooses = false, t = nativeText.englishText.t, pickCodexFile, openAgentSettings, ...sendDeps }) {
   const fetchImpl = sendDeps.fetch ?? globalThis.fetch;
   const localRequest = clean ? clean.realCopy(anyServer) : anyServer;
   const onOwnCopy = (work) => (clean ? clean.holding(work) : work());
@@ -330,10 +333,11 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: awayIn(moving) && moving.phase !== "keeping",
       coming: underWay(moving) };
   };
-  const onPage = (channel, handler) => (event, ...args) => {
+  const withPageEvent = (channel, handler) => (event, ...args) => {
     if (!sendDeps.cloudPage(event)) throw new Error(`${channel} is only available in this app's window`);
-    return handler(...args);
+    return handler(event, ...args);
   };
+  const onPage = (channel, handler) => withPageEvent(channel, (_event, ...args) => handler(...args));
   sendDeps.ipcMain.handle("one-home:keep", onPage("one-home:keep", keepState));
   sendDeps.ipcMain.handle("one-home:keep-set", onPage("one-home:keep-set", (on) => {
     if (on === true && !keepState().shown) throw new Error(t("native.cloud.keepNoCloud"));
@@ -368,21 +372,50 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     const blocked = available ? null : moveBlock(moving) ?? "no-moves";
     return { available, moving: botMove.moving(), moves: botMove.status?.() ?? [], ...(blocked ? { blocked } : {}) };
   };
+  const agentCloud = () => personalAgentCloud(account()?.state());
+  const importFor = async (event, destination) => {
+    const current = () => sendDeps.cloudPage(event) === "local" ? agentCloud() : null;
+    if (!destination || !pickCodexFile || !sameAgentCloud(destination, current())) throw new Error(t("native.cloud.keepNoCloud"));
+    return importCloudCodexSession({
+      target: destination, current, pick: pickCodexFile,
+      connect: ({ origin }) => openOwnerSession({ origin, grant: () => {
+        if (!sameAgentCloud(destination, current())) throw new Error(t("native.cloud.keepNoCloud"));
+        return account().pairHome();
+      } }, fetchImpl, { label: MOVE_LABEL, background: false }),
+    });
+  };
+  sendDeps.ipcMain.handle("cloud-send:import-codex-session", event => importFor(event, agentCloud()));
+  sendDeps.ipcMain.handle("cloud-send:open-agent-settings", localPage("cloud-send:open-agent-settings", async () => {
+    if (!agentCloud() || !openAgentSettings) throw new Error(t("native.cloud.keepNoCloud"));
+    await openAgentSettings();
+  }));
   sendDeps.ipcMain.handle("cloud-send:bot-move-state", localPage("cloud-send:bot-move-state", botMoveState));
   // Asked on whichever page is open: a person just back from buying My Cloud is looking at My Cloud. The bots come from this
   // computer's own server, never from the page; the page only names which of them.
   sendDeps.ipcMain.handle("cloud-send:bot-choices", onPage("cloud-send:bot-choices", async () => ({ bots: (await botsHere()).map((bot) => ({ id: bot.id, name: bot.name })) })));
-  sendDeps.ipcMain.handle("cloud-send:move-bots", onPage("cloud-send:move-bots", async (ids, level) => {
+  sendDeps.ipcMain.handle("cloud-send:move-bots", withPageEvent("cloud-send:move-bots", async (event, ids, level, includeCodex) => {
     if (!botMoveState().available) throw new Error(t("native.cloud.keepNoCloud"));
+    const destination = includeCodex === true ? agentCloud() : null;
     const asked = new Set(Array.isArray(ids) ? ids.map(String) : []);
     const bots = (await botsHere()).filter((bot) => asked.has(bot.id)).map((bot) => ({ id: bot.id, name: bot.name }));
     if (!bots.length) throw new Error(t("teamMove.refused.notABot"));
+    if (includeCodex === true) {
+      if (await importFor(event, destination) === "cancelled") return { ...botMoveState(), cancelled: true };
+      if (!sameAgentCloud(destination, agentCloud()) || !botMoveState().available) throw new Error(t("native.cloud.keepNoCloud"));
+    }
     choice.write({ v: 1, answered: true });
     await home.keep(true);
-    botMove.start(bots, oneHomeCloud(account()?.state())?.account ?? null, ["bot", "chats", "full"].includes(level) ? level : "bot");
+    if (includeCodex === true && !sameAgentCloud(destination, agentCloud())) throw new Error(t("native.cloud.keepNoCloud"));
+    botMove.start(bots, destination?.account ?? oneHomeCloud(account()?.state())?.account ?? null, ["bot", "chats", "full"].includes(level) ? level : "bot");
     return botMoveState();
   }));
-  sendDeps.ipcMain.handle("cloud-send:move-everything", onPage("cloud-send:move-everything", () => {
+  sendDeps.ipcMain.handle("cloud-send:move-everything", withPageEvent("cloud-send:move-everything", async (event, includeCodex) => {
+    if (includeCodex === true) {
+      const destination = agentCloud();
+      if (!botMoveState().available) throw new Error(t("native.cloud.keepNoCloud"));
+      if (await importFor(event, destination) === "cancelled") return { ...botMoveState(), cancelled: true };
+      if (!sameAgentCloud(destination, agentCloud()) || !botMoveState().available) throw new Error(t("native.cloud.keepNoCloud"));
+    }
     choice.write({ v: 1, answered: true });
     void botMove.drop().catch((error) => log(`bot move: ${error?.message ?? error}`));
     void home.keep(false).catch((error) => log(`one home: ${error?.message ?? error}`));

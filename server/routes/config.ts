@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { EFFORT_LEVELS } from "../../shared/wire.ts";
 import { liveSavePatch } from "../live-config.ts";
 import { signInEnvRefusal } from "../sign-in-env.ts";
 import * as boat from "../boat.ts";
@@ -12,6 +14,7 @@ import type { BrowserRuntime } from "../browser-runtime.ts";
 import { boatAccountResourceChangeError, vpsAliasResourceChangeError } from "../cloud-backend.ts";
 import * as composio from "../composio.ts";
 import {
+  CONFIG_PATCH_FIELDS,
   browserProfilePartitionTarget,
   browserProfileReplacementConflict,
   builtInBrowserEnabled,
@@ -26,7 +29,7 @@ import {
   type AppConfig,
 } from "../config.ts";
 import type { InstanceConfigMap, ModelSelection } from "../contracts.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { parseConfigPatchForPerson } from "../decider/config-errors.ts";
 import { TEAM_PERSONAL_HINTS } from "../../shared/cloud-hints.ts";
 import { DECIDER_KEY_ERROR, deciderIncludedHere, deciderPatchKey, deciderSavePatch, deciderSharedKeyUsable, type Decider } from "../decider/index.ts";
@@ -75,6 +78,7 @@ export interface ConfigRouteDeps {
   sharedComputerControl: Pick<SharedComputerControl, "close">;
   hostedModels: boolean;
   cloudHome: boolean;
+  personalMoveOwner?(auth: RequestAuth): boolean;
   /** Security: a Team Cloud never takes over another installation's Composio user, since every member's bots would then get that person's apps. */
   sharedMembership: () => boolean;
   lendingEnabled(): boolean;
@@ -111,6 +115,21 @@ export interface ConfigRouteDeps {
   postiz?: Pick<Postiz, "configCheck" | "configSaved">;
 }
 
+const movePreferences = z.object({
+  defaultModelSelection: CONFIG_PATCH_FIELDS.defaultModelSelection,
+  everyBotRules: CONFIG_PATCH_FIELDS.everyBotRules,
+  newBots: z.object({ effort: z.enum(EFFORT_LEVELS) }).strict().optional(),
+}).strict();
+
+function personalPreferences(cfg: AppConfig): z.infer<typeof movePreferences> {
+  const selection = cfg.defaultModelSelection ?? cfg.newBotDefaults?.profile.modelSelection;
+  return {
+    ...(selection?.instanceId && selection.model ? { defaultModelSelection: selection } : {}),
+    ...(cfg.everyBotRules?.trim() ? { everyBotRules: cfg.everyBotRules } : {}),
+    ...(cfg.newBots?.effort ? { newBots: { effort: cfg.newBots.effort } } : {}),
+  };
+}
+
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
@@ -121,6 +140,34 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
     configForAccess, resyncOpenCodeProviderKeys, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, ownProfile, ownHints, postiz,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
+    if (path === "/api/config/move-preferences") {
+      res.setHeader("cache-control", "no-store");
+      if (method === "GET" && !CLOUD_HOME && !sharedMembership() && ownerOrAdmin(auth)) {
+        return json(res, 200, { v: 1, preferences: personalPreferences(cfg) });
+      }
+      if (method !== "POST" || !deps.personalMoveOwner?.(auth)) return json(res, 403, { error: "Only a personal Cloud move can import these settings." });
+      const incoming = movePreferences.safeParse(await readBody(req, 128 * 1024));
+      if (!incoming.success) return json(res, 400, { error: "Invalid Cloud move settings." });
+      const held = personalPreferences(cfg);
+      const patch = incoming.data;
+      for (const field of Object.keys(held) as (keyof typeof held)[]) delete patch[field];
+      let modelUnavailable = false;
+      if (patch.defaultModelSelection) {
+        const checked = checkedModelSelection(patch.defaultModelSelection);
+        const instance = registry.get(patch.defaultModelSelection.instanceId);
+        if (!checked.ok || !instance || policyModelRefusal(instance)) {
+          delete patch.defaultModelSelection;
+          modelUnavailable = true;
+        } else patch.defaultModelSelection = checked.selection;
+      }
+      const saved = Object.keys(patch);
+      if (saved.length) {
+        saveConfig(patch);
+        Object.assign(cfg, loadConfig());
+        broadcast({ kind: "config", ...configStatus() });
+      }
+      return json(res, 200, { v: 1, saved, modelUnavailable });
+    }
     // API keys are never echoed back: booleans only.
     if (method === "GET" && path === "/api/config") {
       return json(res, 200, configForAccess(configStatus(), auth));

@@ -15,6 +15,30 @@ let fx: CloudSendFixture;
 beforeAll(async () => { fx = await launchCloudSendFixture({ onePasswordToken: TOKEN }); }, hostTimeout(60_000));
 afterAll(async () => { await fx?.close(); });
 
+it("moves Limix Bot's saved AI preferences once and preserves the Cloud owner's existing settings", async () => {
+  const path = "/api/config/move-preferences";
+  const model = { instanceId: "claude", model: "claude-sonnet-5" };
+  expect((await fx.local("PATCH", "/api/config", {
+    everyBotRules: "Answer in Vietnamese.", newBots: { effort: "high" }, defaultModelSelection: model,
+    computerName: "Desk fixture",
+  })).status).toBe(200);
+  expect((await fx.local("GET", path)).body).toEqual({ v: 1, preferences: {
+    defaultModelSelection: model, everyBotRules: "Answer in Vietnamese.", newBots: { effort: "high" },
+  } });
+  expect((await fx.onCloud("PATCH", "/api/config", { everyBotRules: "Use this Cloud's rules." })).status).toBe(200);
+  expect((await fx.onCloud("POST", path, { computerName: "Other" })).status).toBe(400);
+  expect((await fx.local("POST", path, { newBots: { effort: "high" } })).status).toBe(403);
+  const moved = await fx.move();
+  expect(moved.result.failed).toEqual([]);
+  expect(moved.result.settings).toEqual(expect.arrayContaining(["defaultModelSelection", "newBots"]));
+  expect(moved.result.settings).not.toContain("everyBotRules");
+  expect((await fx.onCloud("GET", "/api/config")).body).toMatchObject({
+    everyBotRules: "Use this Cloud's rules.", newBots: { effort: "high" }, computerName: "",
+  });
+  expect((await fx.onCloud("GET", "/api/bot-defaults")).body.modelSelection).toMatchObject(model);
+  expect((await fx.onCloud("POST", path, { defaultModelSelection: { ...model, model: "some-other-model" }, newBots: { effort: "low" } })).body.saved).toEqual([]);
+}, hostTimeout(120_000));
+
 it("when My Cloud refuses this computer's 1Password token, the move says what failed and why, in words for this computer, and everything else arrives", async () => {
   const refusing = await launchCloudSendFixture({ onePasswordToken: TOKEN, cloudOnePasswordToken: `ops_fake-other-${randomBytes(8).toString("hex")}` });
   try {

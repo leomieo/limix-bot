@@ -76,7 +76,7 @@ interface WindowLike { isDestroyed(): boolean; webContents: { id: number; getURL
 type Timers = { set(work: () => void, ms: number): unknown; clear(timer: unknown): void; every(work: () => void, ms: number): unknown };
 
 export interface HomeWindow {
-  show(options?: { open?: "phone" | null; place?: HomeAsk }): Promise<unknown>;
+  show(options?: { open?: "phone" | "ai" | null; place?: HomeAsk }): Promise<unknown>;
   openProfile(id: string): Promise<boolean>;
   profile(): string | null;
   opensNow(ask: "cloud" | { team: string } | { cloud: string }): boolean | null;

@@ -122,3 +122,10 @@ it("says a Claude connected through an API key runs on that key, not on a subscr
   f.values = [];
   expect(render().html).toContain("Use your Claude subscription.");
 });
+
+it("opens the exact account of another Cloud agent even when two accounts share its driver", () => {
+  store.instances = [codex, engine("kimi", "kimiAgent", "device-code"), engine("kimi-work", "kimiAgent", "device-code", { displayName: "Kimi Work" })];
+  choose("kimi-work");
+  expect(render().html).toContain('data-engine-setup="kimi-work"');
+  expect(render().html).not.toContain('data-engine-setup="kimi"');
+});

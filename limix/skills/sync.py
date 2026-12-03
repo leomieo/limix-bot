@@ -25,6 +25,7 @@ SKIP_DIRS = {".git", "__pycache__", "tests", "test", "node_modules"}
 SKIP_SUFFIXES = {".pyc"}
 
 PREFACE = {
+    "instructions": "",
     "mcp": "",
     "python": (
         "> **Limix Bot.** `python` (Python 3.12) is bundled with Limix Bot and on PATH (`python3` too); no install needed.\n"
@@ -90,14 +91,18 @@ def build(skill, src, commit):
         shutil.copyfile(path, target)
     preface = PREFACE[skill["needs"]].format(install=skill.get("install", "").replace("{commit}", commit))
     source = f"> Source: https://github.com/{skill['repo']}/tree/{commit}/{skill['folder']} ({skill['license']}).\n"
-    (dest / "SKILL.md").write_text(head + "\n" + preface + source + "\n" + body.lstrip("\n"), encoding="utf-8")
+    guide_text = head + "\n" + preface + source + "\n" + body.lstrip("\n")
+    if skill.get("vietnameseGuide"):
+        vietnamese = (ROOT / skill["vietnameseGuide"]).read_text(encoding="utf-8").strip()
+        guide_text = guide_text.rstrip() + "\n\n" + vietnamese + "\n"
+    (dest / "SKILL.md").write_text(guide_text, encoding="utf-8")
     shutil.copyfile(src / skill["licenseFile"], dest / "LICENSE")
     if skill.get("noticeFile"):
         shutil.copyfile(src / skill["noticeFile"], dest / "NOTICE")
     manifest = {
         "id": skill["id"],
         "name": skill["name"],
-        "version": "1.0.0",
+        "version": json.loads((src / skill["versionFile"]).read_text(encoding="utf-8"))["version"] if skill.get("versionFile") else "1.0.0",
         "description": skill["description"],
         "defaultEnabled": skill["defaultEnabled"],
         "triggerTerms": skill["triggerTerms"],

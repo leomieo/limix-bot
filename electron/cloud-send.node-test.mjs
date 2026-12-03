@@ -242,7 +242,9 @@ test("the bridge: either page gets only the move's line and the switch that keep
   const local = preload();
   assert.equal(local.bridge.cloudSend, undefined);
   assert.equal(local.bridge.cloudLogins, undefined);
-  assert.deepEqual(Object.keys(local.bridge.cloudSendPage).filter((key) => !["botSync", "setBotSync"].includes(key)), keys);
+  assert.deepEqual(Object.keys(local.bridge.cloudSendPage).filter((key) => !["botSync", "setBotSync", "importCloudCodexSession", "openCloudAgentSettings"].includes(key)), keys);
+  assert.equal(typeof local.bridge.cloudSendPage.importCloudCodexSession, "function");
+  assert.equal(typeof local.bridge.cloudSendPage.openCloudAgentSettings, "function");
   assert.equal(typeof local.bridge.cloudSendPage.setBotSync, "function");
   const page = preload({ remote: true });
   assert.equal(page.bridge.cloudSend, undefined);

@@ -31,6 +31,13 @@ export const LIMIX_CORE_SKILLS: ReadonlySet<string> = new Set([
 
 /** What a shipped skill does, in the app's language (the manifest has one language; the skill itself is unchanged). */
 const BUNDLED_TEXT: Record<string, [vi: string, en: string]> = {
+  "obsidian-markdown": ["Soạn ghi chú Obsidian với liên kết nội bộ, nội dung nhúng, khung chú thích và thuộc tính.", "Write Obsidian notes with internal links, embeds, callouts and properties."],
+  "obsidian-bases": ["Tạo và chỉnh sửa tệp .base để lọc ghi chú, lập công thức và chọn cách hiển thị dữ liệu.", "Create and edit .base files to filter notes, define formulas and choose data views."],
+  "json-canvas": ["Tạo và chỉnh sửa sơ đồ .canvas trong Obsidian với thẻ, nhóm và đường nối.", "Create and edit Obsidian .canvas diagrams with cards, groups and connections."],
+  "obsidian-cli": ["Thao tác với kho ghi chú qua dòng lệnh khi ứng dụng Obsidian đang chạy.", "Work with a vault from the command line while the Obsidian desktop app is running."],
+  "obsidian-headless": ["Đồng bộ hoặc xuất bản kho ghi chú từ máy chủ bằng Obsidian Headless.", "Sync or publish vaults from a server with Obsidian Headless."],
+  defuddle: ["Trích nội dung chính của trang web thành Markdown để lưu vào Obsidian bằng Defuddle.", "Extract the main content of a web page as an Obsidian note with Defuddle."],
+  knap: ["Tạo ghi chú Obsidian từ mẫu Markdown và dữ liệu JSON hoặc CSV bằng Knap.", "Generate Obsidian notes from Markdown templates and JSON or CSV data with Knap."],
   superpowers: ["Lập kế hoạch, viết kiểm thử, gỡ lỗi, đánh giá mã và xác minh kết quả trước khi bàn giao.", "Plan, test, debug and review software, then verify the outcome before handoff."],
   "video-workflow": ["Lên kịch bản phân cảnh, tạo dự án video Hypit và kiểm tra phim xuất ra.", "Storyboard short videos, author Hypit projects and verify rendered files."],
   "limix-bot-factory": ["Tạo bản nháp bot và kỹ năng, kiểm tra quyền và xuất gói mẫu.", "Draft bots and skills, check permissions and export template packages."],

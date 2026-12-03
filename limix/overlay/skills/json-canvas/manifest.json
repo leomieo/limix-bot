@@ -1,0 +1,22 @@
+{
+  "id": "json-canvas",
+  "name": "JSON Canvas",
+  "version": "1.2.3",
+  "description": "Create and edit Obsidian canvases with cards, groups and connections.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "json canvas",
+    "obsidian canvas",
+    "canvas obsidian",
+    "sơ đồ obsidian",
+    ".canvas file",
+    "tệp .canvas"
+  ],
+  "requiredCapabilities": [],
+  "source": {
+    "repo": "obsidianmd/obsidian-skills",
+    "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+    "folder": "plugins/obsidian/skills/json-canvas",
+    "license": "MIT"
+  }
+}
