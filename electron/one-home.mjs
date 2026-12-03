@@ -648,7 +648,7 @@ export function createOneHome(deps) {
     if (!journal) return null;
     if (journal.phase === "back") return tellKept(journal);
     if (journal.phase === "keeping" && !kept() && !underWay(journal)) {
-      const { keptFrom, keptAt: _at, switchBack: _back, webhooks: _hooks, updating: _updating, retryAt: _retry, ...rest } = journal;
+      const { keptFrom, keptAt: _at, switchBack: _back, webhooks: _hooks, updating: _updating, retryAt: _retry, returnError: _error, ...rest } = journal;
       write({ ...rest, phase: keptFrom === "switch" ? "switch" : "done" });
       again = true;
       return null;
@@ -672,13 +672,18 @@ export function createOneHome(deps) {
         return current?.ready && current.account === next.cloud.account && sameCloud(current, next.cloud) ? finishComingHome(next) : null;
       });
     }
-    catch (error) { log(`one home: the return workspace is not ready (${error?.message ?? error})`); later(MINUTE); return null; }
+    catch (error) {
+      log(`one home: the return workspace is not ready (${error?.message ?? error})`);
+      write({ ...next, returnError: "local", retryAt: now() + MINUTE });
+      later(MINUTE);
+      return null;
+    }
   }
 
   async function finishComingHome(next) {
     const retry = (ms, error, change = {}) => {
       if (error) log(`one home: this computer's bots come home later (${error?.message ?? error})`);
-      write({ ...next, ...change, retryAt: now() + ms });
+      write({ ...next, returnError: "transfer", ...change, retryAt: now() + ms });
       later(ms);
       return null;
     };
@@ -709,13 +714,13 @@ export function createOneHome(deps) {
       next = write({ ...next, offThere: true, updating: undefined });
     }
     if (!next.thawed) {
-      try { await deps.local.unfreeze({ automations: "off" }); } catch (error) { return retry(MINUTE, error); }
+      try { await deps.local.unfreeze({ automations: "off" }); } catch (error) { return retry(MINUTE, error, { returnError: "local" }); }
       next = write({ ...next, thawed: true });
     }
     let brought;
     try { brought = await deps.keepHome.merge({ wholeWorkspace: !next.localRetained }); } catch (error) { return retry(5 * MINUTE, error); }
     if (!("restored" in brought)) return retry("later" in brought ? brought.later : HOUR);
-    const { keptFrom: _from, keptAt: _at, offThere: _off, thawed: _thawed, updating: _updating, retryAt: _retry, ...rest } = next;
+    const { keptFrom: _from, keptAt: _at, offThere: _off, thawed: _thawed, updating: _updating, retryAt: _retry, returnError: _error, ...rest } = next;
     write({ ...rest, phase: "back", kept: true, told: undefined, restoreId: brought.restored });
     deps.restart?.();
     return null;

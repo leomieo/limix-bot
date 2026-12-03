@@ -5,6 +5,15 @@ import { t } from "@/lib/i18n";
 import { lx } from "@/lib/limix-text";
 import { Switch } from "./SettingsPrimitives";
 
+function returnErrorText(error: KeepHereState["returnError"]) {
+  switch (error) {
+    case "offline": return lx("Đang chờ My Cloud sẵn sàng. Kiểm tra đăng nhập và kết nối Cloud.", "Waiting for My Cloud. Check your sign-in and connection.");
+    case "account": return lx("Phiên hiện tại chưa kết nối với My Cloud đã nhận các bot của máy này.", "The current session is not connected to the My Cloud that received these bots.");
+    case "local": return lx("Chưa mở được thư mục dữ liệu gốc. Kiểm tra thư mục và thử lại.", "The original local workspace could not be opened. Check the folder and retry.");
+    case "transfer": return lx("Lượt đưa bot về bị gián đoạn. Bấm tiếp tục để thử lại.", "Returning bots was interrupted. Select Resume to try again.");
+  }
+}
+
 export function CloudKeepHere({ bridge }: { bridge: CloudSendPageBridge | undefined }) {
   const read = bridge?.keepHere, write = bridge?.setKeepHere;
   return bridge && read && write ? <KeepHereSwitch bridge={bridge} read={read} write={write} /> : null;
@@ -39,7 +48,8 @@ function KeepHereSwitch({ bridge, read, write }: { bridge: CloudSendPageBridge; 
       </div>
       <Switch checked={state.on || state.coming} disabled={busy || state.coming} aria-label={t("cloudAccount.keepHere.title")} onClick={turn} />
     </div>
-    {state.coming && <p role="status" className="mt-3 text-[13px] text-ink-secondary">{t("cloudAccount.keepHere.coming")}</p>}
+    {state.returnError ? <p role="alert" className="mt-3 text-[13px] text-danger">{returnErrorText(state.returnError)}</p>
+      : state.coming && <p role="status" className="mt-3 text-[13px] text-ink-secondary">{t("cloudAccount.keepHere.coming")}</p>}
     {!confirm && (state.moved || state.returnPending) && <button type="button" className="ui-button mt-3" disabled={busy}
       onClick={() => state.returnPending ? set(true) : setConfirm(true)}>
       {state.returnPending ? lx("Tiếp tục đưa bot về máy này", "Resume bringing bots back") : lx("Đưa tất cả bot về máy này", "Bring all bots back to this computer")}

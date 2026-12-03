@@ -17,7 +17,7 @@ import { createMoveLease } from "./move-lease.mjs";
 import { createMoveSession } from "./move-session.mjs";
 import { createMoveStatusReport, moveStatus } from "./move-status.mjs";
 import { createHomeAgain } from "./one-home-again.mjs";
-import { awayIn, createOneHome, parseJournal, underWay } from "./one-home.mjs";
+import { awayIn, createOneHome, parseJournal, sameCloud, underWay } from "./one-home.mjs";
 import { myCloudOf } from "./cloud-list.mjs";
 import { teamPlan } from "./cloud-team-plan.mjs";
 import { installTeamMove } from "./team-move-main.mjs";
@@ -316,12 +316,12 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
     keepHome: {
       async merge(options) {
         const owner = oneHomeCloud(account()?.state());
-        const result = await keepHome.merge(options);
+        const result = await keepHome.merge({ ...options, activateLocal: true });
         if ("restored" in result && owner?.account) {
           const now = oneHomeCloud(account()?.state());
           if (!now?.ready || now.account !== owner.account || now.origin !== owner.origin) throw Error(t("native.cloud.keepNoCloud"));
           const copies = botMove.copied(owner.account);
-          if (copies.length) await botMove.bringBack(copies, owner.account);
+          if (copies.length) await botMove.bringBack(copies, owner.account, new Set(result.activatedIds));
         }
         return result;
       },
@@ -345,8 +345,13 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
    * applies to; `moved`, turning it on brings this computer's bots home; `coming`, they are on their way past turning back. */
   const keepState = () => {
     const cloud = oneHomeCloud(account()?.state()), moving = parseJournal(journal.read());
+    if (moving?.phase === "keeping") {
+      const correct = cloud?.ready && moving.cloud.account === cloud.account && sameCloud(cloud, moving.cloud);
+      const returnError = !cloud?.ready ? "offline" : !correct ? "account" : moving.returnError;
+      return { shown: true, on: home.keeps(), moved: false, coming: true, ...(correct ? { returnPending: true } : {}), ...(returnError ? { returnError } : {}) };
+    }
     return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: (awayIn(moving) || moving?.localRetained === true) && moving.phase !== "keeping",
-      coming: underWay(moving), ...(moving?.phase === "keeping" && cloud?.ready ? { returnPending: true } : {}) };
+      coming: underWay(moving) };
   };
   const withPageEvent = (channel, handler) => (event, ...args) => {
     if (!sendDeps.cloudPage(event)) throw new Error(`${channel} is only available in this app's window`);
@@ -355,7 +360,8 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   const onPage = (channel, handler) => withPageEvent(channel, (_event, ...args) => handler(...args));
   sendDeps.ipcMain.handle("one-home:keep", onPage("one-home:keep", keepState));
   sendDeps.ipcMain.handle("one-home:keep-set", onPage("one-home:keep-set", (on) => {
-    if (on === true && !keepState().shown) throw new Error(t("native.cloud.keepNoCloud"));
+    const state = keepState();
+    if (on === true && (!state.shown || state.coming && !state.returnPending)) throw new Error(t("native.cloud.keepNoCloud"));
     if (on !== true) void botMove.drop().catch((error) => log(`bot move: ${error?.message ?? error}`));
     void home.keep(on === true).catch((error) => log(`one home: ${error?.message ?? error}`));
     return keepState();

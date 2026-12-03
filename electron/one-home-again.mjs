@@ -3,7 +3,7 @@
 // and restore, which keep this computer's credentials and make a safety copy first. A restore leaves automations off, so
 // what was on at My Cloud is read first, for one-home.mjs to switch on here after. The same, from a My Cloud that goes on
 // (`exportGrant` then gives an owner's code for it), brings this computer's bots home when the person keeps them here.
-import { copyReturnedChats, ensureReturnedBot } from "./bot-return-chats.mjs";
+import { copyReturnedChats, ensureReturnedBot, pauseAndReturnChats } from "./bot-return-chats.mjs";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -68,7 +68,7 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
 
   return {
     stage,
-    async merge({ wholeWorkspace = false } = {}) {
+    async merge({ wholeWorkspace = false, activateLocal = false } = {}) {
       const asked = await exportGrant();
       if (!("grant" in asked)) return "deleted" in asked ? { deleted: true } : { later: "starting" in asked ? STARTING_MS : NOT_HELD_MS };
       const session = await open(asked.grant);
@@ -79,6 +79,7 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
           throw Error("Could not check which conversations can return to this computer.");
         }
         const keys = new Set(there.body.items.map(item => item.key));
+        const activatedIds = [];
         let bots = here.body.bots;
         if (wholeWorkspace) {
           const roster = await session.call("GET", "/api/bots?messages=0");
@@ -88,10 +89,13 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
         for (const bot of bots) {
           if (bot.defaultBot || (!wholeWorkspace && !keys.has("bot:" + bot.id))) continue;
           if (wholeWorkspace) await ensureReturnedBot(local, bot, here.body.bots.find(row => row.id === bot.id));
-          await copyReturnedChats(session, local, bot.id);
+          if (activateLocal) {
+            await pauseAndReturnChats(session, local, bot.id, { activateLocal: true });
+            activatedIds.push(bot.id);
+          } else await copyReturnedChats(session, local, bot.id);
         }
         if (wholeWorkspace) await copyReturnedChats(session, local);
-        return { restored: "merged", switches: Object.fromEntries(there.body.automations.map(entry => [entry.key, entry.on === true])) };
+        return { restored: "merged", activatedIds, switches: Object.fromEntries(there.body.automations.map(entry => [entry.key, entry.on === true])) };
       } finally { await session.close().catch(() => {}); }
     },
     /** `restored`: this computer's restore of My Cloud's backup, ready once the app opens again; `switches`: what was on

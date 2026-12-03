@@ -1,3 +1,15 @@
+Limix Bot 0.3.149
+
+## Tiếng Việt
+
+- Khi đưa cả nhóm bot về máy, Limix Bot tạm dừng từng bot trên My Cloud, gộp hội thoại rồi chuyển bot về chạy local. Nhóm, bộ nhớ và các kết nối AI đã lưu trong hồ sơ local tiếp tục được dùng.
+- Cài đặt → Limix Cloud hiển thị lý do khi lượt đưa bot về bị chặn và cho phép thử lại khi Cloud sẵn sàng.
+
+## English
+
+- Workspace return pauses each bot on My Cloud and merges its chats before bringing it back to run locally. The original workspace keeps its local groups, memory and AI connections.
+- Settings → Limix Cloud explains blocked returns and offers a retry when My Cloud is ready.
+
 Limix Bot 0.3.148
 
 ## Tiếng Việt
