@@ -72,6 +72,12 @@ const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (en
  * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean, waiting?: (id: string) => boolean, accounts?: any[], profiles?: Array<{ id: string, name?: string | null, color?: string | null, swatch?: string | null, active?: boolean, settling?: string }>, computerSettling?: string | null }} input
  */
 export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false, waiting = () => false, accounts = [], profiles = [], computerSettling = null }) {
+  if (state?.status === "signed-out") {
+    const environmentsToShow = saved.environments.filter(entry =>
+      entry.kind === "local" || !(entry.home || environments.listedPlace(entry) || (mine && entry.origin === mine)));
+    if (home && !environmentsToShow.some(entry => entry.origin === home)) home = null;
+    saved = { ...saved, environments: environmentsToShow };
+  }
   const connected = state?.status === "connected" ? state : null;
   const clouds = Array.isArray(connected?.clouds) ? connected.clouds : [];
   const order = entry => { const at = clouds.findIndex(cloud => cloud.origin === entry.origin); return at === -1 ? clouds.length : at; };

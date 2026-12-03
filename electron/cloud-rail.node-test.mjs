@@ -24,6 +24,14 @@ const session = (over = {}) => ({ status: "connected", account: { id: "acct-1" }
   teams: [{ id: "team-acme", name: "Acme", role: "member", machine: { status: "ready", origin: TEAM } }],
   clouds: parseCloudList([PRIMARY, entry(), entry({ id: "c-team", name: "Acme", color: "amber", teamId: "team-acme", role: "member", origin: TEAM })]), ...over });
 
+test("signing out hides saved account clouds while keeping independent places and allowing sign-in again", () => {
+  const registry = saved("local");
+  const signedOut = { saved: registry, home: HOME, mine: HOME, state: { status: "signed-out" } };
+  assert.deepEqual(railPlaces(signedOut).map(place => place.id), ["local", "vps"]);
+  assert.deepEqual(railPlaces({ ...signedOut, saved: { ...registry, environments: registry.environments.filter(place => place.id !== "vps") } }), []);
+  assert.ok(railPlaces({ saved: registry, mine: HOME, state: session() }).some(place => place.id === "home"));
+});
+
 test("the rail: My Cloud, the person's Clouds and teams' Clouds in the session's order, then servers saved by hand; names, colours and states, never an address", () => {
   const places = railPlaces({ saved: saved(), home: HOME, mine: HOME, state: session() });
   assert.deepEqual(places, [
