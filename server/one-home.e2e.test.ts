@@ -9,7 +9,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { OneHomeView } from "../electron/one-home.mjs";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
-import { MOVED_REFUSAL } from "./move-freeze.ts";
 import { webhookMovedLine } from "./cloud-send-arrived.ts";
 
 const TOKEN = `ops_fake-one-home-${randomBytes(8).toString("hex")}`;
@@ -111,7 +110,7 @@ it("a new buyer: every phase, the app killed at each one, ends with home on My C
   for (const phase of ["copy", "wait", "freeze", "final", "check", "switch", "done"]) expect(phases).toContain(phase);
 
   // Home is My Cloud, and everything is there: the move's own check, run again.
-  expect(fx.oneHome.away()).toBe(true);
+  expect(fx.oneHome.away()).toBe(false);
   const report = await fx.check();
   expect(report.gaps, JSON.stringify(report.gaps)).toEqual({ items: [], parts: [], memory: [], rooms: [], connections: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] });
   expect(report.ok).toBe(true);
@@ -119,12 +118,10 @@ it("a new buyer: every phase, the app killed at each one, ends with home on My C
   expect(done).toMatchObject({ phase: "done", phone: true, counts: { routines: 4 } });
   expect(done.counts!.bots).toBeGreaterThanOrEqual(2);
 
-  // This computer's copy is frozen: no turn, no webhook, and it says why.
-  const refused = await local("POST", `/api/bots/${scout.id}/messages`, { text: "Still here?", threadId: scout.threadId });
-  expect(refused).toMatchObject({ status: 409, body: { error: MOVED_REFUSAL } });
+  await turn(local, scout, "Local conversation after transfer.");
   const desktopHooks = `http://127.0.0.1:${Number(new URL(fx.desktopBase).port) + 1}`;
   const posted = await fetch(`${desktopHooks}/hooks/${hook.endpointId}/${hook.secret}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  expect(posted.status).toBe(409);
+  expect(posted.ok).toBe(false);
   expect((await local("GET", "/api/routines/wake")).body, "nor keeps this computer awake for a routine that runs on My Cloud").toEqual({ hold: false });
 
   // My Cloud switched on what was on here, and only that.
@@ -154,11 +151,11 @@ it("a new buyer: every phase, the app killed at each one, ends with home on My C
   // so a paired phone hears where the bots went.
   expect(fx.spies.lent).toEqual([[project]]);
   expect(fx.spies.phoneStops).toBe(0);
-  expect(fx.spies.opened).toEqual(["cloud"]);
+  expect(fx.spies.opened).toEqual([]);
 
   // The schedules on both servers: the one that runs at every start ran here only before the freeze, never on My Cloud,
   // and no occurrence of any routine ran on both sides.
-  const frozenAt = (JSON.parse(readFileSync(join(dataDir("desktop"), "moved.json"), "utf8")) as { at: number }).at;
+  const frozenAt = journal()!.frozenAt!;
   const here = await routines(local);
   expect(here.runs.filter((run) => run.routineId === startup && run.createdAt >= frozenAt), "a frozen computer never runs a schedule, however often it starts").toEqual([]);
   expect(here.runs.filter((run) => run.routineId === startup).length).toBeGreaterThanOrEqual(1);
@@ -210,6 +207,7 @@ it("when My Cloud ends, everything comes home: this computer at once, then My Cl
   const home = await rows(local, scout.threadId);
   expect(home.map((row) => row.id)).toEqual(expect.arrayContaining(later));
   expect(home.some((row) => row.text === "From My Cloud: book the venue.")).toBe(true);
+  expect(home.some((row) => row.text === "Local conversation after transfer.")).toBe(true);
   const back = await routines(local);
   const routine = (id: string) => back.routines.find((entry) => entry.id === id);
   expect([routine(morning)?.enabled, routine(paused)?.enabled, routine(soon)?.enabled]).toEqual([true, false, true]);

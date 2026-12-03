@@ -242,7 +242,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
   };
 
   const backupLocal = {
-    json: local.call,
+    json: local.call, call: local.call, receiveAttachment: local.receiveAttachment,
     upload: async (file, bytes) => answer(await localRequest("/api/workspace-backup/upload", { method: "POST", duplex: "half", signal: AbortSignal.timeout(60 * 60_000),
       headers: { "content-type": "application/octet-stream", "content-length": String(bytes) }, body: Readable.toWeb(createReadStream(file)) })),
   };
@@ -330,7 +330,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
    * applies to; `moved`, turning it on brings this computer's bots home; `coming`, they are on their way past turning back. */
   const keepState = () => {
     const cloud = oneHomeCloud(account()?.state()), moving = parseJournal(journal.read());
-    return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: awayIn(moving) && moving.phase !== "keeping",
+    return { shown: Boolean(cloud?.origin) && (!moving || moving.cloud.account === cloud.account) && (cloud.moves || Boolean(moving) || home.keeps()), on: home.keeps(), moved: (awayIn(moving) || moving?.localRetained === true) && moving.phase !== "keeping",
       coming: underWay(moving) };
   };
   const withPageEvent = (channel, handler) => (event, ...args) => {

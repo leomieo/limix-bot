@@ -3,6 +3,7 @@
 // and restore, which keep this computer's credentials and make a safety copy first. A restore leaves automations off, so
 // what was on at My Cloud is read first, for one-home.mjs to switch on here after. The same, from a My Cloud that goes on
 // (`exportGrant` then gives an owner's code for it), brings this computer's bots home when the person keeps them here.
+import { copyReturnedChats } from "./bot-return-chats.mjs";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -20,7 +21,7 @@ const sentence = (value) => (typeof value === "string" && value.trim() ? value.t
  * @param {{
  *   exportGrant(): Promise<{ starting: true } | { notHeld: true } | { deleted: true } | { grant: { origin: string, code: string, expiresAt: number } }>,
  *   open(grant: { origin: string, code: string, expiresAt: number }): Promise<{ call(method: string, route: string, body?: unknown): Promise<{ ok: boolean, status: number, body: any }>, fetch(route: string, init?: RequestInit): Promise<Response>, close(): Promise<void> }>,
- *   local: { json(method: string, route: string, body?: unknown): Promise<{ ok: boolean, status: number, body: any }>, upload(file: string, bytes: number): Promise<{ ok: boolean, status: number, body: any }> },
+ *   local: { call(method: string, route: string, body?: unknown): Promise<{ ok: boolean, status: number, body: any }>, receiveAttachment(route: string, file: Response): Promise<Response>, json(method: string, route: string, body?: unknown): Promise<{ ok: boolean, status: number, body: any }>, upload(file: string, bytes: number): Promise<{ ok: boolean, status: number, body: any }> },
  *   tempRoot: string,
  * }} deps
  */
@@ -67,6 +68,23 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot }) {
 
   return {
     stage,
+    async merge() {
+      const asked = await exportGrant();
+      if (!("grant" in asked)) return "deleted" in asked ? { deleted: true } : { later: "starting" in asked ? STARTING_MS : NOT_HELD_MS };
+      const session = await open(asked.grant);
+      try {
+        const here = await local.json("GET", "/api/bots?messages=0");
+        const there = await session.call("GET", "/api/cloud-send/manifest");
+        if (!here.ok || !Array.isArray(here.body?.bots) || !there.ok || !Array.isArray(there.body?.items) || !Array.isArray(there.body?.automations)) {
+          throw Error("Could not check which conversations can return to this computer.");
+        }
+        const keys = new Set(there.body.items.map(item => item.key));
+        for (const bot of here.body.bots) {
+          if (!bot.defaultBot && typeof bot.id === "string" && keys.has("bot:" + bot.id)) await copyReturnedChats(session, local, bot.id);
+        }
+        return { restored: "merged", switches: Object.fromEntries(there.body.automations.map(entry => [entry.key, entry.on === true])) };
+      } finally { await session.close().catch(() => {}); }
+    },
     /** `restored`: this computer's restore of My Cloud's backup, ready once the app opens again; `switches`: what was on
      * there. `later`: My Cloud is still starting or not held yet, or this computer's bots are busy. `deleted`: there is
      * nothing left to bring. */
