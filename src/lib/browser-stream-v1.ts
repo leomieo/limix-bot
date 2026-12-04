@@ -211,13 +211,13 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     }
     retry = setTimeout(connect, delay);
   };
-  /** A 404 for this view's input: the server closed the view, so input must go to a new one rather than halt here. */
-  const viewGone = (cause: unknown, sentTo: string) => {
-    if ((cause as { status?: unknown } | null)?.status !== 404 || !source || !sentTo || viewerId !== sentTo) return false;
+  const reconnectAfterInput = (cause: unknown, sentTo: string) => {
+    const status = (cause as { status?: unknown } | null)?.status;
+    if ((status !== 404 && status !== 408) || !source || !sentTo || viewerId !== sentTo) return false;
     dropped(source, true);
     return true;
   };
-  const postTo = (body: Body, sentTo: string) => post(body, sentTo).catch((cause: unknown) => { viewGone(cause, sentTo); throw cause; });
+  const postTo = (body: Body, sentTo: string) => post(body, sentTo).catch((cause: unknown) => { reconnectAfterInput(cause, sentTo); throw cause; });
   const notice = (message: string) => events.onMessage?.({ type: "notice", message });
   /** A reply's notice: input the page did not take, which needs no reconnect. */
   const noticed = (reply: unknown) => {

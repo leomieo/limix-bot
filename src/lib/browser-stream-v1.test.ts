@@ -434,12 +434,12 @@ describe("a v1 live view whose stream dropped", () => {
     client.stop();
   });
 
-  it("reconnects when the server no longer has the view its input went to", async () => {
+  it.each([404, 408])("resumes the view without replaying input after HTTP %i", async (status) => {
     const { client, post, handlers } = open();
     const source = latest();
     source.emit("ready", { viewerId: "gone-viewer" });
     source.emit("control", { held: true, owned: true, controlling: true });
-    post.mockRejectedValueOnce(Object.assign(new Error("This browser view is no longer available. Reopen the browser panel."), { status: 404 }));
+    post.mockRejectedValueOnce(Object.assign(new Error("This browser view is no longer available. Reopen the browser panel."), { status }));
     client.transport.send({ type: "mouse", action: "down", x: 4, y: 5, button: "left", buttons: 1, clickCount: 1, modifiers: 0 });
     await vi.advanceTimersByTimeAsync(0);
     expect(source.close).toHaveBeenCalledOnce();

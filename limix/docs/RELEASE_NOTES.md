@@ -1,3 +1,13 @@
+Limix Bot 0.3.157
+
+## Tiếng Việt
+
+- Khi thao tác trong trình duyệt phản hồi chậm, Limix Bot kết nối lại với tab đang mở. Phím Enter đã gửi sẽ không bị nhấn lại, giúp tránh gửi biểu mẫu hai lần.
+
+## English
+
+- When browser input is slow to respond, Limix Bot reconnects to the open tab. It avoids repeating Enter so a form is not submitted twice.
+
 Limix Bot 0.3.156
 
 ## Tiếng Việt

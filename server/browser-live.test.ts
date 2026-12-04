@@ -694,25 +694,24 @@ describe("authenticated browser viewer relay", () => {
     await a.action({ type: "release" });
     await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("Restart");
   });
-  it("restarts the browser for the person when a discrete key press is not confirmed, keeping its profile, and hides raw failures", async () => {
+  it("releases a refused Enter without replaying it or closing the tab", async () => {
     runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
     const a = await open(); await a.action({ type: "take" });
-    nativeInput.mockImplementationOnce(async () => Response.json({ success: false, error: "password=private" }));
-    const failure = await a.action({ type: "input_keyboard", eventType: "keyDown", key: "Enter" }).catch((error: Error) => error);
-    expect(failure).toMatchObject({ message: "The page stopped responding, so the browser was restarted. Your sign-ins are kept; open the page again." });
-    expect(String(failure)).not.toContain("private");
-    expect(JSON.parse(nativeInput.mock.calls[0]![1].body)).toEqual({ action: "press", key: "Enter" });
-    expect(nativeClose).toHaveBeenCalledOnce();
-    expect(a.res.events("error").at(-1)).toMatchObject({ retryable: true, message: expect.stringContaining("restarted") });
-    expect(a.res.writableEnded).toBe(true);
-    await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
-  });
-  it("points an interrupted browser it could not restart at Restart browser…, never at a take-control button", async () => {
-    runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
-    const a = await open(); await a.action({ type: "take" });
-    nativeClose.mockResolvedValue(false);
     nativeInput.mockImplementationOnce(async () => Response.json({ success: false }));
+    await expect(a.action({ type: "input_keyboard", eventType: "keyDown", key: "Enter" })).rejects.toMatchObject({ settled: true });
+    expect(nativeInput.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+      { action: "press", key: "Enter" }, { action: "input_keyboard", type: "keyUp", key: "Enter" },
+    ]);
+    expect(nativeClose).not.toHaveBeenCalled();
+    expect(a.res.writableEnded).toBe(false);
+    await expect(a.action({ type: "input_keyboard", eventType: "char", text: "a" })).resolves.toEqual({ ok: true });
+  });
+  it("preserves the page and requires explicit restart if key release cannot be confirmed", async () => {
+    runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
+    const a = await open(); await a.action({ type: "take" });
+    nativeInput.mockImplementationOnce(async () => Response.json({ success: false })).mockImplementationOnce(async () => Response.json({ success: false }));
     await expect(a.action({ type: "input_keyboard", eventType: "keyDown", key: "Enter" })).rejects.toThrow("could not confirm this input");
+    expect(nativeClose).not.toHaveBeenCalled();
     await expect(a.action({ type: "back" })).rejects.toThrow("Choose Restart browser… in the browser menu");
     await a.action({ type: "release" });
     await expect(a.action({ type: "take" })).rejects.toThrow("Choose Restart browser… in the browser menu");
@@ -753,12 +752,11 @@ describe("authenticated browser viewer relay", () => {
     await expect(a.action({ type: "input_keyboard", eventType: "keyUp", key: "a", code: "KeyA" })).resolves.toEqual({ ok: true });
     await a.action({ type: "release" });
     await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
-    // No answer to the read either: the browser is restarted for the person.
     await a.action({ type: "take" });
     nativeInput.mockImplementationOnce(async () => { throw new Error("relay timed out"); }).mockImplementationOnce(async () => { throw new Error("relay timed out"); });
-    await expect(a.action({ type: "input_keyboard", eventType: "char", text: "x" })).rejects.toThrow("so the browser was restarted");
-    expect(nativeClose).toHaveBeenCalledOnce();
-    expect(runtime.interrupted("profile-a")).toBe(false);
+    await expect(a.action({ type: "input_keyboard", eventType: "char", text: "x" })).rejects.toThrow("could not confirm this input");
+    expect(nativeClose).not.toHaveBeenCalled();
+    expect(runtime.interrupted("profile-a")).toBe(true);
   });
   describe("the page's own dialogs", () => {
     const URL = "ws://127.0.0.1:9222/devtools/browser/abc-123";
