@@ -83,7 +83,8 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
       // Pin the fleet's other defaults so this never probes an installed CLI.
-      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+      ...Object.fromEntries(["cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+      codex: { driver: "codex", config: { cli: join(SERVER_DIR, "testing", "fake-codex-login-cli.ts") } },
       claude: { driver: "claudeAgent", displayName: "Claude", config: { cli } },
     },
   }));
@@ -106,7 +107,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "web"),
       OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`,
+      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`, OMB_DEVICE_AUTH_FIXTURE: "1",
       ...gateway,
       ...included,
     },
@@ -205,6 +206,31 @@ async function mintBrowserSignIn(owner = "ada@example.test"): Promise<string> {
 }
 const browserRequest = (body: Record<string, unknown>, cookie?: string) => fetch(`${base}/api/auth/pair`, { method: "POST", headers: {
   host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https", "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+
+it("refuses local ChatGPT plan accounts on My Cloud while supporting Codex device sign-in", async () => {
+  const list = await api("GET", "/api/instances");
+  expect(list.body.instances.find((instance: { instanceId: string }) => instance.instanceId === "chatgpt")).toMatchObject({
+    snapshot: { chatgptPlan: true, state: "unavailable" },
+  });
+  for (const [path, body] of [
+    ["/api/instances/chatgpt-accounts", { displayName: "Cloud plan" }],
+    ["/api/instances/chatgpt/auth/start", {}],
+  ] as const) {
+    const refused = await api("POST", path, { body });
+    expect(refused.status).toBe(403);
+    expect(refused.body.errorKey).toBe("serverError.chatgptPlan.localOnly");
+    expect(refused.body).not.toHaveProperty("auth");
+  }
+  expect(readFileSync(join(home, ".openmausbot", "config.json"), "utf8")).not.toContain("Cloud plan");
+  const started = await api("POST", "/api/instances/codex/auth/start", { body: {} });
+  expect(started.status).toBe(200);
+  expect(started.body.auth).toMatchObject({ phase: "waiting", userCode: "TEST-12345" });
+  writeFileSync(join(home, ".omb-fake-codex-login-approved"), "approve fixture");
+  await expect.poll(async () => {
+    const status = await api("GET", `/api/instances/codex/auth/status?flowId=${encodeURIComponent(started.body.auth.flowId)}`);
+    return status.body.auth?.phase;
+  }, { timeout: 5_000 }).toBe("succeeded");
+});
 
 it("signs a browser in from the Cloud page's \"Use in your browser\" into an owner's session, once, and never logs it", async () => {
   const credential = await mintBrowserSignIn();
