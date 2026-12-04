@@ -1,3 +1,14 @@
+Limix Bot 0.3.159
+
+## Tiếng Việt
+
+- Limix Bot Cloud hỗ trợ thêm nhiều tài khoản ChatGPT trong Cài đặt → AI → Codex. Mỗi tài khoản có tên riêng và đăng nhập bằng mã thiết bị.
+
+## English
+
+- Limix Bot Cloud supports adding multiple ChatGPT accounts in Settings → AI → Codex. Give each account a name and sign in with its own device code.
+
+
 Limix Bot 0.3.158
 
 ## Tiếng Việt
