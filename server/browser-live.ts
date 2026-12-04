@@ -25,7 +25,6 @@ const BUSY_RETRY_MS = [1_000, 2_000, 5_000];
 const BUSY_LIMIT_MS = 10 * 60_000;
 // agent-browser's native press resolver supplies the virtual key codes and Enter/Tab text its raw input_keyboard relay omits.
 const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
-const restartedNote = (keepsSignIns: boolean) => `The page stopped responding, so the browser was restarted. ${keepsSignIns ? "Your sign-ins are kept; open" : "It is a temporary browser, so its sign-ins are gone; open"} the page again.`;
 const INPUT_RELAY = { timeoutMs: 30_000, maxBytes: 65_536 };
 /** Frames a view may have on its way without acknowledging them: over a slow link one acknowledgement round trip per frame
  * held a Cloud's panel to a few frames a second. */
@@ -74,7 +73,7 @@ class BrowserUnresponsiveError extends BrowserLiveError {
 /** A person's input or command went unanswered, but the engine answered a read queued behind it, so it has ended. */
 export class BrowserSlowActionError extends BrowserLiveError {
   readonly settled = true;
-  constructor() { super("The browser was slow to take that. Check the page before you repeat it.", 409); this.name = "BrowserSlowActionError"; }
+  constructor() { super("The browser was slow to take that. Check the page before you repeat it.", 408); this.name = "BrowserSlowActionError"; }
 }
 
 /** The browser answered that it did not take an input, which therefore had no effect. */
@@ -726,6 +725,10 @@ export class BrowserLive {
       return send().catch(() => false);
     }
     // A press is a key-down and key-up in one command: refused, its key may still be down.
+    if (command.action === "press" && DISCRETE_KEYS.has(String(command.key))) {
+      const released = await relay(port, { action: "input_keyboard", type: "keyUp", key: command.key }, INPUT_RELAY).catch(() => null);
+      if (released?.success) throw new BrowserSlowActionError();
+    }
     if (releases || command.action === "press") return false;
     throw new BrowserInputRefusedError();
   }
@@ -754,23 +757,6 @@ export class BrowserLive {
     if (!entry?.views.delete(viewer.id) || entry.views.size) return;
     entry.watch.close();
     this.dialogs.delete(viewer.session);
-  }
-
-  /** The person's browser stopped answering an input: restarted for them, on the same profile, and every view reconnects. */
-  private async restartUnresponsive(viewer: Viewer): Promise<boolean> {
-    if (viewer.restarting) return false;
-    viewer.restarting = true;
-    try {
-      await this.runtime.restart(viewer.session, viewer.person, async () => {
-        const env = browserRuntimeEnv({ ...viewer.spec.env, AGENT_BROWSER_SESSION: viewer.session });
-        if (!await closeBrowserSession(viewer.spec.command, env)) throw new Error("browser close failed");
-      });
-      const note = { type: "error", retryable: true, message: restartedNote(viewer.spec.env?.AGENT_BROWSER_RESTORE_SAVE !== "never") };
-      for (const other of this.viewers.values()) if (other.session === viewer.session) this.send(other, note);
-      this.closeForSession(viewer.session);
-      return true;
-    } catch { return false; }
-    finally { viewer.restarting = false; if (viewer.closed) this.runtime.release(viewer.session, viewer.person); this.control(viewer.session); }
   }
 
   /** The daemon runs one command per session at a time, so an answer to a read sent after an unanswered command proves it ended. */
@@ -959,9 +945,6 @@ export class BrowserLive {
       });
       return refused ? { ok: true, notice: INPUT_REFUSED } : { ok: true };
     } catch (error) {
-      if (error instanceof BrowserInputUnconfirmedError && viewer.pendingActions === 1 && await this.restartUnresponsive(viewer)) {
-        throw new BrowserLiveError(restartedNote(viewer.spec.env?.AGENT_BROWSER_RESTORE_SAVE !== "never"), 503);
-      }
       throw error instanceof BrowserLiveError ? error : this.refusal(viewer, "Browser control changed. Try again.");
     }
     finally {
