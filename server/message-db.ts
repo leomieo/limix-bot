@@ -682,6 +682,25 @@ export function threadsReferencing(fragment: string): string[] {
   return rows.map((row) => row.thread_id);
 }
 
+export function appliedTeamRoomSetups(): Array<{ roomId: string; proposerId: string; memberIds: string[] }> {
+  const rows = db().prepare(`
+    SELECT json_extract(json, '$.card.teamSetupRequest.botId') AS proposerId,
+           json_extract(json, '$.card.teamSetupRequest.result.room.id') AS roomId,
+           json_extract(json, '$.card.teamSetupRequest.room.botIds') AS members
+    FROM messages
+    WHERE ${WORK_KINDS} AND kind = 'options' AND role = 'bot'
+      AND json_extract(json, '$.card.tool') = 'set_up_team'
+      AND json_extract(json, '$.card.answered') = 'allow' AND coalesce(json_extract(json, '$.card.undone'), 0) = 0
+      AND json_extract(json, '$.card.teamSetupRequest.threadId') = thread_id
+      AND json_extract(json, '$.card.teamSetupRequest.requestId') = json_extract(json, '$.card.requestId')
+      AND json_extract(json, '$.card.teamSetupRequest.result.state') = 'applied'
+      AND json_type(json, '$.card.teamSetupRequest.result.room.id') = 'text'
+      AND json_type(json, '$.card.teamSetupRequest.room.botIds') = 'array'
+    GROUP BY roomId HAVING count(*) = 1
+  `).all() as Array<{ roomId: string; proposerId: string; members: string }>;
+  return rows.map(({ members, ...row }) => ({ ...row, memberIds: JSON.parse(members) }));
+}
+
 export function searchMessages(query: string, limit = 40, threadId?: string): SearchHit[] {
   return searchMessagesInDatabase(db(), query, limit, threadId);
 }

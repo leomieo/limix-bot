@@ -7,6 +7,7 @@ import { parseToolScope, toolScopeWidens } from "../shared/tool-scope.ts"; impor
 import { reorderInPlace } from "../shared/bot-order.ts"; import { trimOutboundPolicy } from "../shared/outbound.ts";
 import { botOwner, chiefConflict, chiefScope, ownerEmail } from "../shared/bot-owner.ts"; import { reshowWhenMoved } from "../shared/default-bot.ts";
 import { ensureSections, readSections, changeEmptySection } from "./section-context.ts";
+import { commonRoomSection } from "./room-section.ts";
 import type { TeamComputers } from "./team-computers.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
@@ -190,6 +191,7 @@ const BOTS_FILE = join(DATA_DIR, "bots.json");
 const GROUPS_FILE = join(DATA_DIR, "groups.json");
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
+const TEAM_ROOM_SECTIONS_FILLED = join(DATA_DIR, "team-room-sections-filled");
 
 /** Owner-only (0600): the registries hold souls, project paths and per-bot settings. Best effort; Windows has no POSIX mode bits. */
 function tightenRegistryFile(file: string): void {
@@ -319,8 +321,9 @@ export class Store {
     } catch {
       this.bots = [];
     }
+    let groupsLoaded = false;
     try {
-      const text = readFileSync(GROUPS_FILE, "utf8"); this.groups = JSON.parse(text); this.groupsFile.loaded(text);
+      const text = readFileSync(GROUPS_FILE, "utf8"); this.groups = JSON.parse(text); this.groupsFile.loaded(text); groupsLoaded = Array.isArray(this.groups);
     } catch {
       this.groups = [];
     }
@@ -576,6 +579,9 @@ export class Store {
       const legacyFile = messagesFile(threadId);
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
+    if (!existsSync(TEAM_ROOM_SECTIONS_FILLED) && (botsLoaded || !existsSync(BOTS_FILE)) && (groupsLoaded || !existsSync(GROUPS_FILE))) {
+      this.fillTeamRoomSections();
+    }
     // After the transcript migration, so each stamp sees its thread's newest message.
     this.repairThreadUpdatedAts();
     if (fillAskedAts) this.fillTaskAskedAts();
@@ -629,6 +635,27 @@ export class Store {
     }
     if (asked.size) this.saveBots();
     writeFileAtomic(ASKED_AT_FILLED, "Threads from before askedAt have it from the lines people wrote there.\n", { mode: 0o600 });
+  }
+
+  private fillTeamRoomSections(): void {
+    const rooms = new Map(this.groups.filter((room) => !room.dm && !room.section).map((room) => [room.id, room]));
+    if (rooms.size) {
+      const bots = new Map(this.bots.map((bot) => [bot.id, bot]));
+      let changed = false;
+      for (const { roomId, proposerId, memberIds } of mdb.appliedTeamRoomSetups()) {
+        const room = rooms.get(roomId);
+        if (!room || !bots.has(proposerId)) continue;
+        const roster = new Set([proposerId, ...memberIds]);
+        if (roster.size !== memberIds.length + 1 || roster.size !== room.memberIds.length || !room.memberIds.every((id) => roster.has(id))) continue;
+        const section = commonRoomSection(memberIds.map((id) => bots.get(id) ?? {}));
+        if (section) {
+          room.section = section;
+          changed = true;
+        }
+      }
+      if (changed) this.saveGroups();
+    }
+    writeFileAtomic(TEAM_ROOM_SECTIONS_FILLED, "Applied team setup rooms checked.\n", { mode: 0o600 });
   }
 
   private openerIdentity(openedBy: TaskOpenedBy): string {

@@ -15,7 +15,7 @@ ICONS = {
     "icon.icns": ("build/icon.icns",),
 }
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
-CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection")
+CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections")
 
 
 def apply_layer(source, edits, label):
