@@ -1,6 +1,6 @@
 // The full server as a Cloud home over its real HTTP boundary, still sent the OMB_HOSTED_* settings an Admin from before
 // Cloud Pro dropped included AI. Disposable home; no network; a synthetic Claude CLI.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -107,7 +107,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "web"),
       OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`, OMB_DEVICE_AUTH_FIXTURE: "1",
+      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`, OMB_DEVICE_AUTH_FIXTURE: "1", OMB_DEVICE_AUTH_ACCOUNT_FIXTURE: "1",
       ...gateway,
       ...included,
     },
@@ -230,6 +230,26 @@ it("refuses local ChatGPT plan accounts on My Cloud while supporting Codex devic
     const status = await api("GET", `/api/instances/codex/auth/status?flowId=${encodeURIComponent(started.body.auth.flowId)}`);
     return status.body.auth?.phase;
   }, { timeout: 5_000 }).toBe("succeeded");
+});
+
+it("authorizes two named Cloud Codex accounts independently", async () => {
+  const accounts = [];
+  for (const name of ["Cloud A", "Cloud B"]) {
+    const created = await api("POST", "/api/instances/codex-accounts", { body: { displayName: name } });
+    expect(created.status, JSON.stringify(created.body.error)).toBe(201);
+    const id = created.body.instanceId as string;
+    const started = await api("POST", `/api/instances/${id}/auth/start`, { body: {} });
+    expect(started.body.auth).toMatchObject({ phase: "waiting", userCode: "TEST-12345" });
+    accounts.push({
+      directory: join(home, ".openmausbot", "providers", "codex-accounts", createHash("sha256").update(id).digest("hex")),
+      status: `/api/instances/${id}/auth/status?flowId=${started.body.auth.flowId}`,
+    });
+  }
+  for (const account of accounts) {
+    expect((await api("GET", account.status)).body.auth.phase).toBe("waiting");
+    writeFileSync(join(account.directory, ".omb-fake-codex-login-approved"), "approve fixture");
+    await expect.poll(async () => (await api("GET", account.status)).body.auth.phase).toBe("succeeded");
+  }
 });
 
 it("signs a browser in from the Cloud page's \"Use in your browser\" into an owner's session, once, and never logs it", async () => {

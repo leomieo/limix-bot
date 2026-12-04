@@ -139,6 +139,12 @@ describe("Settings → Engines → setup cards", () => {
     const unsupported = renderToStaticMarkup(createElement(EnginesSettings));
     expect(unsupported).not.toContain("Add another Claude account");
     expect(unsupported).not.toContain("Add another ChatGPT account");
+    fixture.config = { cloudHome: true };
+    try {
+      expect(renderToStaticMarkup(createElement(EnginesSettings))).toContain("Add another ChatGPT account");
+    } finally {
+      fixture.config = undefined;
+    }
     expect(unsupported).toContain("Not supported on this server");
     expect(unsupported).not.toMatch(/<button[^>]*>Sign in<\/button>/);
   });

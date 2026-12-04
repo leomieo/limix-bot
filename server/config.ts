@@ -3,6 +3,7 @@ import { readFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { dataHome } from "./data-dir.ts";
 import { signInFromEnv } from "./sign-in-env.ts";
 export { signInFromEnv };
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -1192,6 +1193,9 @@ export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
     const ownsRouting = instanceOwnsRouting(cfg, entry, routingDefaults);
     if (!ownsRouting) {
       for (const [key, value] of injectedEnvironment(cfg, id, entry.driver)) environment[key] = value;
+    }
+    if (entry.driver === "codex" && (entry.config as { authMode?: unknown } | undefined)?.authMode === "device-account") {
+      environment.CODEX_HOME = join(DATA_DIR, "providers", "codex-accounts", createHash("sha256").update(id).digest("hex"));
     }
     entry.environment = environment;
     if (entry.driver === "groq" && cfg.groq?.url && !ownsRouting) {

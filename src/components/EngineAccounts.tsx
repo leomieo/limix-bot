@@ -327,6 +327,8 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
     instance.snapshot.chatgptPlan && instance.snapshot.authenticationUnavailableReason));
   const cloudCodex = accounts.find((instance) => instance.authentication?.method === "device-code"
     && !instance.snapshot.authenticationUnavailableReason && instance.snapshot.state === "available");
+  const addCloudAccount = group === "chatgpt" && state.config?.cloudHome === true;
+  const showWorkspaceNote = group === "chatgpt" && !addCloudAccount;
   const noteId = useId();
   return (
     <EngineCard instance={primary} summary={summaryFor(group, accounts)} bare={bare}>
@@ -351,10 +353,10 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
                 onSignInDone={() => setSigningIn((current) => current === instance.instanceId ? null : current)} />
             ))}
           </ul>
-          {!primary.snapshot.authenticationUnavailableReason && !planBlocked && <>
-            <AddAccount label={t(COPY[group].add)} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"}
-              describedBy={group === "chatgpt" ? noteId : undefined} onAdded={setSigningIn} />
-            {group === "chatgpt" && <p id={noteId} className="px-2 text-[12px] leading-relaxed text-ink-secondary">{t("accounts.addChatgptWorkspaceNote")}</p>}
+          {(addCloudAccount || (!primary.snapshot.authenticationUnavailableReason && !planBlocked)) && <>
+            <AddAccount label={t(COPY[group].add)} endpoint={`/api/instances/${addCloudAccount ? "codex" : group}-accounts`} folder={group === "claude"}
+              describedBy={showWorkspaceNote ? noteId : undefined} onAdded={setSigningIn} />
+            {showWorkspaceNote && <p id={noteId} className="px-2 text-[12px] leading-relaxed text-ink-secondary">{t("accounts.addChatgptWorkspaceNote")}</p>}
           </>}
         </div>
       )}

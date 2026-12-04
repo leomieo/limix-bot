@@ -79,20 +79,20 @@ const DRIVER_KIND = "codex";
 export interface CodexConfig {
   cli: string;
   fullAuto: boolean;
-  authMode?: "chatgpt-plan";
+  authMode?: "chatgpt-plan" | "device-account";
   managed?: CodexEndpointConfig;
   endpoint?: CodexEndpointConfig;
 }
 
 function decodeConfig(raw: unknown): CodexConfig {
   const o = (raw ?? {}) as Record<string, unknown>;
-  if (o.authMode !== undefined && o.authMode !== "chatgpt-plan") throw new Error("Unknown Codex sign-in mode.");
+  if (o.authMode !== undefined && o.authMode !== "chatgpt-plan" && o.authMode !== "device-account") throw new Error("Unknown Codex sign-in mode.");
   if (o.authMode && o.managed) throw new Error("ChatGPT plan and Company billing cannot be combined.");
   if (o.endpoint && (o.authMode || o.managed)) throw new Error("Direct API, ChatGPT plan and Company billing cannot be combined.");
   return {
     cli: typeof o.cli === "string" ? o.cli : "codex",
     fullAuto: o.fullAuto === true,
-    ...(o.authMode === "chatgpt-plan" ? { authMode: "chatgpt-plan" as const } : {}),
+    ...(o.authMode ? { authMode: o.authMode } : {}),
     ...(o.endpoint ? { endpoint: decodeRoutedCodexConfig(o.endpoint as object, "Direct API") } : {}),
     ...(o.managed && typeof o.managed === "object" ? { managed: decodeRoutedCodexConfig(o.managed) } : {}),
   };
@@ -359,6 +359,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       if (plan) env.CODEX_HOME = join(planDirectory, "codex");
       return env;
     };
+    if (config.authMode === "device-account") {
+      if (!input.environment.CODEX_HOME) throw new Error("Missing account directory for Codex device sign-in.");
+      mkdirSync(input.environment.CODEX_HOME, { recursive: true, mode: 0o700 });
+    }
     const catalogEnv = childEnv();
     const planAuth = plan ? new ChatGptPlanAuthController({ directory: planDirectory }) : null;
     const planRenewal = planTokenRenewal(() => readCliVersion(catalogEnv));

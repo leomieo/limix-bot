@@ -8,8 +8,9 @@ if (process.env.OMB_DEVICE_AUTH_FIXTURE !== "1" || !home || !isAbsolute(home)) {
   process.stderr.write("This fake CLI requires OMB_DEVICE_AUTH_FIXTURE=1 and an isolated HOME.\n");
   process.exit(2);
 }
-const authenticated = join(home, ".omb-fake-codex-authenticated");
-const approved = join(home, ".omb-fake-codex-login-approved");
+const accountHome = process.env.OMB_DEVICE_AUTH_ACCOUNT_FIXTURE === "1" ? process.env.CODEX_HOME || home : home;
+const authenticated = join(accountHome, ".omb-fake-codex-authenticated");
+const approved = join(accountHome, ".omb-fake-codex-login-approved");
 const args = process.argv.slice(2).join(" ");
 
 if (args === "--version") {
@@ -19,7 +20,7 @@ if (args === "--version") {
   process.stderr.write(signedIn ? "Logged in using ChatGPT\n" : "Not logged in\n");
   process.exitCode = signedIn ? 0 : 1;
 } else if (args === "login --device-auth") {
-  writeFileSync(join(home, ".omb-fake-codex-device.pid"), String(process.pid), { mode: 0o600 });
+  writeFileSync(join(accountHome, ".omb-fake-codex-device.pid"), String(process.pid), { mode: 0o600 });
   process.stderr.write("Offline OMB verification fixture — do not enter this code at OpenAI.\n");
   process.stderr.write("https://auth.openai.com/codex/device\nTEST-12345\n");
   const timer = setInterval(() => {

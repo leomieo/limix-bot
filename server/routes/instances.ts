@@ -173,8 +173,10 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       } finally { providerConfigBusy.set(false); }
     }
 
-    if (method === "POST" && path === "/api/instances/chatgpt-accounts") {
-      if (!canStartLocalChatGptPlan(req)) return json(res, 403, userError("serverError.chatgptPlan.localOnly"));
+    const cloudDeviceAccount = path === "/api/instances/codex-accounts";
+    if (method === "POST" && (cloudDeviceAccount || path === "/api/instances/chatgpt-accounts")) {
+      if (cloudDeviceAccount && (!cloudHomeConfigured() || !ownerOrAdmin(auth))) return json(res, 403, { error: "Only a Cloud administrator can add a Codex account here." });
+      if (!cloudDeviceAccount && !canStartLocalChatGptPlan(req)) return json(res, 403, userError("serverError.chatgptPlan.localOnly"));
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
       const parsed = createClaudeAccountSchema.pick({ displayName: true }).safeParse(await readBody(req, 8192));
       if (!parsed.success) return json(res, 400, { error: "Enter an account name (up to 80 characters)." });
@@ -184,10 +186,11 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         const instances = persistableInstanceConfigs(cfg);
         const instanceId = `chatgpt-${randomUUID()}`;
         // Reuse the selected executable, never another account's environment.
-        const cli = (instances.chatgpt?.config as { cli?: unknown } | undefined)?.cli
+        const source = cloudDeviceAccount ? instances.codex : instances.chatgpt;
+        const cli = (source?.config as { cli?: unknown } | undefined)?.cli
           ?? (instances.codex?.config as { cli?: unknown } | undefined)?.cli;
         instances[instanceId] = { driver: "codex", displayName: parsed.data.displayName,
-          config: { authMode: "chatgpt-plan", ...(typeof cli === "string" && cli ? { cli } : {}) } };
+          config: { authMode: cloudDeviceAccount ? "device-account" : "chatgpt-plan", ...(typeof cli === "string" && cli ? { cli } : {}) } };
         await persistProviderInstance(instanceId, instances);
         return json(res, 201, { instanceId, instances: await describeInstances() });
       } finally { providerConfigBusy.set(false); }
