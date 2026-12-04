@@ -1,3 +1,13 @@
+Limix Bot 0.3.158
+
+## Tiếng Việt
+
+- Phòng chat của nhóm xuất hiện ngay dưới tên nhóm trong thanh bên. Khi mở bản cập nhật, Limix Bot cũng xếp lại các phòng cũ chưa được gán nhóm nếu danh sách thành viên khớp với lần thiết lập đã duyệt. Lịch sử trò chuyện được giữ nguyên.
+
+## English
+
+- Team chat rooms now appear under their team's name in the sidebar. On startup, Limix Bot also files previously unassigned rooms whose members match their approved team setup. Conversation history is preserved.
+
 Limix Bot 0.3.157
 
 ## Tiếng Việt
