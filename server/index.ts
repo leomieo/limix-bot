@@ -84,6 +84,7 @@ import { createImageSettingsRoutes } from "./routes/image-settings.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback } from "./quick-model-fallback.ts"; import { COMPUTER_JOURNAL_PATH, createSavedSteps, personRequest, savedStepsEnabled } from "./saved-steps/saved-steps.ts";
 import { groupTurnCwd } from "./room-cwd.ts";
+import { commonRoomSection } from "./room-section.ts";
 import { RoomTurnDeadline, RoomTurnStallRegistry, effectiveRoomTurnTimeoutMinutes, parseConversationTurnTimeout, roomTurnTimeoutMessage } from "./room-turn-timeout.ts";
 import { roomTurnEnd, type RoomClaimEnd } from "./room-turn-end.ts";
 import { applyHoldDirective, classifyHoldDirective, heldMemberLine, rememberHeldMessage, stopWordPlacement } from "./room-holds.ts";
@@ -3691,7 +3692,9 @@ function createChannel(value: unknown): GroupRecord {
   if (name.length > 100) throw Object.assign(new Error("channel name must be at most 100 characters"), { status: 400 });
   if (!fitsOnOneLine(name)) throw Object.assign(Object.assign(new Error("room name must fit on one line"), userErrorFields(userError("serverError.room.nameOneLine"))), { status: 400 });
   let section: string | undefined;
-  if (body.section !== undefined && body.section !== null) {
+  if (body.section === undefined) {
+    section = commonRoomSection(memberIds.map((id) => store.bot(id)!));
+  } else if (body.section !== null) {
     if (typeof body.section !== "string") throw Object.assign(new Error("context must be a string"), { status: 400 });
     section = body.section.trim() || undefined;
     if (section && section.length > 60) {
@@ -9427,7 +9430,8 @@ const chiefTemplates = createChiefTemplates(); const teamSetupRequests = new Tea
   createRoom: (request, botIds) => {
     const chief = store.bot(request.botId);
     if (!chief || chief.hidden) throw new TeamSetupError("The assistant that proposed this group chat is no longer active", 409);
-    const group = createChannel({ name: redactSecretsInText(request.room!.name), memberIds: [...new Set([chief.id, ...botIds])], section: chief.section,
+    const section = commonRoomSection(botIds.map((id) => store.bot(id)!)) ?? chief.section;
+    const group = createChannel({ name: redactSecretsInText(request.room!.name), memberIds: [...new Set([chief.id, ...botIds])], section,
       setup: { bulletin: "", defaultResponder: deciderReady(cfg, "roomRouting") ? { kind: "auto", fallbackBotId: chief.id } : { kind: "member", botId: chief.id } } });
     broadcast({ kind: "group", group: publicGroupState(group) });
     return { id: group.id, name: group.name };

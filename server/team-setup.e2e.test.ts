@@ -70,13 +70,13 @@ it("the assistant proposes custom and ready-made bots with an optional group cha
     const reviewed = await api("POST", "/api/internal/team-setup-requests", {
       plan: { reason: "Choose the customer-care template", operations: [{ action: "create", key: "care", template: "builtin:industry-customer-care" }] },
     }, 400, token);
-    expect(reviewed.error).toContain("Siêu bot CSKH");
+    expect(reviewed.error).toContain(`Mở Thư viện bot → ${industry.templates[0].name} → Dùng mẫu`);
     expect(new Set((await state()).map((bot: { id: string }) => bot.id))).toEqual(initialBotIds);
     expect(await api("POST", "/api/internal/create-bot", { name: "Direct", role: "Direct", instructions: "Skip the card." }, 201, token)).toMatchObject({ state: "pending", applied: false });
     await api("POST", "/api/internal/team-setup-requests", { plan: { reason: "x", operations: [{ action: "create", key: "Ghost", template: "no-such-bot" }] } }, 400, token);
-    const plan = { reason: "Writing and research help, as asked", operations: [
-      { action: "create", key: "Scout", template: "research" },
-      { action: "create", key: "Quill", fields: { name: "Quill", title: "Post writer", soul: "Draft short social posts in the person's voice.", modelSelection: selection(codex) } },
+    const plan = { reason: "Writing and research help, as asked", newTeams: ["Editorial"], operations: [
+      { action: "create", key: "Scout", template: "research", fields: { section: "Editorial" } },
+      { action: "create", key: "Quill", fields: { name: "Quill", section: "Editorial", title: "Post writer", soul: "Draft short social posts in the person's voice.", modelSelection: selection(codex) } },
     ], room: { name: "Content team" } };
     const proposed = await api("POST", "/api/internal/team-setup-requests", { plan }, 201, token);
     expect(proposed).toMatchObject({ state: "pending", applied: false });
@@ -94,7 +94,18 @@ it("the assistant proposes custom and ready-made bots with an optional group cha
     expect(bots.find((bot: any) => bot.name === "Scout")).toMatchObject({ title: "Researcher", modelSelection: selection(claude) });
     expect(bots.find((bot: any) => bot.name === "Quill")).toMatchObject({ modelSelection: selection(codex) });
     const room = (await groups()).find((group: any) => group.id === approved.result.room.id);
+    expect(room.section).toBe("Editorial");
     expect(new Set(room.memberIds)).toEqual(new Set([chief.id, ...bots.map((bot: any) => bot.id)]));
+    const memberIds = bots.map((bot: { id: string }) => bot.id);
+    const createRoom = async (members: string[], section?: string) =>
+      (await api("POST", "/api/groups", { name: "Daily sync", memberIds: members, section }, 201)).group;
+    const manual = await createRoom(memberIds);
+    expect(manual.section).toBe("Editorial");
+    expect((await createRoom([chief.id, ...memberIds])).section).toBeFalsy();
+    expect((await createRoom(memberIds, "Operations")).section).toBe("Operations");
+    expect((await createRoom(memberIds, "")).section).toBeFalsy();
+    await api("PATCH", `/api/groups/${manual.id}`, { section: "" });
+    expect((await groups()).find((group: { id: string }) => group.id === manual.id)?.section).toBeNull();
     await idle();
 
     // The reviewer may take the bots without the group chat.
