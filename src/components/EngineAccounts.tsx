@@ -225,7 +225,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
           </>
         )}
       </div>
-      {signingIn && (
+      {signingIn && !blocked && (
         <div className="pl-9">
           {group === "claude"
             ? <>
@@ -318,16 +318,31 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
 
 /** One card for a provider's accounts: who is signed in, one button for whoever is not, and one way to add another. */
 export function AccountsCard({ group, accounts, advanced, bare = false }: { group: AccountGroup; accounts: InstanceInfo[]; advanced?: ReactNode; bare?: boolean }) {
+  const { state } = useStore();
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const primary = accounts[0]!;
   const installed = accounts.some((instance) => instance.snapshot.state === "available");
   const policy = accounts.find((instance) => instance.policy)?.policy;
+  const planBlocked = group === "chatgpt" && (state.config?.cloudHome || accounts.some((instance) =>
+    instance.snapshot.chatgptPlan && instance.snapshot.authenticationUnavailableReason));
+  const cloudCodex = accounts.find((instance) => instance.authentication?.method === "device-code"
+    && !instance.snapshot.authenticationUnavailableReason && instance.snapshot.state === "available");
+  const addCloudAccount = group === "chatgpt" && state.config?.cloudHome === true;
+  const showWorkspaceNote = group === "chatgpt" && !addCloudAccount;
   const noteId = useId();
   return (
     <EngineCard instance={primary} summary={summaryFor(group, accounts)} bare={bare}>
       {policy && <p className="mb-3 text-[12px] leading-relaxed text-ink-secondary">
         <span className="font-medium text-ink">{t("policy.managedBy", { organization: policy.organizationName })}</span> · {policy.reason}
       </p>}
+      {planBlocked && cloudCodex && <div className="mb-3 space-y-2 px-2">
+        <p className="text-[12px] leading-relaxed text-ink-secondary">{t("accounts.chatgptPlanUseCodex")}</p>
+        {cloudCodex.snapshot.authenticated !== true && signingIn !== cloudCodex.instanceId &&
+          <button type="button" onClick={() => setSigningIn(cloudCodex.instanceId)}
+            className="rounded-lg bg-accent px-3 py-2 text-[13px] font-semibold text-white hover:brightness-110">
+            {t("engineSetup.device.start")}
+          </button>}
+      </div>}
       {!installed ? <EngineSetup instance={primary} unframed /> : (
         <div className="space-y-2">
           <ul data-accounts={group} className="divide-y divide-hairline/40 rounded-xl border border-hairline/50 bg-panel/40">
@@ -338,10 +353,10 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
                 onSignInDone={() => setSigningIn((current) => current === instance.instanceId ? null : current)} />
             ))}
           </ul>
-          {!primary.snapshot.authenticationUnavailableReason && <>
-            <AddAccount label={t(COPY[group].add)} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"}
-              describedBy={group === "chatgpt" ? noteId : undefined} onAdded={setSigningIn} />
-            {group === "chatgpt" && <p id={noteId} className="px-2 text-[12px] leading-relaxed text-ink-secondary">{t("accounts.addChatgptWorkspaceNote")}</p>}
+          {(addCloudAccount || (!primary.snapshot.authenticationUnavailableReason && !planBlocked)) && <>
+            <AddAccount label={t(COPY[group].add)} endpoint={`/api/instances/${addCloudAccount ? "codex" : group}-accounts`} folder={group === "claude"}
+              describedBy={showWorkspaceNote ? noteId : undefined} onAdded={setSigningIn} />
+            {showWorkspaceNote && <p id={noteId} className="px-2 text-[12px] leading-relaxed text-ink-secondary">{t("accounts.addChatgptWorkspaceNote")}</p>}
           </>}
         </div>
       )}

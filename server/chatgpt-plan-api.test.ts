@@ -148,17 +148,24 @@ describe("ChatGPT plan accounts over isolated HTTP", () => {
     }
   });
 
-  it("refuses proxied OAuth starts even for an authenticated admin", async () => {
+  it("refuses remote account creation and OAuth starts even for an authenticated admin", async () => {
     const owner = await admin("Proxy browser");
+    const saved = readFileSync(join(home, "config.json"), "utf8");
     for (const [header, value] of [
       ["x-forwarded-for", "198.51.100.21"], ["x-forwarded-proto", "https"],
       ["x-forwarded-host", "workspace.example.test"], ["forwarded", "for=198.51.100.21;proto=https"],
     ] as const) {
-      const refused = await api("POST", "/api/instances/chatgpt/auth/start", {}, { ...owner, [header]: value });
-      expect(refused.status).toBe(403);
-      expect(refused.body.error).toContain("computer running Limix Bot");
-      expect(refused.body).not.toHaveProperty("auth");
+      for (const [path, body] of [
+        ["/api/instances/chatgpt/auth/start", {}],
+        ["/api/instances/chatgpt-accounts", { displayName: "Remote plan" }],
+      ] as const) {
+        const refused = await api("POST", path, body, { ...owner, [header]: value });
+        expect(refused.status).toBe(403);
+        expect(refused.body.errorKey).toBe("serverError.chatgptPlan.localOnly");
+        expect(refused.body).not.toHaveProperty("auth");
+      }
     }
+    expect(readFileSync(join(home, "config.json"), "utf8")).toBe(saved);
   });
 
   it("renames and removes an added account, but never the built-in one", async () => {

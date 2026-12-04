@@ -40,6 +40,19 @@ describe("Settings → Engines → ChatGPT accounts", () => {
     expect(html).not.toContain("Check account");
   });
 
+  it("keeps Codex sign-in available when this workspace cannot add a ChatGPT plan", () => {
+    render(false);
+    fixture.instances.push({
+      instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", cliDefault: "codex",
+      snapshot: { state: "unavailable", authenticated: false, chatgptPlan: true, authenticationUnavailableReason: "Hosted sign-in requires approval" },
+      authentication: { method: "browser-pkce" }, models: { default: "", options: [] },
+    });
+    const html = renderToStaticMarkup(createElement(EnginesSettings));
+    expect(html).toContain("Connect your ChatGPT account to Codex on this Cloud.");
+    expect(html).not.toContain("Add another ChatGPT account");
+    expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(1);
+  });
+
   it("shows a signed-in account by its email and offers nothing to replace it", () => {
     const html = render(true, { email: "ada@example.test", signOut: true });
     expect(html).toContain('data-account-state="signedIn"');
@@ -126,6 +139,12 @@ describe("Settings → Engines → setup cards", () => {
     const unsupported = renderToStaticMarkup(createElement(EnginesSettings));
     expect(unsupported).not.toContain("Add another Claude account");
     expect(unsupported).not.toContain("Add another ChatGPT account");
+    fixture.config = { cloudHome: true };
+    try {
+      expect(renderToStaticMarkup(createElement(EnginesSettings))).toContain("Add another ChatGPT account");
+    } finally {
+      fixture.config = undefined;
+    }
     expect(unsupported).toContain("Not supported on this server");
     expect(unsupported).not.toMatch(/<button[^>]*>Sign in<\/button>/);
   });

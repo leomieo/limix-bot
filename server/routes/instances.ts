@@ -3,6 +3,7 @@ import { codexEndpointSchema, codexEndpointUpdateSchema, newCodexEndpoint, updat
 import { userError, userErrorFields } from "../user-errors.ts";
 import { modelManifest } from "../model-manifest/manifest.ts";
 import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import { providerIconError } from "../../shared/provider-icon.ts";
 import {
   assertSeparateClaudeAccount,
@@ -37,6 +38,8 @@ import { findCliCandidates, resetPathCache } from "../env-path.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { checkEngine, type EngineCheck } from "../engine-check.ts";
 import { HOSTED_PROVIDER_SETTINGS_ERROR } from "../hosted-models.ts";
+import { cloudHomeConfigured } from "../cloud-home.ts";
+import { hostedWorkspaceConfigured } from "../enterprise.ts";
 import type { ProviderAuthSessions } from "../provider-auth-sessions.ts";
 import { providerIconPatchSchema, withInstanceIcon } from "../provider-icon.ts";
 import { isLoopbackHost, isProxied, ownerOrAdmin } from "../request-auth.ts";
@@ -44,6 +47,11 @@ import type { SessionRegistry } from "../sessions.ts";
 import type { Store } from "../store.ts";
 import type { BusyFlag, ConfigStatus } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+
+function canStartLocalChatGptPlan(req: IncomingMessage): boolean {
+  return !cloudHomeConfigured() && !hostedWorkspaceConfigured()
+    && isLoopbackHost(req.headers.host) && req.socket.remoteAddress !== undefined && !isProxied(req);
+}
 
 export interface InstanceRouteDeps {
   store: Pick<Store, "bots" | "tasks">;
@@ -165,7 +173,10 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       } finally { providerConfigBusy.set(false); }
     }
 
-    if (method === "POST" && path === "/api/instances/chatgpt-accounts") {
+    const cloudDeviceAccount = path === "/api/instances/codex-accounts";
+    if (method === "POST" && (cloudDeviceAccount || path === "/api/instances/chatgpt-accounts")) {
+      if (cloudDeviceAccount && (!cloudHomeConfigured() || !ownerOrAdmin(auth))) return json(res, 403, { error: "Only a Cloud administrator can add a Codex account here." });
+      if (!cloudDeviceAccount && !canStartLocalChatGptPlan(req)) return json(res, 403, userError("serverError.chatgptPlan.localOnly"));
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
       const parsed = createClaudeAccountSchema.pick({ displayName: true }).safeParse(await readBody(req, 8192));
       if (!parsed.success) return json(res, 400, { error: "Enter an account name (up to 80 characters)." });
@@ -175,10 +186,11 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         const instances = persistableInstanceConfigs(cfg);
         const instanceId = `chatgpt-${randomUUID()}`;
         // Reuse the selected executable, never another account's environment.
-        const cli = (instances.chatgpt?.config as { cli?: unknown } | undefined)?.cli
+        const source = cloudDeviceAccount ? instances.codex : instances.chatgpt;
+        const cli = (source?.config as { cli?: unknown } | undefined)?.cli
           ?? (instances.codex?.config as { cli?: unknown } | undefined)?.cli;
         instances[instanceId] = { driver: "codex", displayName: parsed.data.displayName,
-          config: { authMode: "chatgpt-plan", ...(typeof cli === "string" && cli ? { cli } : {}) } };
+          config: { authMode: cloudDeviceAccount ? "device-account" : "chatgpt-plan", ...(typeof cli === "string" && cli ? { cli } : {}) } };
         await persistProviderInstance(instanceId, instances);
         return json(res, 201, { instanceId, instances: await describeInstances() });
       } finally { providerConfigBusy.set(false); }
@@ -366,9 +378,8 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         if (action === "auth/start") {
           const instance = registry.get(instanceId);
           if (!instance) return json(res, 404, { error: "unknown instance" });
-          // The official local OAuth callback terminates on this machine, not a phone or a remote browser.
-          if (instance.authenticationMethod === "browser-pkce" && (isProxied(req) || !isLoopbackHost(req.socket.remoteAddress))) {
-            return json(res, 403, { error: "Continue with ChatGPT on the computer running Limix Bot. Hosted Pro sign-in requires OpenAI's hosted-app approval." });
+          if (instance.authenticationMethod === "browser-pkce" && !canStartLocalChatGptPlan(req)) {
+            return json(res, 403, userError("serverError.chatgptPlan.localOnly"));
           }
           const started = await providerAuthSessions.start(instance, owner);
           if (started.phase === "succeeded") registry.forgetSnapshots();

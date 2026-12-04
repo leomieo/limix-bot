@@ -22,6 +22,7 @@ vi.mock("@/state/store", async (original) => ({
 vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
 const { DeviceSignIn } = await import("./DeviceSignIn");
 const { AddAccount } = await import("./EngineAccounts");
+const { ApiError } = await import("@/state/store");
 
 type Node = ReactElement<{ children?: ReactNode; onClick?: () => Promise<void> }>;
 function nodes(tree: ReactNode): Node[] {
@@ -65,6 +66,17 @@ it("starts only on request, opens the official page, and refreshes models after 
   expect(fixture.refreshModels).toHaveBeenCalledWith("chatgpt");
   expect(fixture.track.mock.calls).toEqual([["engine_signed_in", { engine: "codex", method: "browser" }]]);
   cleanup?.();
+});
+
+it("shows the local workspace instruction without retrying a refused hosted sign-in", async () => {
+  const message = "To connect a ChatGPT plan, open this computer’s local workspace in Limix Bot.";
+  fixture.api.mockRejectedValueOnce(new ApiError(message, 403, { errorKey: "serverError.chatgptPlan.localOnly" }));
+  click();
+  await flush();
+  const controls = render();
+  expect(controls.some((node) => node.type === "button")).toBe(false);
+  expect(controls.some((node) => node.props.children === message)).toBe(true);
+  expect(fixture.openExternal).not.toHaveBeenCalled();
 });
 
 it("cancels the same flow and never opens an untrusted authorization URL", async () => {

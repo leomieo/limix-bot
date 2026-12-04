@@ -163,6 +163,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
   const [busy, setBusy] = useState(autoStart);
   const started = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const base = `/api/instances/${encodeURIComponent(instanceId)}/auth`;
   const copy = DEVICE_SIGN_IN_COPY[provider];
   const failed = t(browserPkce ? "engineSetup.chatgpt.failed" : copy.failed);
@@ -220,6 +221,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
         if (link) await openExternalLink(link);
       }
     } catch (cause) {
+      if (browserPkce && cause instanceof ApiError && cause.body?.errorKey === "serverError.chatgptPlan.localOnly") setBlocked(true);
       setError(cause instanceof Error ? cause.message : failed);
     } finally { setBusy(false); }
   };
@@ -255,7 +257,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
         <button type="button" disabled={busy} onClick={() => void cancel()} className="w-full rounded-lg bg-control px-3 py-2 text-[12px] font-medium text-ink disabled:opacity-50">
           {busy ? t("engineSetup.device.cancelling") : t("engineSetup.device.cancel")}
         </button>
-      ) : auth?.phase !== "succeeded" && (
+      ) : auth?.phase !== "succeeded" && !blocked && (
         <button type="button" disabled={busy} onClick={() => void start()} className={browserPkce ? chatgptButton : "flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-semibold text-white hover:brightness-110 disabled:opacity-50"}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : browserPkce ? <CodexMark size={16} className="fill-current" /> : <LogIn size={14} />}
           {startLabel}
