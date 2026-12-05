@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { lstat, open, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { skipped, validWirePath, windowsProblem } from "./cloud-sync-rules.mjs";
@@ -66,9 +66,6 @@ export function cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, check
       return;
     }
     if (!stat.isFile() || stat.nlink !== 1) { state.skipped++; return; }
-    if (stat.size > fileLimit || state.bytes + stat.size > batchLimit || state.files.length >= 4096) {
-      throw new Error("This copy supports up to 64 MiB per file, 1 GiB total, and 4,096 files.");
-    }
     state.bytes += stat.size;
     state.files.push({ file, relative, size: stat.size, mtime: stat.mtimeMs });
   }
@@ -116,18 +113,56 @@ export function cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, check
       for (const file of picked.filePaths) await collect(file, kind === "directory" ? "" : basename(file).normalize("NFC"), collected);
       if (!collected.files.length) throw new Error("There are no files to copy.");
       const name = kind === "directory" ? basename(picked.filePaths[0]).normalize("NFC") : "Files";
-      const { id } = await request(base, { method: "POST", body: JSON.stringify({ source, folder, name }), headers: { "content-type": "application/json" } });
+      const { id, chunkBytes } = await request(base, { method: "POST", body: JSON.stringify({ source, folder, name }), headers: { "content-type": "application/json" } });
       const route = base + "/" + encodeURIComponent(id);
       try {
+        const chunked = Number.isSafeInteger(chunkBytes) && chunkBytes > 0 && chunkBytes <= 8 * 1024 ** 2;
+        if (!chunked && (collected.bytes > batchLimit || collected.files.length > 4096 || collected.files.some(item => item.size > fileLimit))) {
+          throw new Error("Update Limix Cloud to copy larger files or folders.");
+        }
         for (const item of collected.files) {
           assertAccount();
           const current = await lstat(item.file);
           if (!current.isFile() || current.nlink !== 1 || current.size !== item.size || current.mtimeMs !== item.mtime) {
             throw new Error("A file changed before it could be copied. Try again.");
           }
+          const upload = route + "?" + new URLSearchParams({ path: item.relative });
+          if (chunked) {
+            const file = await open(item.file, "r");
+            try {
+              const opened = await file.stat();
+              if (opened.ino !== current.ino || opened.dev !== current.dev || opened.size !== current.size || opened.mtimeMs !== current.mtimeMs) {
+                throw new Error("A file changed before it could be copied. Try again.");
+              }
+              const buffer = Buffer.alloc(Math.min(item.size, chunkBytes));
+              let offset = 0;
+              do {
+                const length = Math.min(item.size - offset, buffer.length);
+                const content = buffer.subarray(0, length);
+                let received = 0;
+                while (received < length) {
+                  const { bytesRead } = await file.read(content, received, length - received, offset + received);
+                  if (!bytesRead) throw new Error("A file changed before it could be copied. Try again.");
+                  received += bytesRead;
+                }
+                const result = await request(upload, {
+                  method: "PUT", body: content,
+                  headers: { "content-type": "application/octet-stream", "x-limix-file-size": String(length),
+                    "x-limix-file-offset": String(offset), "x-limix-file-total": String(item.size) },
+                });
+                offset += length;
+                if (offset < item.size && result?.nextOffset !== offset) throw new Error("Cloud did not confirm the uploaded segment.");
+              } while (offset < item.size);
+              const finished = await file.stat();
+              if (finished.size !== opened.size || finished.mtimeMs !== opened.mtimeMs) throw new Error("A file changed during the copy. Try again.");
+            } finally {
+              await file.close();
+            }
+            continue;
+          }
           const content = await readFile(item.file);
           if (content.length !== item.size) throw new Error("A file changed before it could be copied. Try again.");
-          await request(route + "?" + new URLSearchParams({ path: item.relative }), {
+          await request(upload, {
             method: "PUT", body: content, headers: { "content-type": "application/octet-stream", "x-limix-file-size": String(content.length) },
           });
         }

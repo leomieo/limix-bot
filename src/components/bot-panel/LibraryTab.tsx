@@ -1,7 +1,7 @@
 import { PluginIcon } from "../PluginIcon";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { AppWindow, Brain, FileText, Folder, Globe, Zap } from "lucide-react";
-import { useMemo } from "react";
+import { AppWindow, Brain, ChevronRight, FileText, Folder, Globe, Zap } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { usePageOpener } from "@/lib/page-open";
@@ -49,9 +49,12 @@ export function libraryItems(bot: Bot, messages: readonly Message[] = visibleMes
   return { pages, apps, shared, unshared };
 }
 
+const FILES_VISIBLE = 6;
 const fileName = (path: string) => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
 
 export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePageId) => void }) {
+  const [expandedThread, setExpandedThread] = useState<string | null>(null);
+  const showAll = expandedThread === bot.threadId;
   const { dispatch } = useStore();
   const canManagePlugins = useOwnerOrAdmin();
   const { capabilities } = useDesktopCapabilities();
@@ -119,21 +122,43 @@ export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePag
       )}
       {shared.length + unshared.length > 0 && (
         <section data-panel-card="files">
-          <CardLabel>{t("botPanel.library.files")}</CardLabel>
-          <ul className="flex flex-col gap-1.5">
-            {shared.map((reference) => (
-              <li key={`${reference.message.messageId}:${reference.file.path}`} className="min-w-0">
-                <AttachedFileChip file={reference.file} message={reference.message} linked={reference.file.linked} className="w-full max-w-none" />
-              </li>
-            ))}
-            {unshared.map((path) => (
-              <li key={path} title={t("computer.files.notSharedHint")} className="flex min-w-0 items-center gap-2 rounded-lg border border-hairline/40 px-2.5 py-2">
-                <FileText size={14} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{fileName(path)}</span>
-                <span className="shrink-0 text-[11px] text-ink-tertiary">{t("computer.files.notShared")}</span>
-              </li>
-            ))}
-          </ul>
+          <CardLabel>{t("botPanel.library.files")} <span className="font-normal tabular-nums">({shared.length + unshared.length})</span></CardLabel>
+          <div className="overflow-hidden rounded-xl border border-hairline/40 bg-inset/50">
+            {shared.length > 0 && (
+              <ul className="divide-y divide-hairline/40">
+                {(showAll ? shared : shared.slice(0, FILES_VISIBLE)).map((reference) => (
+                  <li key={reference.file.path} className="min-w-0">
+                    <AttachedFileChip dense file={reference.file} message={reference.message} linked={reference.file.linked}
+                      className="w-full max-w-none rounded-none border-0 bg-transparent" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {shared.length > FILES_VISIBLE && (
+              <button type="button" aria-expanded={showAll} onClick={() => setExpandedThread(showAll ? null : bot.threadId)}
+                className="block min-h-8 w-full border-t border-hairline/40 px-2.5 text-start text-[12px] text-accent hover:bg-raised/70 focus-visible:outline-focus">
+                {showAll ? t("attach.showLess") : t("attach.showMore", { count: shared.length - FILES_VISIBLE })}
+              </button>
+            )}
+            {unshared.length > 0 && (
+              <details className={shared.length > 0 ? "group border-t border-hairline/40" : "group"}>
+                <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 px-2.5 text-[12px] text-ink-secondary hover:bg-raised/70 focus-visible:outline-focus">
+                  <ChevronRight size={14} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+                  <span>{t("computer.files.notShared")}</span>
+                  <span className="ms-auto tabular-nums">{unshared.length}</span>
+                </summary>
+                <p className="px-2.5 pb-2 text-[11px] text-ink-secondary">{t("computer.files.notSharedHint")}</p>
+                <ul className="divide-y divide-hairline/40 border-t border-hairline/40">
+                  {unshared.map((path) => (
+                    <li key={path} title={path} className="flex min-h-8 min-w-0 items-center gap-2 px-2.5 py-1">
+                      <FileText size={14} className="shrink-0 text-ink-secondary" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{fileName(path)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         </section>
       )}
       <p className="mt-3 text-center text-[12px] text-ink-tertiary">{t("botPanel.library.scope")}</p>

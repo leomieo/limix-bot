@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Plus, X } from "lucide-react";
 
 import { cloudFilesBridge } from "@/lib/cloud-files";
@@ -11,7 +11,7 @@ function sourceName(source: WorkingFolderSource): string {
     case "local": return lx("Máy local", "Local computer");
     case "cloud": return lx("Máy Cloud", "Cloud machine");
     case "googleDrive": return "Google Drive";
-    case "cloudDrive": return lx("Ổ đĩa Cloud (Mini LT VM106)", "Cloud drive (Mini LT VM106)");
+    case "cloudDrive": return "Mini LT VM106";
   }
 }
 
@@ -23,6 +23,7 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
   allowRemote?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const sourceChosen = useRef(false);
   const [source, setSource] = useState<WorkingFolderSource>("local");
   const [availability, setAvailability] = useState<Partial<Record<WorkingFolderSource, boolean>> | null>(null);
   const [remote, setRemote] = useState<Partial<Record<WorkingFolderSource, boolean>>>({});
@@ -46,11 +47,14 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
       .then(({ sources }) => {
         if (controller.signal.aborted) return;
         setAvailability(sources);
-        setSource(sources.local ? "local" : "cloud");
+        const defaultSource = sources.local ? "local" : "cloud";
+        if (!sourceChosen.current) setSource(allowRemote && sources.cloudDrive ? "cloudDrive" : defaultSource);
         if (allowRemote && sources.local && bridge?.driveSources) {
           setRemoteLoading(true);
           void bridge.driveSources(true).then(drives => {
-            if (!controller.signal.aborted) setRemote(drives);
+            if (controller.signal.aborted) return;
+            setRemote(drives);
+            if (!sourceChosen.current && drives.cloudDrive) setSource("cloudDrive");
           }).catch(() => { if (!controller.signal.aborted) setRemote({}); }).finally(() => {
             if (!controller.signal.aborted) setRemoteLoading(false);
           });
@@ -101,7 +105,10 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
     if (fromCloud) {
       const account = listing?.account;
       if (!account || !relative || (source !== "googleDrive" && source !== "cloudDrive")) return;
-      if (folders.some(folder => folder.source === source && folder.path === relative && folder.account === account)) return;
+      if (folders.some(folder => folder.source === source && folder.path === relative && folder.account === account)) {
+        setError(lx("Bot đã có quyền dùng thư mục này.", "This folder is already added."));
+        return;
+      }
       if (await save([...folders, { source, path: relative, account }])) setOpen(false);
       return;
     }
@@ -112,21 +119,22 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
     if (await save([...folders, { source, path: selected }])) setOpen(false);
   }
 
-  const title = lx("Thêm thư mục làm việc", "Add working folder");
+  const title = open ? lx("Đóng bộ chọn", "Close picker") : lx("Chọn thư mục cho bot", "Choose a folder for the bot");
   const locked = disabled || busy;
   return (
     <div className="mt-3 space-y-2 text-[13px]">
       {folders.length > 0 && <ul className="space-y-1" aria-label={lx("Thư mục làm việc bổ sung", "Additional working folders")}>
-        {folders.map(folder => <li className="flex items-center gap-2 rounded-lg bg-inset px-2 py-1.5" key={folder.path}>
+        {folders.map(folder => <li className="flex items-center gap-2 rounded-lg bg-inset px-2 py-1.5" key={JSON.stringify([folder.source, folder.account, folder.path])}>
           <div className="min-w-0 flex-1">
             <p className="text-ink-secondary">{sourceName(folder.source)}</p>
             <p className="truncate font-mono" title={folder.path}>{folder.path}</p>
           </div>
           <button type="button" disabled={locked} className="ui-button" aria-label={lx(`Gỡ ${folder.path}`, `Remove ${folder.path}`)}
-            onClick={() => void save(folders.filter(item => item.path !== folder.path))}><X size={14} /></button>
+            onClick={() => void save(folders.filter(item => item !== folder))}><X size={14} /></button>
         </li>)}
       </ul>}
       <button type="button" aria-expanded={open} className="ui-button inline-flex items-center gap-1.5" disabled={locked} onClick={() => {
+        sourceChosen.current = false;
         setLoadError(false);
         setAvailability(null);
         setRemote({});
@@ -140,6 +148,7 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
           <span>{lx("Nguồn thư mục", "Folder source")}</span>
           <select className="mt-1 block w-full rounded-lg bg-inset p-2" value={source} disabled={locked || !availability}
             onChange={event => {
+              sourceChosen.current = true;
               setSource(event.target.value as WorkingFolderSource);
               setPath("");
               navigate([]);
@@ -171,11 +180,12 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
           }}><FolderOpen size={14} />{lx("Duyệt", "Browse")}</button>}
         </div>}
         {available && drive && <>
+          <p className="text-ink-secondary">{lx("Chọn một thư mục có sẵn trên ổ.", "Choose an existing folder on this drive.")}</p>
           <div className="flex items-center gap-2">
             {parts.length > 0 && <button type="button" className="ui-button" disabled={locked} onClick={() => navigate(parts.slice(0, -1))}>
               {lx("Lên một cấp", "Up one level")}
             </button>}
-            <span className="min-w-0 break-all font-mono">/{relative}</span>
+            <span className="min-w-0 break-all font-mono" aria-current="location">{relative || sourceName(source)}</span>
           </div>
           <ul className="max-h-44 overflow-y-auto">
             {listing?.directories.map(name => <li key={name}><button type="button" disabled={locked}
@@ -184,9 +194,9 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
           </ul>
           {listing?.truncated && <p>{lx("Đang hiển thị tối đa 300 thư mục con.", "Showing up to 300 subfolders.")}</p>}
         </>}
-        {fromCloud && <p>{lx("Bot dùng công cụ tệp trong chat để làm việc trong thư mục này.", "The bot uses its file tools in chat to work in this folder.")}</p>}
+
         <button type="button" className="ui-button" disabled={locked || !available || !(drive ? listing : path.trim()) || (fromCloud && (!listing?.account || !relative))}
-          onClick={() => void add()}>{appendOnly ? lx("Thêm vào danh sách", "Add to list") : lx("Thêm thư mục", "Add folder")}</button>
+          onClick={() => void add()}>{appendOnly ? lx("Thêm vào danh sách", "Add to list") : lx("Dùng thư mục này", "Use this folder")}</button>
       </div>}
       {error && <p role="alert" className="text-danger">{error}</p>}
     </div>

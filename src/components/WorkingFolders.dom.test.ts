@@ -26,20 +26,21 @@ it("adds a folder from each connected drive and removes a saved folder", async (
   });
   function Editor() {
     const [folders, setFolders] = useState<WorkingFolder[]>([]);
-    return createElement(WorkingFolders, { folders, onChange: setFolders });
+    return createElement(WorkingFolders, { folders, onChange: setFolders, allowRemote: true });
   }
   try {
     await act(async () => root.render(createElement(Editor)));
-    await act(async () => button("Add working folder").click());
+    await act(async () => button("Choose a folder for the bot").click());
     expect([...host.querySelectorAll("option")].map(option => option.textContent)).toEqual([
-      "Local computer", "Cloud machine", "Google Drive", "Cloud drive (Mini LT VM106)",
+      "Local computer", "Cloud machine", "Google Drive", "Mini LT VM106",
     ]);
+    expect(host.querySelector("select")?.value).toBe("cloudDrive");
     await choose("googleDrive");
     await act(async () => button("Projects").click());
-    await act(async () => button("Add folder").click());
-    await act(async () => button("Add working folder").click());
-    await choose("cloudDrive");
-    await act(async () => button("Add folder").click());
+    await act(async () => button("Use this folder").click());
+    await act(async () => button("Choose a folder for the bot").click());
+    expect(host.querySelector("select")?.value).toBe("cloudDrive");
+    await act(async () => button("Use this folder").click());
     expect([...host.querySelectorAll("li [title]")].map(item => item.textContent)).toEqual(["/google/Projects", "/vm106"]);
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Remove /google/Projects"]')!.click());
     expect([...host.querySelectorAll("li [title]")].map(item => item.textContent)).toEqual(["/vm106"]);

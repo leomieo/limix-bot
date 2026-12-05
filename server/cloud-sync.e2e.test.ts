@@ -252,3 +252,30 @@ it("reads and edits both account drives through the authenticated file route", a
     rmSync(join(home, disk, "Private", operation.path));
   }
 });
+
+it.skipIf(process.platform !== "linux")("assembles large files from ordered segments and refuses to publish an unfinished copy", async () => {
+  const route = "/api/working-drive-import";
+  const label = "Segmented";
+  const begun = await api("POST", route, { body: { source: "cloudDrive", folder: "Private", name: label } });
+  expect(begun.status).toBe(201);
+  const copy = route + "/" + begun.body.id;
+  const segment = Buffer.alloc(begun.body.chunkBytes, 65);
+  const chunks = 9;
+  const size = segment.length * chunks;
+  const send = (offset: number) => fetch(base + copy + "?path=archive.zip", {
+    method: "PUT",
+    headers: { ...ownerEdge(), "content-type": "application/octet-stream", "x-limix-file-size": String(segment.length),
+      "x-limix-file-offset": String(offset), "x-limix-file-total": String(size) },
+    body: segment,
+  });
+  expect((await send(segment.length)).status).toBe(409);
+  for (let index = 0; index < chunks; index++) {
+    expect((await send(index * segment.length)).status).toBe(200);
+    if (index === 0) expect((await api("POST", copy)).status).toBe(409);
+  }
+  const completed = await api("POST", copy);
+  expect(completed.status).toBe(201);
+  const saved = join(home, "vm106", "Private", completed.body.name, "archive.zip");
+  expect(statSync(saved).size).toBe(size);
+  rmSync(join(home, "vm106", "Private", completed.body.name), { recursive: true });
+}, 40_000);
