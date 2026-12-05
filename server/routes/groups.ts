@@ -1,7 +1,8 @@
+import { validateWorkingFolders } from "../working-folders.ts";
 import type { WireGroup } from "../../shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { GroupDefaultResponder, GroupRecord, Store } from "../store.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -73,7 +74,7 @@ export function createGroupRoutes(deps: GroupRouteDeps): RouteHandler {
         return json(res, 409, { error: "room setup must be finished before the first message" });
       }
 
-      const patch: Partial<Pick<GroupRecord, "cwd" | "defaultResponder" | "bulletin" | "setupCompletedAt" | "setupSkippedAt">> = {};
+      const patch: Partial<Pick<GroupRecord, "cwd" | "workingFolders" | "defaultResponder" | "bulletin" | "setupCompletedAt" | "setupSkippedAt">> = {};
       if (body.action === "complete") {
         const checked = validateBotCwd(body.cwd ?? null);
         if (!checked.ok) return json(res, 400, { error: checked.error });
@@ -81,6 +82,14 @@ export function createGroupRoutes(deps: GroupRouteDeps): RouteHandler {
         if (body.bulletin.length > 12_000) return json(res, 400, { error: "bulletin must be at most 12000 characters" });
         const responder = checkedGroupResponder(body.defaultResponder, group.memberIds);
         if (!responder) return json(res, 400, { error: "invalid default responder" });
+        if (body.workingFolders !== undefined) {
+          if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Working folders require owner or admin access" });
+          try {
+            patch.workingFolders = validateWorkingFolders(body.workingFolders);
+          } catch (error) {
+            return json(res, 400, { error: (error as Error).message });
+          }
+        }
         patch.cwd = checked.cwd ?? undefined;
         patch.defaultResponder = responder;
         patch.bulletin = body.bulletin;

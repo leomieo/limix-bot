@@ -878,7 +878,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     },
   );
 
-  it.each([false, true])("preserves the complete resolved sandbox (resumed=%s)", async (resumed) => {
+  it.each([false, true])("adds working folders to the resolved workspace sandbox (resumed=%s)", async (resumed) => {
     await create({ mode: "resume" });
     const dump = join(scratch, "resolved-sandbox.json");
     process.env.FAKE_CODEX_DUMP = dump;
@@ -888,12 +888,14 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       excludeTmpdirEnvVar: true, excludeSlashTmp: true,
     };
     process.env.FAKE_CODEX_RESOLVED_SANDBOX = JSON.stringify(sandbox);
+    const shared = join(scratch, "working project");
     await instance.adapter.sendTurn({ threadId: "t-resolved", text: "continue", approvalMode: "ask",
+      workingFolders: [shared],
       ...(resumed ? { resumeCursor: "codex-thread-1" } : {}) });
     await recorder.until((event) => event.type === "turn.completed");
     expect(recorder.events.at(-1)).toMatchObject({ ok: true });
     const calls = JSON.parse(readFileSync(dump, "utf8")).calls;
-    expect(calls.find((call: { method: string }) => call.method === "turn/start").params.sandboxPolicy).toEqual(sandbox);
+    expect(calls.find((call: { method: string }) => call.method === "turn/start").params.sandboxPolicy).toEqual({ ...sandbox, writableRoots: [...sandbox.writableRoots, shared] });
   });
 
   it.each([false, true])("runs in a narrower read-only sandbox when Codex gives one, as on Windows (resumed=%s)", async (resumed) => {
@@ -902,6 +904,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     process.env.FAKE_CODEX_DUMP = dump;
     process.env.FAKE_CODEX_RESOLVED_SANDBOX = JSON.stringify({ type: "readOnly" });
     await instance.adapter.sendTurn({ threadId: "t-narrower", text: "continue", approvalMode: "ask",
+      workingFolders: [join(scratch, "working project")],
       ...(resumed ? { resumeCursor: "codex-thread-1" } : {}) });
     await recorder.until((event) => event.type === "turn.completed");
     expect(recorder.events.at(-1)).toMatchObject({ ok: true });

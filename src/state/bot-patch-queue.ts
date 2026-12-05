@@ -1,3 +1,4 @@
+import type { WorkingFolder } from "../../shared/working-folders";
 import type { Bot, BotAnnouncement } from "./store";
 
 export type BotUpdatePatch = Partial<
@@ -46,6 +47,7 @@ export type BotUpdatePatch = Partial<
   >
 > & {
   cwd?: string | null;
+  workingFolders?: WorkingFolder[];
   computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;

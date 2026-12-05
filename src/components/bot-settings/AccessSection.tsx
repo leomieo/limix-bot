@@ -1,3 +1,5 @@
+import { WorkingFolders } from "../WorkingFolders";
+import type { WorkingFolder } from "../../../shared/working-folders";
 import { SharedFolderPicker } from "../SharedFolderPicker";
 import { useEffect, useState } from "react";
 import { lx } from "@/lib/limix-text";
@@ -70,6 +72,14 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   return { draft, setDraft, error, saving, canPick, save, pick };
 }
 
+export function BotWorkingFolders({ bot, disabled }: { bot: Pick<Bot, "id" | "workingFolders">; disabled: boolean }) {
+  const { request } = useBotEditor();
+  const save = async (workingFolders: WorkingFolder[]) => {
+    await request(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ workingFolders }) });
+  };
+  return <WorkingFolders folders={bot.workingFolders} disabled={disabled} onChange={save} />;
+}
+
 export function WorkingFolder({ bot }: { bot: Bot }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host.homeDir;
@@ -123,6 +133,7 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
           {t("botAccess.folder.pinned", { path: pinned ? shortPath(pinned, home) : t("botAccess.folder.home") })}
         </div>
       )}
+      <BotWorkingFolders bot={bot} disabled={saving} />
       <SharedFolderPicker value={bot.cwd} disabled={saving} onChoose={save} />
       <VmWorkingFolderAccess kind="bots" id={bot.id} folder={bot.cwd} />
     </div>

@@ -1,3 +1,4 @@
+import { validateWorkingFolders } from "../working-folders.ts";
 import { isCodingTemplate } from "../../shared/coding-templates.ts";
 import type { WireBot } from "../../shared/wire.ts";
 import { industryBotSettings, industryTemplate } from "../../shared/industry-templates.ts";
@@ -184,6 +185,14 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           return json(res, 409, { error: "Stop running bots before granting access to another department" });
         }
       }
+      let workingFolders;
+      if (settings.workingFolders !== undefined) {
+        try {
+          workingFolders = validateWorkingFolders(settings.workingFolders);
+        } catch (error) {
+          return json(res, 400, { error: (error as Error).message });
+        }
+      }
       const checkedCwd = validateBotCwd(settings.cwd ?? null);
       if (!checkedCwd.ok) return json(res, 400, { error: checkedCwd.error });
       if (body.requireAvailableModel !== undefined && typeof body.requireAvailableModel !== "boolean") {
@@ -248,7 +257,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           ...ordinary, name: bot.name, section, modelSelection: bot.modelSelection,
           mascotExpression: ordinary.mascotExpression ?? undefined,
           avatarUrl: ordinary.avatarUrl || undefined,
-          computer: ordinary.computer ?? undefined, cwd: checkedCwd.cwd ?? undefined,
+          computer: ordinary.computer ?? undefined, cwd: checkedCwd.cwd ?? undefined, workingFolders,
           mcpServers: ordinary.mcpServers ?? undefined,
           browserProfile: ordinary.browserProfile || undefined,
           voiceNoteEveryReply: ordinary.voiceNoteEveryReply ?? undefined,

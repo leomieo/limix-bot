@@ -1,3 +1,4 @@
+import { validateWorkingFolders } from "../working-folders.ts";
 import { z } from "zod";
 import { limixDesktopResources } from "../limix-desktop-resources.ts";
 
@@ -477,6 +478,13 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
             return json(res, 409, { error: VPS_BOT_ALIAS_RESOURCES_ERROR });
           }
           break;
+        }
+      }
+      if (body.workingFolders !== undefined) {
+        try {
+          patch.workingFolders = validateWorkingFolders(body.workingFolders, existingBot?.workingFolders);
+        } catch (error) {
+          return json(res, 400, { error: (error as Error).message });
         }
       }
       if (body.cwd !== undefined) {

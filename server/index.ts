@@ -1,3 +1,4 @@
+import { availableWorkingFolders, createWorkingFolderRoutes, validateWorkingFolders } from "./working-folders.ts";
 import { imageConnectorRefusal } from "./limix-image-routing.ts";
 import { createChiefTemplates } from "./chief-templates.ts"; import { botChannelParts } from "./bot-channels/adapters.ts"; import { createBotChannels } from "./bot-channels/engine.ts";
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
@@ -3804,6 +3805,14 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
     const parsed = parseConversationTurnTimeout(body.turnTimeoutMinutes);
     if (!parsed.ok) throw Object.assign(new Error(parsed.error), { status: 400 });
     patch.turnTimeoutMinutes = parsed.minutes;
+  }
+  if (body.workingFolders !== undefined) {
+    if (existing.dm) throw Object.assign(new Error("direct-message channels cannot have working folders"), { status: 400 });
+    try {
+      patch.workingFolders = validateWorkingFolders(body.workingFolders, existing.workingFolders);
+    } catch (error) {
+      throw Object.assign(error as Error, { status: 400 });
+    }
   }
   if (body.cwd !== undefined) {
     if (existing.dm) throw Object.assign(new Error("direct-message channels cannot have a working folder"), { status: 400 });
@@ -8079,6 +8088,9 @@ async function beginTurn(
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: cloudGuestOpened(threadId) || botApiThread(threadId) })
           : null;
       const cwd = pinnedCwd ?? undefined;
+      const workingFolders = worksInWorkspace && !guestConfined && !cloudGuestOpened(threadId) &&
+        !outsideDrivenThread(threadId) && !proactive.fence.confines(threadId)
+        ? await availableWorkingFolders(store.bot(bot.id)?.workingFolders) : [];
       const checkpointCwd = cwd && cwd !== privateWorkspace ? cwd : undefined;
       const dwebUrl = process.env.DWEB_URL?.trim();
       if (dwebUrl) integrations.dweb = { url: dwebUrl };
@@ -8524,7 +8536,7 @@ async function beginTurn(
           cwd: liveBot?.cwd ?? bot.cwd,
           connectedApps: setupConnectedApps(bot, instance.adapter.capabilities.composioMcp === true, Boolean(integrations.composio)),
         }) },
-        { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
+        { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { workingFolders, attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
         { id: "shell", label: "Long-running commands", text: worksInWorkspace ? longCommandsPrompt(computerPromptKind) : "" },
         { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind) + (computerPromptKind === "vm-private" || computerPromptKind === "vm-shared" ? limixTeamDesktopNote(bot) : "") },
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
@@ -8614,7 +8626,7 @@ async function beginTurn(
         integrations,
         ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}),
         ...(careGuest ? { mcpFromUserConfig: false } : skillsHost.turnSettings(bot, threadId, instance, managedPolicy.restrictsMcp())),
-        cwd, ...(worksInWorkspace || guestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),
+        cwd, workingFolders, ...(worksInWorkspace || guestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),
         ...(careGuest ? {} : { botSettingsFile: botSettingsFile(bot) }),
       }, (input) => quickFallback.sendTurn(instance, input, route.quickModel ? { model, own: bot.modelSelection, onFallback: () => store.patchMessage(threadId, userMessage.id, { quickModel: undefined }) } : undefined))), () => companyShutdown || !directTurnClaimExists(bot.id, dispatchClaimId, threadId), async () => {
         await (runningTurnEngines.get(threadId) ?? instance).adapter.interruptTurn(threadId).catch(() => {});
@@ -10358,6 +10370,9 @@ async function runClaimedGroupMemberTurn(
   const cwd = workspace && cloudGuestOpened(threadId)
     ? ensureTaskWorkspaceWithSkills(bot.id, threadId, skillsHost.turnImports(bot, threadId, instance))
     : groupTurnCwd(workspace, () => store.pinGroupCwd(readyGroup.id, threadId));
+  const workingFolders = workspace && !roomGuestConfined && !cloudGuestOpened(threadId) &&
+    !outsideDrivenThread(threadId) && !proactive.fence.confines(threadId)
+    ? await availableWorkingFolders(store.group(readyGroup.id)?.workingFolders) : [];
   assertRoomFolder(cwd); if (workspace && bot.memoryEnabled !== false) beginMemoryTurn(teamHost.layer(bot.id, threadId), threadId); if (workspace) botBox.lend(bot.id, threadId, teamHost.layerDirs(bot.id, threadId));
   {
     const drift = checkSoulDrift(bot.id, bot.soul ?? "", bot.soulHash ?? "");
@@ -10386,7 +10401,7 @@ async function runClaimedGroupMemberTurn(
   applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
   const roomSystem = buildSystemPrompt(system, store.bot(bot.id)?.soul ?? bot.soul ?? "", [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(teamHost.profileFor(threadId, cfg.profile)) }, { id: "people", label: "People", text: teamMessages.prompt(bot.id, threadId, Boolean(integrations.agents)) },
-    { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
+    { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { workingFolders, attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
     { id: "shell", label: "Long-running commands", text: workspace ? longCommandsPrompt(roomComputerPromptKind) : "" },
     { id: "mcp", label: "MCP servers", text: customMcpPrompt(Object.keys(integrations.custom ?? {}), mcpServersHost.off(bot)) + teamConnections.prompt(threadId, internalGeneration, integrations) },
     { id: "computer", label: "Computer", text: computerPrompt(roomComputerPromptKind) + (roomComputerPromptKind === "vm-private" || roomComputerPromptKind === "vm-shared" ? limixTeamDesktopNote(bot) : "") },
@@ -10552,7 +10567,7 @@ async function runClaimedGroupMemberTurn(
         system: roomSystem.text,
         systemStable: roomSystem.stable,
         systemVolatile: roomSystem.volatile,
-        cwd, ...(worksInWorkspace || roomGuestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(readyBot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),
+        cwd, workingFolders, ...(worksInWorkspace || roomGuestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(readyBot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),
         integrations,
         ...(integrations.browser && browserIsThePlace(roomPlan) ? { preloadBrowserTools: true } : {}),
         ...skillsHost.turnSettings(readyBot, threadId, instance, managedPolicy.restrictsMcp()),
@@ -12477,6 +12492,7 @@ ROUTES.push(createRoomHoldRoutes({
   },
 }));
 // `routines` and `orgLibrary` are assigned at boot, after this line: read them per request.
+ROUTES.push(createWorkingFolderRoutes());
 ROUTES.push(createGroupRoutes({
   store,
   cloudHome: Boolean(CLOUD_HOME),

@@ -1,3 +1,12 @@
+Limix Bot 0.3.161
+
+## Tiếng Việt
+
+- Thêm nhiều thư mục làm việc cho bot và nhóm. Chọn thư mục từ máy local, máy Cloud, Google Drive hoặc ổ đĩa Cloud được gắn trên máy chủ.
+
+## English
+
+- Add multiple working folders to bots and groups. Choose folders from the local computer, Cloud, Google Drive, or a Cloud Drive mounted on the server.
 Limix Bot 0.3.160
 
 ## Tiếng Việt

@@ -1,3 +1,4 @@
+import { WORKING_FOLDER_SOURCES } from "../shared/working-folders.ts";
 import { userErrorThrown } from "./user-errors.ts";
 import { z } from "zod";
 import { profilePatchSchema, fitsOnOneLine } from "./bot-profile.ts";
@@ -40,6 +41,7 @@ export const botDefaultsProfileSchema = z.preprocess(withoutRetiredFields, profi
   cloudBackend: z.enum(["box", "vps"]).optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),
+  workingFolders: z.array(z.object({ source: z.enum(WORKING_FOLDER_SOURCES), path: z.string().min(1).max(4096) }).strict()).optional(),
   approvalMode: z.enum(["ask", "auto", "full", "custom"]).optional(),
   alwaysAllow: strings(200, 500).optional(),
   chiefOfStaff: z.boolean().optional(),

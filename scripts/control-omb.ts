@@ -303,7 +303,9 @@ export async function launchVerificationServer(
   const url = `http://127.0.0.1:${port}`;
   // Native browser daemons use UNIX sockets, and a macOS temp home can exceed
   // their path limit.
-  const dataDir = mkdtempSync(join(browser && process.platform !== "win32" ? "/tmp" : tmpdir(), "limixbot-verify-data-"));
+  const fixtureDir = mkdtempSync(join(browser && process.platform !== "win32" ? "/tmp" : tmpdir(), "limixbot-verify-data-"));
+  const workingFolders = parentEnv.OMB_TEST_WORKING_FOLDERS === "1";
+  const dataDir = workingFolders ? join(fixtureDir, "workspace") : fixtureDir;
   const fixtureTemp = join(dataDir, "tmp");
   const fixtureDumpPath = join(dataDir, "fake-claude-dump.json");
   mkdirSync(fixtureTemp, { recursive: true });
@@ -351,6 +353,12 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
+  if (workingFolders) {
+    childEnv.LIMIX_GOOGLE_DRIVE_ROOT = join(fixtureDir, "google-drive");
+    childEnv.LIMIX_CLOUD_DRIVE_ROOT = join(fixtureDir, "cloud-drive");
+    mkdirSync(join(childEnv.LIMIX_GOOGLE_DRIVE_ROOT, "Drive project"), { recursive: true });
+    mkdirSync(join(childEnv.LIMIX_CLOUD_DRIVE_ROOT, "VM106 project"), { recursive: true });
+  }
   // Opt-in live Local VM fixture: keep the temporary home and fake engine,
   // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
@@ -402,7 +410,7 @@ export async function launchVerificationServer(
     }
   } catch (error) {
     await waitForExit(child, { signal: "SIGTERM" });
-    await removeTempDir(dataDir);
+    await removeTempDir(fixtureDir);
     throw error;
   }
 
@@ -429,7 +437,7 @@ export async function launchVerificationServer(
     if (!rename.ok) throw new Error(`verification starter rename failed (${rename.status}); see ${logPath}`);
   } catch (error) {
     await waitForExit(child, { signal: "SIGTERM" });
-    await removeTempDir(dataDir);
+    await removeTempDir(fixtureDir);
     throw error;
   }
 
@@ -442,7 +450,7 @@ export async function launchVerificationServer(
       if (closed) return;
       closed = true;
       await waitForExit(child, { signal: "SIGTERM" });
-      await removeTempDir(dataDir);
+      await removeTempDir(fixtureDir);
     },
   };
 }

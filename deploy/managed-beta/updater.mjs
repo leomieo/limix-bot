@@ -28,10 +28,18 @@ export async function waitHealthy(command,container, pause=sleep) {
   throw new Error('Updated home failed health check');
 }
 
-// Only this exact home volume can be snapshotted or restored; no host bind mounts.
+const storageDestinations = new Set(['/mnt/limix-google-drive', '/mnt/limix-cloud-drive']);
+
+// Only the workspace volume can be snapshotted or restored.
 export function homeVolume(id,info) {
   const expected='limix-home-'+id+'_cloud';
-  if(!imageId.test(info.Image)||info.Mounts?.length!==1||info.Mounts[0].Type!=='volume'||info.Mounts[0].Name!==expected||info.Mounts[0].Destination!=='/data')throw new Error('Unsupported home mounts/image; update refused');
+  const mounts = Array.isArray(info.Mounts) ? info.Mounts : [];
+  const workspace = mounts.filter(mount => mount.Destination === '/data');
+  const drives = mounts.filter(mount => mount.Destination !== '/data');
+  const allowedDrives = drives.every(mount => mount.Type === 'bind' && storageDestinations.has(mount.Destination))
+    && new Set(drives.map(mount => mount.Destination)).size === drives.length;
+  if (!imageId.test(info.Image) || workspace.length !== 1 || workspace[0].Type !== 'volume' ||
+      workspace[0].Name !== expected || !allowedDrives) throw new Error('Unsupported home mounts/image; update refused');
   return expected;
 }
 

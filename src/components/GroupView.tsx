@@ -1,3 +1,4 @@
+import { WorkingFolders } from "./WorkingFolders";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formattedReplyWidth, isFormattedReply, splitReplyBlocks } from "@/lib/formatted-reply";
 import { activeLocale, intlLocale, t } from "@/lib/i18n";
@@ -531,6 +532,7 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
   const { state, dispatch } = useStore();
   const jevOn = jevRoomRoutingOn(state.config);
   const [folder, setFolder] = useState(group.cwd ?? "");
+  const [workingFolders, setWorkingFolders] = useState(group.workingFolders);
   const [behavior, setBehavior] = useState<RoomResponderMode>(setupResponderMode(group.defaultResponder));
   const [leadId, setLeadId] = useState(
     group.defaultResponder.kind === "member" ? group.defaultResponder.botId
@@ -581,6 +583,7 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
           : {
               action,
               cwd: folder.trim() || null,
+              ...(workingFolders !== undefined && workingFolders !== group.workingFolders ? { workingFolders } : {}),
               defaultResponder: responder(),
               bulletin: instructions,
             };
@@ -654,6 +657,8 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
             )}
           </div>
         </label>
+
+        <WorkingFolders folders={workingFolders} disabled={saving} onChange={setWorkingFolders} />
 
         <fieldset className="block">
           <legend className="text-[13px] font-semibold text-ink">{t("room.responder.aria")}</legend>

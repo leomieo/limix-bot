@@ -1,4 +1,5 @@
 // No bulk route on purpose: each bot goes through its own panel's request, so every per-bot server check still applies.
+import type { WorkingFolder } from "../../shared/working-folders";
 import { t } from "@/lib/i18n";
 import { threadApprovalModes, type Bot, type InstanceInfo } from "@/state/store";
 import type { BotUpdatePatch } from "@/state/bot-patch-queue";
@@ -13,7 +14,7 @@ export const TEAM_APPROVAL_MODES = ["ask", "edits", "auto", "full"] as const sat
 export type TeamApprovalMode = (typeof TEAM_APPROVAL_MODES)[number];
 
 export type TeamChange =
-  | { kind: "workspace"; cwd: string }
+  | { kind: "workspace"; cwd?: string; folders?: WorkingFolder[] }
   | { kind: "approval"; mode: TeamApprovalMode }
   | { kind: "model"; model?: string; effort?: EffortLevel | null }
   /** A person's level null takes them off; the bot's owner is never listed, so they are left out for the bot they own. */
@@ -88,9 +89,15 @@ export function planTeamChange(bots: readonly Bot[], instances: readonly Instanc
   return bots.map((bot): TeamPlanRow => {
     if (change.kind === "access") return planAccess(bot, change);
     if (change.kind === "workspace") {
-      if (bot.cwd === change.cwd) return { bot, status: "unchanged" };
+      const existing = bot.workingFolders ?? [];
+      const additions = (change.folders ?? []).filter(folder => !existing.some(item => item.path === folder.path));
+      const cwd = change.cwd !== bot.cwd ? change.cwd : undefined;
+      if (!cwd && !additions.length) return { bot, status: "unchanged" };
       if (bot.busy) return { bot, status: "skip", reason: t("teamSettings.skip.busy") };
-      return { bot, status: "apply", patch: { cwd: change.cwd } };
+      return { bot, status: "apply", patch: {
+        ...(cwd ? { cwd } : {}),
+        ...(additions.length ? { workingFolders: [...existing, ...additions] } : {}),
+      } };
     }
     const engine = engineOf(bot, instances);
     const engineName = engine?.displayName ?? bot.modelSelection.instanceId;

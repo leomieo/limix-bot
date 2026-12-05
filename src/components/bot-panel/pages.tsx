@@ -19,7 +19,7 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { connectAppFromBot } from "../AppGrantPrompt";
 import { ServiceIcon } from "../ServiceIcon";
 import { RoutineEditor } from "../RoutinesPage";
-import { useWorkingFolder } from "../bot-settings/AccessSection";
+import { BotWorkingFolders, useWorkingFolder } from "../bot-settings/AccessSection";
 import { VmWorkingFolderAccess } from "../VmWorkingFolderAccess";
 import { useBotEditor } from "../bot-settings/BotEditorContext";
 import { inputCls } from "../bot-settings/field";
@@ -581,6 +581,7 @@ export function FolderPage({ bot }: PageContext) {
           {error && <NoteRow tone="warn">{error}</NoteRow>}
         </Card>
       )}
+      <BotWorkingFolders bot={bot} disabled={saving} />
       <SharedFolderPicker value={bot.cwd} disabled={saving} onChoose={save} />
       <VmWorkingFolderAccess kind="bots" id={bot.id} folder={bot.cwd} />
     </>

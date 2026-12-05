@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { desktopToken, ensureTunnel, homeBootstrapSecret, reconcile, TUNNEL_CONTAINER } from "./host.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { desktopToken, ensureTunnel, homeBootstrapSecret, homeComposeArgs, reconcile, TUNNEL_CONTAINER } from "./host.mjs";
 
 test("applies per-account CPU and RAM independently of plan", async () => {
   const id = randomUUID(), envs=[];
@@ -94,4 +97,18 @@ test('activity after the Admin handshake prevents a stale sleep stop',async()=>{
   const id=randomUUID(),reports=[],calls=[];
   await reconcile([id],1,(...r)=>reports.push(r),async args=>{calls.push(args);if(args[0]==='ps')return 'limix-home-'+id;if(args.includes('-q'))return 'fixture';if(args[0]==='exec')return 'awake';return ''},{origins:{[id]:`https://lc-${id.replaceAll('-','')}.limixmedia.com`},hostToken:'fixture'.repeat(10),power:{[id]:'asleep'},gateway:'0'});
   assert(!calls.some(a=>a.includes('stop')));assert.deepEqual(reports,[[id,'running']]);
+});
+
+test("uses the drive override only for its assigned workspace", () => {
+  const path = mkdtempSync(join(tmpdir(), "limix-storage-override-"));
+  try {
+    const id = randomUUID(), other = randomUUID();
+    const override = join(path, id + ".yaml");
+    writeFileSync(override, "services: {}");
+    assert(homeComposeArgs(id, ["up", "home"], path).includes(override));
+    assert(!homeComposeArgs(other, ["up", "home"], path).includes(override));
+    assert.throws(() => homeComposeArgs("../another-home", [], path), /Invalid working storage/);
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
 });

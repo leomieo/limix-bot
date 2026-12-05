@@ -1,3 +1,4 @@
+import type { WorkingFolder } from "./working-folders.ts";
 import type { WireBot } from "./wire.ts";
 import type { RoutineInput } from "./routines.ts";
 import type { ToolScope } from "./tool-scope.ts";
@@ -12,6 +13,7 @@ export type BotDefaultsProfile = Partial<Pick<WireBot,
   mascotExpression?: string | null;
   computer?: WireBot["computer"] | null;
   cwd?: string | null;
+  workingFolders?: WorkingFolder[];
   browserProfile?: string | null;
   mcpServers?: string[] | null;
   toolScope?: ToolScope | null;

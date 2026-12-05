@@ -1,7 +1,9 @@
+import { WorkingFolders } from "./WorkingFolders";
+import type { WorkingFolder } from "../../shared/working-folders";
 import { SharedFolderPicker } from "./SharedFolderPicker";
 import { useState } from "react";
 import { Folder, FolderOpen } from "lucide-react";
-import { api, type Group } from "@/state/store";
+import { api, useStore, type Group } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
@@ -14,6 +16,7 @@ import { VmWorkingFolderAccess } from "./VmWorkingFolderAccess";
  */
 export function RoomWorkingFolder({ group, heading = true }: { group: Group; heading?: boolean }) {
   const { capabilities } = useDesktopCapabilities();
+  const { dispatch } = useStore();
   const home = capabilities.host.homeDir;
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +37,12 @@ export function RoomWorkingFolder({ group, heading = true }: { group: Group; hea
     } finally {
       setSaving(false);
     }
+  };
+  const saveFolders = async (workingFolders: WorkingFolder[]) => {
+    const { group: updated } = await api<{ group: Group }>(`/api/groups/${group.id}`, {
+      method: "PATCH", body: JSON.stringify({ workingFolders }),
+    });
+    if (updated) dispatch({ type: "groupPatched", group: updated });
   };
   const pick = async () => {
     const chosen = await window.ogb?.pickFolder?.(group.cwd);
@@ -90,6 +99,7 @@ export function RoomWorkingFolder({ group, heading = true }: { group: Group; hea
         </form>
       )}
       {error && <div className="mt-2 text-[12px] text-danger">{error}</div>}
+      <WorkingFolders folders={group.workingFolders} disabled={saving} onChange={saveFolders} />
       {!locked && <SharedFolderPicker value={group.cwd} disabled={saving} onChoose={save} />}
       <VmWorkingFolderAccess kind="groups" id={group.id} folder={locked && shownCwd !== group.cwd ? undefined : group.cwd}
         members={group.memberIds.join(",")} />

@@ -1,3 +1,4 @@
+import type { WorkingFolder } from "../../shared/working-folders";
 import { LIMIX_CLOUD_SALES } from "../../shared/limix-features";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { api, ApiError, retryRequest, snapshotArrays } from "./api";
@@ -182,6 +183,7 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue" | "chie
   turnStartedAt?: number | null;
   working?: boolean;
   cwd?: string;
+  workingFolders?: WorkingFolder[];
   pinnedCwd?: string | null;
   pinnedMessageId?: string;
   section?: string;
@@ -305,6 +307,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   autoStartVps?: boolean;
   vpsAlias?: string;
   cwd?: string;
+  workingFolders?: WorkingFolder[];
   autoApprove?: boolean;
   approvalMode?: ApprovalMode;
   alwaysAllow?: string[];

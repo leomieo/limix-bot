@@ -1,6 +1,7 @@
 /** The client-visible wire model for tasks, bots, messages and rooms. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
+import type { WorkingFolder } from "./working-folders.ts";
 import type { PresenceFrame } from "./team-presence.ts";
 import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
@@ -331,6 +332,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   vpsAlias?: string;
   /** where its tasks run their tools; absent = each task's own folder. Its .claude/settings.json (else the bot folder's) applies in all. */
   cwd?: string;
+  workingFolders?: WorkingFolder[];
   /** Auto mode: the bot approves its own tool permissions. */
   autoApprove?: boolean;
   /** Canonical approval level. Missing resolves through autoApprove. */
@@ -884,6 +886,7 @@ export interface WireGroup {
   turnStartedAt?: number;
   /** the room's shared desk; absent = each member's own default. */
   cwd?: string;
+  workingFolders?: WorkingFolder[];
   pinnedCwd?: string | null;
   pinnedMessageId?: string;
   /** sidebar section heading this room is filed under. */

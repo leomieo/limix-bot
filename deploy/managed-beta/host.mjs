@@ -1,5 +1,6 @@
 import { availableParallelism, totalmem } from "node:os";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { updateStore, checkUpdate, updateHome, recoverHome } from "./updater.mjs";
 import { dockerInvocation } from "./docker-backend.mjs";
 import { execFile } from "node:child_process";
@@ -12,6 +13,16 @@ const run = promisify(execFile);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const composeFile = fileURLToPath(new URL("./compose.yaml", import.meta.url));
 const prefix = "limix-home-";
+
+export function homeComposeArgs(id, args, storageDir = process.env.LIMIX_WORKING_STORAGE_DIR) {
+  const files = ["-f", composeFile];
+  if (storageDir) {
+    if (!isAbsolute(storageDir) || !uuid.test(id)) throw new Error("Invalid working storage configuration");
+    const override = join(storageDir, id + ".yaml");
+    if (existsSync(override)) files.push("-f", override);
+  }
+  return ["compose", ...files, "-p", prefix + id, ...args];
+}
 export const EDGE_NETWORK = "limix-managed-edge";
 export const TUNNEL_CONTAINER = "limix-managed-tunnel";
 export const TUNNEL_IMAGE = "cloudflare/cloudflared:2026.9.3";
@@ -57,7 +68,7 @@ export async function reconcile(homes, capacity, report, command = docker, { ori
 
   const listed = await command(["ps", "-a", "--filter", "label=com.limix.managed-home=beta-xeon",
     "--format", '{{.Label "com.docker.compose.project"}}']);
-  const compose = (id, args, env = {}) => command(["compose", "-f", composeFile, "-p", prefix + id, ...args], env);
+  const compose = (id, args, env = {}) => command(homeComposeArgs(id, args), env);
   const refusedSleep = new Set();
   for (const project of new Set(listed.split(/\r?\n/))) {
     const id = project.slice(prefix.length);
@@ -155,7 +166,7 @@ if (import.meta.main) {
       const updateCompose = (id, args, image) => {
         if (!uuid.test(id) || !originFor(id, origins)) throw new Error("Invalid update home");
         const limit = resources?.[id];
-        return docker(["compose", "-f", composeFile, "-p", prefix + id, ...args], {
+        return docker(homeComposeArgs(id, args), {
           LIMIX_HOME_IMAGE: image || updates.state.homes[id]?.image || process.env.LIMIX_HOME_IMAGE,
           LIMIX_HOME_ID: id, LIMIX_HOME_ORIGIN: originFor(id, origins), ...(accountOrigins?.[id] ? { LIMIX_HOME_ACCOUNT_ORIGIN: accountOrigins[id] } : {}), LIMIX_DESKTOP_TOKEN: desktopToken(token, id), LIMIX_HOME_SECRET: homeBootstrapSecret(token, id),
           LIMIX_HOME_GATEWAY: process.env.LIMIX_HOME_GATEWAY ?? "1",

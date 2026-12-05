@@ -681,7 +681,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const child = spawnHoldingSlot(releaseSlot, () => spawnCli(...codexLaunch(config.cli, appServerArgs), {
           cwd: turn.cwd ?? homedir(),
           env,
-          stdio: ["pipe", "pipe", "pipe"], ...customBox,
+          stdio: ["pipe", "pipe", "pipe"],
+          ...customBox,
+          ...(!turn.guestConfined && approvalMode !== "custom" && turn.workingFolders?.length
+            ? { box: { ...customBox.box, rw: turn.workingFolders } } : {}),
         }, "bot"));
 
       let abandoned = false;
@@ -1499,12 +1502,19 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           ...await codexImageInputs(turn.images),
         ];
         const startTurn = () => {
+          const sandbox = plainRecord(approvalParams.turn.sandboxPolicy);
+          const folders = turn.guestConfined || approvalMode === "custom" ? [] : turn.workingFolders ?? [];
+          const turnPermissions = sandbox?.type === "workspaceWrite" && folders.length
+            ? { ...approvalParams.turn, sandboxPolicy: { ...sandbox, writableRoots: [
+              ...new Set([...(Array.isArray(sandbox.writableRoots) ? sandbox.writableRoots : []), ...folders]),
+            ] } }
+            : approvalParams.turn;
           promptSubmitted = true;
           startingNativeTurn = true;
           return request("turn/start", {
             threadId: codexThreadId,
             input: turnInput,
-            ...approvalParams.turn,
+            ...turnPermissions,
             // No environment: exec_command, apply_patch and view_image are refused (codex-cli 0.159.0).
             // Without the experimental API the field is rejected, not ignored.
             ...(turn.guestConfined ? { environments: [] } : {}),

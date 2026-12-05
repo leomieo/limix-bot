@@ -1,3 +1,5 @@
+import { WorkingFolders } from "./WorkingFolders";
+import type { WorkingFolder } from "../../shared/working-folders";
 import { SharedFolderPicker } from "./SharedFolderPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -58,6 +60,7 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
   const { state, dispatch } = useStore();
   const [tab, setTab] = useState<Tab>("workspace");
   const [folder, setFolder] = useState<string | null>(null);
+  const [workingFolders, setWorkingFolders] = useState<WorkingFolder[]>([]);
   const [workspaceTarget, setWorkspaceTarget] = useState(KEEP);
   const folderSelection = useRef(0);
   const [target, setTarget] = useState(KEEP);
@@ -92,6 +95,7 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
     folderSelection.current++;
     setWorkspaceTarget(id);
     setFolder(null);
+    setWorkingFolders([]);
     setFolderError("");
   };
   const selection = folderSelection.current;
@@ -107,7 +111,10 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
       if (folderSelection.current === selection) setFolderError(error instanceof Error ? error.message : String(error));
     }
   };
-  const change: TeamChange | null = tab === "workspace" ? folder?.trim() ? { kind: "workspace", cwd: folder.trim() } : null : tab === "approval"
+  const nextPrimary = folder?.trim();
+  const change: TeamChange | null = tab === "workspace"
+    ? nextPrimary || workingFolders.length ? { kind: "workspace", cwd: nextPrimary, folders: workingFolders } : null
+    : tab === "approval"
     ? mode ? { kind: "approval", mode } : null
     : tab === "access" ? everyone === KEEP && person === KEEP ? null
       : {
@@ -219,6 +226,8 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
                   </label>
                 )}
                 {window.ogb?.pickFolder && <button type="button" disabled={running || !targets.length} className="ui-button" onClick={() => void chooseFolder()}>{t("room.folder.choose")}</button>}
+                <WorkingFolders key={workspaceTarget} folders={workingFolders} disabled={running || !targets.length}
+                  onChange={setWorkingFolders} appendOnly />
                 <SharedFolderPicker key={workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={chooseWorkspaceFolder} />
                 {folderError && <p role="alert" className="text-danger">{folderError}</p>}
               </div>

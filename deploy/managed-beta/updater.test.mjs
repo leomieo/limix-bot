@@ -20,3 +20,12 @@ test('crash recovery before backup preserves original volume',async()=>{const f=
 test('unknown mount layout is refused before stopping',()=>{assert.throws(()=>homeVolume(randomUUID(),{Image:old,Mounts:[{Type:'bind'}]}),/Unsupported/);});
 test('busy home is deferred while preserving its currently installed image',async()=>{const f=fixture();f.prepare=async()=>false;await updateHome(f);assert(!f.calls.some(a=>a.includes('stop')||a.includes('-czf')));assert.equal(f.store.state.homes[f.id].image,old);});
 test('failed restore retains journal and stops rollout',async()=>{const f=fixture(true),command=f.command;f.command=async args=>{if(args.some(a=>a.includes('tar -tzf')))throw new Error('restore failed');return command(args);};await assert.rejects(updateHome(f),/restore failed/);assert(f.store.state.homes[f.id].pending);});
+
+test('the managed drive binds stay outside the volume updated or restored', () => {
+  const id = randomUUID(), volume = 'limix-home-' + id + '_cloud';
+  const workspace = { Type: 'volume', Name: volume, Destination: '/data' };
+  const drive = { Type: 'bind', Destination: '/mnt/limix-cloud-drive' };
+  assert.equal(homeVolume(id, { Image: old, Mounts: [drive, workspace] }), volume);
+  assert.throws(() => homeVolume(id, { Image: old, Mounts: [workspace, drive, drive] }), /Unsupported/);
+  assert.throws(() => homeVolume(id, { Image: old, Mounts: [workspace, { ...drive, Destination: '/data/private' }] }), /Unsupported/);
+});
