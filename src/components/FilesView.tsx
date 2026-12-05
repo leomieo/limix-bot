@@ -7,6 +7,7 @@ import { cloudFilesBridge, useCloudFiles } from "@/lib/cloud-files";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useStore } from "@/state/store";
+import { CopyToCloudDrive } from "./CopyToCloudDrive";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useCaptionChrome } from "./DesktopCapabilities";
 import { Switch } from "./SettingsPrimitives";
@@ -114,6 +115,7 @@ function FilesPage({ bridge }: { bridge: CloudFilesBridge }) {
       <p className="text-[13px] text-ink">{t("files.signedOut")}</p>
       <button type="button" className="ui-button" onClick={() => dispatch(SETTINGS)}>{t("files.openSettings")}</button>
     </div>}
+    <CopyToCloudDrive bridge={bridge} disabled={busy || state.phase === "signed-out" || state.phase === "offline" || state.phase === "asleep"} />
     {failed && <p role="alert" className="text-[13px] text-danger">{failed}</p>}
     <section aria-labelledby="files-shared" className="flex flex-col gap-3">
       <div>

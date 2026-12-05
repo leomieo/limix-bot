@@ -1,5 +1,5 @@
-import { realpathSync, statSync } from "node:fs";
-import { realpath, stat, opendir } from "node:fs/promises";
+import { constants, realpathSync, statSync } from "node:fs";
+import { access, realpath, stat, opendir } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { WORKING_FOLDER_SOURCES, type WorkingFolder, type WorkingFolderSource } from "../shared/working-folders.ts";
@@ -96,6 +96,14 @@ export async function availableWorkingFolders(folders: WorkingFolder[] | undefin
     .filter((path): path is string => path !== null);
 }
 
+export async function resolveWorkingDriveFolder(source: "googleDrive" | "cloudDrive", folder: string): Promise<{ root: string; parts: string[]; actual: string }> {
+  const root = driveRoot(source);
+  if (!root || !isAbsolute(root)) throw new Error("Drive unavailable");
+  const parts = folder ? folder.split("/") : [];
+  if (parts.some(part => !part || part.startsWith(".") || /[\\:\x00-\x1f]/.test(part))) throw new Error("Invalid drive folder");
+  return { root, parts, actual: await checkedPath({ source, path: join(root, ...parts) }) };
+}
+
 export function createWorkingFolderRoutes(): RouteHandler {
   return async ({ path, method, auth, url, res, json }) => {
     if (path !== "/api/working-folders" || method !== "GET") return PASS;
@@ -126,7 +134,7 @@ export function createWorkingFolderRoutes(): RouteHandler {
         if (entry.isDirectory() && !entry.name.startsWith(".") && !/[\\:\x00-\x1f]/.test(entry.name)) directories.push(entry.name);
         if (directories.length > 300) break;
       }
-      return json(res, 200, { path: selected, directories: directories.sort((a, b) => a.localeCompare(b)).slice(0, 300), truncated: directories.length > 300 });
+      return json(res, 200, { path: selected, directories: directories.sort((a, b) => a.localeCompare(b)).slice(0, 300), truncated: directories.length > 300, writable: await access(actual, constants.W_OK).then(() => true, () => false) });
     } catch {
       return json(res, 404, { error: "This folder is unavailable" });
     }

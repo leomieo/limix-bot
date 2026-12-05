@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { cloudDriveCopy } from "./working-drive-copy.mjs";
 import { createCloudFilesService } from "./cloud-sync.mjs";
 import { createDownloadMarker } from "./cloud-sync-mark.mjs";
 import { cloudPlanDisk } from "./cloud-home.mjs";
@@ -50,6 +51,10 @@ export function installCloudFiles({ app, ipcMain, dialog, shell, powerMonitor, f
     return picked.canceled || !picked.filePaths[0] ? null : picked.filePaths[0];
   };
   const handle = (channel, work) => ipcMain.handle(channel, localWorkspaceOnly(channel, work));
+  const driveCopy = cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, checkFolder: folder => service.check(folder) });
+  handle("files:drive-sources", () => driveCopy.sources());
+  handle("files:drive-folders", (_event, source, folder) => driveCopy.list(source, folder));
+  handle("files:drive-copy", (_event, source, folder, kind) => driveCopy.copy(source, folder, kind));
   handle("files:state", () => service.state());
   handle("files:pick", async () => {
     const picked = await pick();

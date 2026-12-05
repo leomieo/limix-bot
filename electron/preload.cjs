@@ -510,6 +510,9 @@ const bridge = {
     files: {
       state: () => ipcRenderer.invoke("files:state"),
       pickFolder: () => ipcRenderer.invoke("files:pick"),
+      driveSources: () => ipcRenderer.invoke("files:drive-sources"),
+      driveFolders: (source, folder) => ipcRenderer.invoke("files:drive-folders", source, folder),
+      copyToDrive: (source, folder, kind) => ipcRenderer.invoke("files:drive-copy", source, folder, kind),
       checkFolders: paths => ipcRenderer.invoke("files:check", paths),
       share: token => ipcRenderer.invoke("files:share", token),
       stopSharing: folderId => ipcRenderer.invoke("files:stop", folderId),

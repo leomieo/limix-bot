@@ -15,7 +15,7 @@ const base: CloudFilesState = { phase: "idle", lastSyncedAt: 1, disk: null, shar
 const check = (name: string, extra: Partial<FolderCheck> = {}): FolderCheck =>
   ({ token: `t-${name}`, name, pcPath: `/Users/ada/${name}`, files: 120, bytes: 3 * 1024 ** 2, partial: false, refusal: null, ...extra });
 
-type FakeBridge = { [K in keyof CloudFilesBridge]: Mock<CloudFilesBridge[K]> };
+type FakeBridge = { [K in keyof CloudFilesBridge]: Mock<NonNullable<CloudFilesBridge[K]>> };
 let host: HTMLDivElement, root: Root, bridge: FakeBridge, emit: (state: CloudFilesState) => void;
 const off = vi.fn(), dispatch = vi.fn();
 async function mount(state: CloudFilesState = base, filesSuggest: string[] | null = null) {

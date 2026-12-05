@@ -2,7 +2,7 @@
 // driving it, with the owner's pairing token standing in for the desktop window's Cloud cookie. No network.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -57,6 +57,8 @@ beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "omb-cloud-sync-e2e-"));
   const dataDir = join(home, ".openmausbot");
   mkdirSync(dataDir, { recursive: true });
+  mkdirSync(join(home, "vm106", "Private"), { recursive: true });
+  mkdirSync(join(home, "google", "Private"), { recursive: true });
   const cli = join(home, "fixture-claude.mjs");
   writeFileSync(cli, `#!/usr/bin/env node
 if (process.argv[2] === "auth") {
@@ -86,6 +88,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "web"),
       OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
       OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`, OMB_SYNC_ROOT: join(home, "Synced"),
+      LIMIX_CLOUD_DRIVE_ROOT: join(home, "vm106"), LIMIX_GOOGLE_DRIVE_ROOT: join(home, "google"),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -200,3 +203,30 @@ it("a desktop's open long poll does not block a backup or a restore on My Cloud"
   expect(backup.status, JSON.stringify(backup.body)).not.toBe(409);
   await poll;
 }, 30_000);
+
+
+it.skipIf(process.platform !== "linux")("copies local files into each configured drive only for the owner", async () => {
+  const route = "/api/working-drive-import";
+  expect((await api("POST", route, { remote: true, body: { source: "cloudDrive", folder: "Private" } })).status).toBe(403);
+  expect((await api("POST", route, { body: { source: "cloudDrive", folder: "../google" } })).status).toBe(409);
+  for (const [source, disk] of [["cloudDrive", "vm106"], ["googleDrive", "google"]]) {
+    const begun = await api("POST", route, { body: { source, folder: "Private", name: "Source" } });
+    expect(begun.status).toBe(201);
+    const send = (name: string) => fetch(base + route + "/" + begun.body.id + "?" + new URLSearchParams({ path: name }), {
+      method: "PUT", headers: { ...ownerEdge(), "x-limix-file-size": "3", "content-type": "application/octet-stream" }, body: "abc",
+    });
+    expect((await send("../escape.txt")).status).toBe(400);
+    const link = join(home, disk!, "Private", ".limix-copy-" + begun.body.id, "link");
+    symlinkSync(home, link, "dir");
+    expect((await send("link/escaped.txt")).status).toBe(409);
+    expect(existsSync(join(home, "escaped.txt"))).toBe(false);
+    rmSync(link);
+    expect((await send("src/main.txt")).status).toBe(200);
+    expect((await send("src/main.txt")).status).toBe(409);
+    const complete = await api("POST", route + "/" + begun.body.id);
+    expect(complete.status).toBe(201);
+    expect(complete.body.files).toBe(1);
+    expect(readFileSync(join(home, disk!, "Private", complete.body.name, "src", "main.txt"), "utf8")).toBe("abc");
+    expect(readdirSync(join(home, disk!, "Private"))).toEqual([complete.body.name]);
+  }
+});

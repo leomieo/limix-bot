@@ -44,3 +44,31 @@ services:
 ```
 
 Thay đường dẫn ở máy chủ và tên thư mục dự án theo ổ đã gắn. Nếu chỉ có một nguồn, cấu hình đúng một biến và một bind mount. Tệp cấu hình áp dụng theo ID workspace khi dịch vụ quản lý khởi tạo hoặc tạo lại container. Dữ liệu trên các ổ này có vòng đời và bản sao lưu do hệ thống lưu trữ quản lý.
+
+## Thư mục riêng và thư mục dùng chung theo tài khoản
+
+Quản trị viên dùng danh sách workspace đã xác minh từ Limix Cloud để ánh xạ mỗi workspace về tài khoản sở hữu nó. Chuẩn bị trước các thư mục dưới từng ổ đã gắn, gồm `accounts/<account-id>` cho mỗi tài khoản và `shared/<share-id>` cho mỗi thư mục được chia sẻ. Các workspace thuộc cùng một tài khoản có thể gắn cùng thư mục riêng của tài khoản đó.
+
+Tệp manifest của máy chủ, ví dụ:
+
+```json
+{
+  "roots": {
+    "cloudDrive": "/mnt/limix-cloud-drive",
+    "googleDrive": "/mnt/limix-google-drive"
+  },
+  "accounts": [
+    { "id": "account-a", "homes": ["00000000-0000-0000-0000-000000000001"] },
+    { "id": "account-b", "homes": ["00000000-0000-0000-0000-000000000002"] }
+  ],
+  "shared": [
+    { "id": "design", "source": "cloudDrive", "access": { "account-a": "write", "account-b": "read" } }
+  ]
+}
+```
+
+Chạy `node deploy/managed-beta/working-storage-accounts.mjs manifest.json <thư-mục-dàn-dựng-mới>` trên máy chủ. Công cụ xác minh các thư mục nguồn có sẵn và tạo một cấu hình Compose cho mỗi workspace. Kiểm tra từng cấu hình trước khi áp dụng vào `LIMIX_WORKING_STORAGE_DIR`. Nếu workspace đã gắn ổ, giữ nguyên cấu hình cũ cho đến khi đã đối chiếu hoặc chuyển dữ liệu và đường dẫn thư mục làm việc đã lưu. Tệp mới chỉ gắn thư mục riêng và các thư mục chung được cấp phép, với mount chỉ đọc cho quyền `read`. Thu hồi quyền bằng cách gỡ mục cấp quyền và áp dụng lại cấu hình.
+
+Trên Limix Local, đăng nhập cùng tài khoản có My Cloud và mở **Tệp → Chép lên ổ Cloud**. Chọn **Mini LT VM106** hoặc **Google Drive**, mở **Private** hoặc thư mục **Shared** có quyền ghi, rồi chọn file hoặc thư mục từ máy. Bản chép có thư mục riêng để tránh ghi đè. Khi hoàn tất, đường dẫn hiện trên màn hình để thêm vào cấu hình bot hoặc nhóm trên Cloud. Giới hạn mỗi bản chép là 64 MiB mỗi tệp, 1 GiB tổng cộng và 4.096 tệp. Bản chép bỏ qua liên kết và thư mục phụ thuộc theo quy tắc của trang Tệp.
+
+Với Google Drive, các thư mục vật lý do quản trị viên tạo trong phạm vi mount đã cấp cho Limix Cloud. Việc cấp quyền qua mount Limix không thay đổi quyền chia sẻ bên trong Google Drive.

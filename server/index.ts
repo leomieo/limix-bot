@@ -1,3 +1,4 @@
+import { createWorkingDriveImportRoutes } from "./working-drive-import.ts";
 import { availableWorkingFolders, createWorkingFolderRoutes, validateWorkingFolders } from "./working-folders.ts";
 import { imageConnectorRefusal } from "./limix-image-routing.ts";
 import { createChiefTemplates } from "./chief-templates.ts"; import { botChannelParts } from "./bot-channels/adapters.ts"; import { createBotChannels } from "./bot-channels/engine.ts";
@@ -12492,7 +12493,7 @@ ROUTES.push(createRoomHoldRoutes({
   },
 }));
 // `routines` and `orgLibrary` are assigned at boot, after this line: read them per request.
-ROUTES.push(createWorkingFolderRoutes());
+ROUTES.push(createWorkingFolderRoutes(), createWorkingDriveImportRoutes());
 ROUTES.push(createGroupRoutes({
   store,
   cloudHome: Boolean(CLOUD_HOME),

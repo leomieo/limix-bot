@@ -31,7 +31,11 @@ export interface FolderCheck {
   /** "private": a folder of keys or settings (.ssh, .aws, Library, AppData…), never shared. */
   refusal: null | "not-a-folder" | "too-broad" | "app-data" | "already-shared" | "private";
 }
+export type CopyDriveSource = "cloudDrive" | "googleDrive";
 export interface CloudFilesBridge {
+  driveSources?: () => Promise<Partial<Record<CopyDriveSource, boolean>>>;
+  driveFolders?: (source: CopyDriveSource, folder: string) => Promise<{ directories: string[]; writable?: boolean }>;
+  copyToDrive?: (source: CopyDriveSource, folder: string, kind: "files" | "directory") => Promise<{ path: string; name: string; files: number; skipped: number } | null>;
   state(): Promise<CloudFilesState>;
   onState(callback: (state: CloudFilesState) => void): () => void;
   /** The native folder picker, then the check. Null when the person cancels. */

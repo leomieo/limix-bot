@@ -1,3 +1,15 @@
+Limix Bot 0.3.162
+
+## Tiếng Việt
+
+- Chép tệp và thư mục từ Limix Local vào Mini LT hoặc Google Drive của workspace Cloud qua trang Tệp.
+- Quản trị viên có thể gắn thư mục riêng cho từng tài khoản và cấp quyền đọc hoặc ghi với từng thư mục chung.
+
+## English
+
+- Copy files and folders from Limix Local to your Cloud workspace's Mini LT or Google Drive storage from Files.
+- Administrators can mount private folders per account and grant read or write access to individual shared folders.
+
 Limix Bot 0.3.161
 
 ## Tiếng Việt
