@@ -1,3 +1,4 @@
+import { BOT_PORTAL, portalRoute, portalRequest } from "./bot-portal";
 import { managedHostAssignments } from "./managed-host";
 import { managedWorkspace } from "./managed-workspace";
 import { resolveCloudAccountLink } from "./managed-account-link";
@@ -221,7 +222,12 @@ export function createWorker(
       try {
         config = readConfig(env);
         const origin = request.headers.get("origin");
-        if (origin && !config.allowedOrigins.has(origin)) {
+        if (portalRequest(url)) {
+            if (origin && origin !== BOT_PORTAL) throw new HTTPError(403, "origin_not_allowed");
+            const response = await portalRoute(await withBoundedRequestBody(request), env);
+            return secureResponse(response, request, config, requestId);
+          }
+          if (origin && !config.allowedOrigins.has(origin)) {
           return secureResponse(errorResponse(403, "origin_not_allowed"), request, config, requestId);
         }
         const boundedRequest = await withBoundedRequestBody(request);

@@ -1,4 +1,4 @@
-const reservedLabels = new Set(["admin", "accounts", "cloud", "tiktok", "www"]);
+const reservedLabels = new Set(["bot", "admin", "accounts", "cloud", "tiktok", "www"]);
 
 export function managedAccountHostname(principal: string, suffix: string): string | null {
   if (!principal.startsWith("limix:")) return null;

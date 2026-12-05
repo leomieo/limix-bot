@@ -156,7 +156,7 @@ if (import.meta.main) {
         console.log("Tunnel connector:", await ensureTunnel((await call("tunnel")).token));
         tunnelReady = true;
       }
-      const { homes, origins, accountOrigins, routing, power, resources } = await call("assignments?"+new URLSearchParams({ cpus:String(availableParallelism()), memoryGb:String(totalmem()/1024**3), capacity:String(capacity), accountHostnames: process.env.LIMIX_ACCOUNT_HOSTNAMES ?? "0" }));
+      const { homes, origins, accountOrigins, routing, power, resources } = await call("assignments?"+new URLSearchParams({ cpus:String(availableParallelism()), memoryGb:String(totalmem()/1024**3), capacity:String(capacity), accountHostnames: process.env.LIMIX_ACCOUNT_HOSTNAMES ?? "1" }));
       console.log("Cloud assignments:", homes.length, "routing:", routing);
       if (routing !== "ready") console.warn("Public addresses are still being set up; retrying next round.");
       if (!Array.isArray(homes) || !homes.every(id => typeof id === "string" && uuid.test(id))) throw new Error("Invalid update assignments");

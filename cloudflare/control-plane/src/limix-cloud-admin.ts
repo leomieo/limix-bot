@@ -84,7 +84,7 @@ async function betaRow(env: Env, principal: string): Promise<BetaRow | null> {
 }
 
 /** An approved account gets its workspace as soon as the desktop asks; the host picks it up on its next round. */
-async function ensureWorkspace(env: Env, principal: string): Promise<BetaRow | null> {
+export async function ensureWorkspace(env: Env, principal: string): Promise<BetaRow | null> {
   // The validated project owner has Cloud access without approving their own trial.
   if (principal === "limix:leox") {
     await env.DB.prepare("INSERT INTO managed_cloud_beta(principal) VALUES (?) ON CONFLICT(principal) DO NOTHING")
