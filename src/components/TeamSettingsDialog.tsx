@@ -227,7 +227,7 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
                 )}
                 {window.ogb?.pickFolder && <button type="button" disabled={running || !targets.length} className="ui-button" onClick={() => void chooseFolder()}>{t("room.folder.choose")}</button>}
                 <WorkingFolders key={"folders:" + workspaceTarget} folders={workingFolders} disabled={running || !targets.length}
-                  onChange={setWorkingFolders} appendOnly />
+                  onChange={setWorkingFolders} appendOnly allowRemote />
                 <SharedFolderPicker key={"shared:" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={chooseWorkspaceFolder} />
                 {folderError && <p role="alert" className="text-danger">{folderError}</p>}
               </div>

@@ -64,3 +64,46 @@ it("reuses a working folder for one new bot without applying it to the team", as
     vi.unstubAllGlobals();
   }
 });
+
+it("adds an account drive to all selected bots without changing their command folders", async () => {
+  fixture.bots = [
+    { id: "one", name: "Echo", section: "Delivery", cwd: "D:\\" } as Bot,
+    { id: "two", name: "Engineer", section: "Delivery", cwd: "D:\\" } as Bot,
+  ];
+  fixture.persist.mockClear();
+  fixture.persist.mockImplementation(async (id, patch) => ({ ...fixture.bots.find(bot => bot.id === id), ...patch }));
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    sources: { local: true, cloud: false, googleDrive: false, cloudDrive: false },
+  })));
+  const remoteList = vi.fn(async (_source: string, folder: string) => ({
+    path: "/mnt/cloud/" + folder, directories: folder ? [] : ["Projects"], truncated: false, account: "limix:fixture",
+  }));
+  vi.stubGlobal("ogb", { cloudAccount: { files: {
+    driveSources: async () => ({ cloudDrive: true, googleDrive: true }),
+    driveFolders: remoteList,
+  } } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="team-settings-dialog"] button')]
+    .find(element => element.textContent?.trim() === label)!;
+  try {
+    await act(async () => root.render(createElement(TeamSettingsDialog, { team: "Delivery", onClose: vi.fn() })));
+    await act(async () => button("Choose a folder for the bot").click());
+    expect(remoteList).toHaveBeenCalledWith("cloudDrive", "", true);
+    await act(async () => button("Projects").click());
+    expect(remoteList).toHaveBeenCalledWith("cloudDrive", "Projects", true);
+    await act(async () => button("Add to list").click());
+    await act(async () => button("Apply to 2 bots").click());
+    const workingFolders = [{ source: "cloudDrive", path: "Projects", account: "limix:fixture" }];
+    expect(fixture.persist.mock.calls.map(([id, patch]) => [id, patch])).toEqual([
+      ["one", { workingFolders }],
+      ["two", { workingFolders }],
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

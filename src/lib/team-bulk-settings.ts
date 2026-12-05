@@ -90,7 +90,9 @@ export function planTeamChange(bots: readonly Bot[], instances: readonly Instanc
     if (change.kind === "access") return planAccess(bot, change);
     if (change.kind === "workspace") {
       const existing = bot.workingFolders ?? [];
-      const additions = (change.folders ?? []).filter(folder => !existing.some(item => item.path === folder.path));
+      const additions = (change.folders ?? []).filter(folder => !existing.some(item =>
+        item.path === folder.path && item.account === folder.account && (!folder.account || item.source === folder.source),
+      ));
       const cwd = change.cwd !== bot.cwd ? change.cwd : undefined;
       if (!cwd && !additions.length) return { bot, status: "unchanged" };
       if (bot.busy) return { bot, status: "skip", reason: t("teamSettings.skip.busy") };
