@@ -1,3 +1,4 @@
+import { CLOUD_PAIR_SESSION_MS } from "./sessions.ts";
 // OMB Cloud Pro home machine. The server binds 127.0.0.1 behind an edge proxy and every request carries X-Forwarded-*
 // headers, so no network request is ever the loopback owner. The Admin never holds a session: it signs a request with the
 // bootstrap secret (HMAC-SHA256 over method, path and query, timestamp, nonce and body hash). A valid pairing request opens
@@ -212,7 +213,7 @@ export function createCloudPairing(options: {
       let parsed: unknown;
       try { parsed = input.body.length ? JSON.parse(input.body.toString("utf8")) : {}; } catch { return { status: 400, body: { error: "invalid_body" } }; }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { status: 400, body: { error: "invalid_body" } };
-      const { label, ttlSeconds, purpose, owner, team: claimedTeam, member: claimedMember } = parsed as { label?: unknown; ttlSeconds?: unknown; purpose?: unknown; owner?: unknown; team?: unknown; member?: unknown };
+      const { label, ttlSeconds, purpose, owner, accountLogin, team: claimedTeam, member: claimedMember } = parsed as { label?: unknown; ttlSeconds?: unknown; purpose?: unknown; owner?: unknown; accountLogin?: unknown; team?: unknown; member?: unknown };
       // A My Cloud is one person's: a team claim has no meaning there and is refused rather than ignored.
       if (!options.team && (claimedTeam !== undefined || claimedMember !== undefined)) return { status: 400, body: { error: "not_a_team" } };
       const claim = options.team ? parseMemberClaim(parsed as Record<string, unknown>, options.team) : null;
@@ -239,6 +240,7 @@ export function createCloudPairing(options: {
         label: typeof label === "string" && label.trim() ? label.trim() : "Limix Bot Cloud",
         ttlMs: ttl * 1000,
         browser,
+        ...(browser && !member && accountLogin === true ? { accountLogin: true } : { maxSessionMs: CLOUD_PAIR_SESSION_MS }),
         ...(browser ? { owner: owner as string } : {}),
         ...(member ? { member } : {}),
       });

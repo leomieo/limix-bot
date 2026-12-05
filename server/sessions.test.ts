@@ -828,3 +828,23 @@ describe("a member's own phone on a Team Cloud", () => {
     expect(registry.memberPhones(), "an ended phone is not listed").toEqual([]);
   });
 });
+
+it("expires Cloud pairing after 24 hours while a direct account sign-in remains revocable", () => {
+  const day = 24 * 3_600_000;
+  const phone = registry.openPairing({ maxSessionMs: day });
+  const paired = registry.exchange({ code: phone.credential, label: "Phone", source: "10.0.0.5" });
+  expect(paired.ok).toBe(true);
+  const browser = registry.openPairing({ browser: true, accountLogin: true });
+  const signedIn = registry.exchange({ code: browser.credential, label: "Browser", source: "10.0.0.6", browser: true });
+  expect(signedIn.ok).toBe(true);
+  if (!paired.ok || !signedIn.ok) throw new Error("Could not open test sessions");
+  expect(paired.session.expiresAt).toBe(clock + day);
+  expect(signedIn.session.scopes).toContain("admin");
+  clock += day - 1;
+  expect(registry.renew(paired.session.id)).toBe(false);
+  clock += 2;
+  expect(registry.isLive(paired.session.id)).toBe(false);
+  expect(registry.isLive(signedIn.session.id)).toBe(true);
+  expect(registry.revoke(signedIn.session.id)).toBe(true);
+  expect(registry.isLive(signedIn.session.id)).toBe(false);
+});

@@ -19,6 +19,8 @@ import type { SessionRegistry } from "../sessions.ts";
 export interface CloudSignedRequest { req: IncomingMessage; res: ServerResponse; url: URL; path: string; method: string }
 
 /** The bot box's self-report (server/bot-box): `{ box: "bwrap" | "off" | …, checks: "n/n" }`, read like health. */
+const CLOUD_DEVICES_PATH = "/api/cloud/devices";
+
 export const CLOUD_BOX_PATH = "/api/cloud/box";
 
 /** A Team Cloud's member left (removed, or they left): `{ email }`, signed with the body like the sleep request. What was
@@ -38,6 +40,7 @@ export function createCloudSignedRoutes(deps: {
   invited?: (member: string, by: string) => void;
   /** The team's rule turned remote access off: no browser sign-in for a User. */
   memberBrowserOff?: () => boolean;
+  devices?: Pick<SessionRegistry, "list" | "openPairings" | "revoke" | "cancelPairing">;
   health: Pick<CloudHealth, "report">;
   /** The home's power once the server listens (null before, and on a server that is not a Cloud home). */
   power?: () => Pick<CloudPower, "report" | "prepareSleep"> | null;
@@ -56,6 +59,7 @@ export function createCloudSignedRoutes(deps: {
   now?: () => number;
 }) {
   const pairing = createCloudPairing({ secret: deps.secret, sessions: deps.sessions, team: deps.team ?? null, ...(deps.invited ? { invited: deps.invited } : {}), ...(deps.memberBrowserOff ? { memberBrowserOff: deps.memberBrowserOff } : {}), now: deps.now });
+  const deviceRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const healthRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const powerReads = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const sleepRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
@@ -66,16 +70,34 @@ export function createCloudSignedRoutes(deps: {
   const policyNudges = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   /** True when the request was one of these and has been answered. */
   return async ({ req, res, url, path, method }: CloudSignedRequest): Promise<boolean> => {
+    const devices = path === CLOUD_DEVICES_PATH && !deps.team ? deps.devices : undefined;
     const power = path === CLOUD_POWER_PATH || path === CLOUD_POWER_SLEEP_PATH ? deps.power?.() ?? null : null;
     const teamAdmin = path === CLOUD_TEAM_ADMIN_PATH && deps.team ? deps.teamAdmin ?? null : null;
     const memberLeft = path === CLOUD_TEAM_MEMBER_LEFT_PATH && deps.team ? deps.memberLeft ?? null : null;
     const plan = path === CLOUD_PLAN_PATH && (deps.plan || deps.planTier) ? true : null;
     const policyChanged = path === CLOUD_TEAM_POLICY_CHANGED_PATH && deps.team ? deps.policyChanged ?? null : null;
-    if (path !== CLOUD_PAIRING_PATH && path !== CLOUD_HEALTH_PATH && path !== CLOUD_BOX_PATH && !power && !teamAdmin && !memberLeft && !plan && !policyChanged) return false;
+    if (path !== CLOUD_PAIRING_PATH && path !== CLOUD_HEALTH_PATH && path !== CLOUD_BOX_PATH && !devices && !power && !teamAdmin && !memberLeft && !plan && !policyChanged) return false;
     res.setHeader("cache-control", "no-store");
     const source = requestSource(req);
     const header = (name: string) => { const value = req.headers[name]; return typeof value === "string" ? value : undefined; };
     const signed = { timestamp: header("x-omb-cloud-timestamp"), nonce: header("x-omb-cloud-nonce"), signature: header("x-omb-cloud-signature") };
+    if (devices) {
+      if (method !== "POST") { json(res, 405, { error: "method_not_allowed" }); return true; }
+      const body = await readSignedBody(req);
+      const verdict = deviceRequests.verify({ ...signed, method, target: path, body });
+      if (!verdict.ok) { json(res, verdict.status, { error: verdict.error }); return true; }
+      let action;
+      try { action = JSON.parse(body.toString("utf8")); } catch { action = null; }
+      if (action?.kind === "revoke" || action?.kind === "cancel") {
+        if (typeof action.id !== "string") { json(res, 400, { error: "invalid_request" }); return true; }
+        const removed = action.kind === "revoke" ? devices.revoke(action.id) : devices.cancelPairing(action.id);
+        if (!removed) { json(res, 404, { error: "not_found" }); return true; }
+      } else if (action?.kind !== "list") {
+        json(res, 400, { error: "invalid_request" }); return true;
+      }
+      json(res, 200, { sessions: devices.list(), pairings: devices.openPairings() });
+      return true;
+    }
     if (power && path === CLOUD_POWER_PATH) {
       if (method !== "GET") { json(res, 405, { error: "method_not_allowed" }); return true; }
       const verdict = powerReads.verify({ ...signed, method, target: `${path}${url.search}`, body: "" });

@@ -1,3 +1,4 @@
+import { CLOUD_PAIR_SESSION_MS } from "./sessions.ts";
 import { createWorkingDriveImportRoutes } from "./working-drive-import.ts";
 import { driveFileActions, workingDriveFileRoutes } from "./working-drive-files.ts";
 import type { WorkingFolder } from "../shared/working-folders.ts";
@@ -13129,7 +13130,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if ("error" in requested) return json(res, 400, requested);
       let opened: ReturnType<typeof sessions.openPairing>;
       try {
-        opened = sessions.openPairing(requested);
+        opened = sessions.openPairing({ ...requested, ...(CLOUD_HOME ? { maxSessionMs: CLOUD_PAIR_SESSION_MS } : {}) });
       } catch (error) {
         if ((error as { code?: unknown }).code === "cloud_personal") return json(res, 403, { error: (error as Error).message, code: "cloud_personal", ...userErrorFields(error) });
         throw error;

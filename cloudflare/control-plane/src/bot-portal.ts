@@ -16,6 +16,7 @@ const loginFields = z.object({
   username: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(1024),
   browser: z.uuid(),
+  manage: z.boolean().optional(),
 });
 
 export function portalRequest(url: URL): boolean {
@@ -25,7 +26,7 @@ export function portalRequest(url: URL): boolean {
 async function login(request: Request, env: Env) {
   const parsed = loginFields.safeParse(await readBoundedJSON(request));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
-  const { username, password, browser } = parsed.data;
+  const { username, password, browser, manage } = parsed.data;
   const base = (env as Env & { LIMIX_ACCOUNT_URL?: string }).LIMIX_ACCOUNT_URL;
   if (!base?.startsWith("https://")) throw new HTTPError(503, "account_unavailable");
   const clientIP = request.headers.get("cf-connecting-ip");
@@ -54,8 +55,14 @@ async function login(request: Request, env: Env) {
   const entries = new Set(routing?.configured?.replace(/^wake-v[12]:/, "").split(","));
   const records = JSON.parse(routing?.routed ?? "{}");
   if (!records[canonical] || !records[hostname] || !entries.has(canonical) || (hostname !== canonical && !entries.has(hostname + "=" + canonical))) throw new HTTPError(409, "cloud_preparing");
+  if (manage === true) {
+    const ticket = await managementCookie(env, { token: user.token!, machineId: "limix-web-" + browser, key, expires: Date.now() + 900_000 });
+    const response = json({ manage: true });
+    response.headers.set("Set-Cookie", "__Host-limix-devices=" + ticket + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=900");
+    return response;
+  }
   const path = "/api/cloud/pairing";
-  const body = JSON.stringify({ purpose: "browser", owner: key + "@limix.invalid", label: "Limix Bot Cloud", ttlSeconds: 120 });
+  const body = JSON.stringify({ purpose: "browser", accountLogin: true, owner: key + "@limix.invalid", label: "Limix Bot Cloud", ttlSeconds: 120 });
   const secret = await homeBootstrapSecret(managedHostToken(env), row.workspace_id);
   const home = await fetch("https://" + canonical + path, {
     method: "POST", redirect: "manual", signal: AbortSignal.timeout(20000), body,
@@ -100,6 +107,8 @@ input,button{font:inherit;width:100%;min-height:48px;border-radius:10px}
 input{background:var(--field);color:var(--ink);border:1px solid #393b48;padding:10px 13px}
 input:focus{outline:2px solid var(--violet);outline-offset:2px}
 button[type=submit]{margin-top:22px;border:0;background:linear-gradient(105deg,#bea6ff,#8cdfee);color:#141026;font-weight:750;cursor:pointer}
+button.secondary{margin-top:8px;background:var(--field);color:var(--ink);border:1px solid var(--line)}
+.device-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.device-row button{width:auto;padding-inline:10px}.device-row small{display:block;color:var(--muted)}
 button[type=submit]:hover{filter:brightness(1.12)}button:disabled{opacity:.65;cursor:wait}
 button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
 .password{position:relative}.password input{padding-right:66px}
@@ -128,6 +137,7 @@ function loginPage() {
     <button class="toggle" type="button" aria-controls="password" aria-label="Hiện mật khẩu">Hiện</button>
   </div>
   <button type="submit">Đăng nhập</button>
+  <button type="submit" class="secondary" value="manage">Quản lý thiết bị</button>
 </form>`, `
 const login=document.querySelector("form"), status=document.querySelector("#status"), button=login.querySelector('[type="submit"]');
 const password=document.querySelector("#password"), toggle=document.querySelector(".toggle");
@@ -147,10 +157,11 @@ login.onsubmit=async event=>{
   try {
     let browser=localStorage.getItem("limix-cloud-browser");
     if(!browser){browser=crypto.randomUUID();localStorage.setItem("limix-cloud-browser",browser)}
-    const res=await fetch("/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.querySelector("#user").value,password:document.querySelector("#password").value,browser})});
+    const res=await fetch("/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.querySelector("#user").value,password:document.querySelector("#password").value,browser,manage:event.submitter?.value==="manage"})});
     const data=await res.json();
     if(!res.ok)throw new Error(data.error);
     document.querySelector("#password").value="";
+    if(data.manage){location.assign("/devices");return}
     status.textContent="Đăng nhập thành công. Đang mở Bot Cloud của bạn…";
     const form=document.createElement("form"), field=document.createElement("input");
     form.method="post";form.action=data.destination;
@@ -160,10 +171,105 @@ login.onsubmit=async event=>{
 };`, true);
 }
 
+const managementSession = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_.~-]{8,256}$/),
+  machineId: z.string().regex(/^limix-web-[a-f0-9-]{36}$/),
+  key: z.string(),
+  expires: z.number(),
+});
+type ManagementSession = z.infer<typeof managementSession>;
+const managerEncoder = new TextEncoder();
+const managerContext = managerEncoder.encode("limix-device-management-v1");
+
+async function managerKey(env: Env) {
+  const digest = await crypto.subtle.digest("SHA-256", managerEncoder.encode(managedHostToken(env) + ":limix-device-management-v1"));
+  return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function managementCookie(env: Env, session: ManagementSession) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: managerContext }, await managerKey(env), managerEncoder.encode(JSON.stringify(session))));
+  return btoa(String.fromCharCode(...iv, ...encrypted)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+async function managerSession(request: Request, env: Env): Promise<ManagementSession> {
+  const cookie = /(?:^|;\s*)__Host-limix-devices=([A-Za-z0-9_-]{40,2048})(?=;|$)/.exec(request.headers.get("cookie") ?? "")?.[1];
+  if (!cookie) throw new HTTPError(401, "unauthorized");
+  try {
+    const bytes = Uint8Array.from(atob(cookie.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+    const decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: managerContext }, await managerKey(env), bytes.slice(12));
+    const session = managementSession.parse(JSON.parse(new TextDecoder().decode(decoded)));
+    if (session.expires > Date.now()) return session;
+  } catch {}
+  throw new HTTPError(401, "unauthorized");
+}
+async function manageDevices(request: Request, env: Env) {
+  const input = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("list") }),
+    z.object({ kind: z.enum(["revoke", "cancel"]), id: z.uuid() }),
+  ]).safeParse(await readBoundedJSON(request));
+  if (!input.success) throw new HTTPError(400, "invalid_request");
+  const session = await managerSession(request, env);
+  const base = (env as Env & { LIMIX_ACCOUNT_URL?: string }).LIMIX_ACCOUNT_URL;
+  if (!base?.startsWith("https://")) throw new HTTPError(503, "account_unavailable");
+  const validation = await fetch(base.replace(/\/+$/, "") + "/validate", {
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: session.token, machine_id: session.machineId }),
+  });
+  const user = validation.ok ? await validation.json<{ valid?: boolean; username?: string }>() : null;
+  if (user?.valid !== true || typeof user.username !== "string" || limixUserKey(user.username) !== session.key) {
+    throw new HTTPError(401, "unauthorized");
+  }
+  const row = await ensureWorkspace(env, "limix:" + session.key);
+  if (!row?.workspace_id) throw new HTTPError(403, "beta_required");
+  const hostname = managedHomeHostname(row.workspace_id, readConfig(env).cloudflare.companionHostSuffix);
+  if ((await routedHostnames(env)).has(hostname) === false) throw new HTTPError(409, "cloud_preparing");
+  if (row.power_desired === "asleep") await wakeHome(env, row.workspace_id);
+  const path = "/api/cloud/devices", body = JSON.stringify(input.data);
+  const secret = await homeBootstrapSecret(managedHostToken(env), row.workspace_id);
+  const response = await fetch("https://" + hostname + path, {
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(20000), body,
+    headers: { "content-type": "application/json", ...await homeRequestHeaders(secret, "POST", path, body) },
+  });
+  if (!response.ok) throw new HTTPError(response.status === 404 ? 404 : 503, "cloud_unavailable");
+  const result = await response.json<{ sessions: { id: string; label: string; expiresAt: number }[]; pairings: { id: string; label: string; expiresAt: number }[] }>();
+  return json({
+    sessions: result.sessions.filter(item => z.uuid().safeParse(item.id).success).map(({ id, label, expiresAt }) => ({ id, label, expiresAt })),
+    pairings: result.pairings.map(({ id, label, expiresAt }) => ({ id, label, expiresAt })),
+  });
+}
+
+function devicesPage() {
+  return page("Quản lý thiết bị", '<div id="devices"></div><a class="retry" href="/">Về trang đăng nhập</a>', `
+const box=document.querySelector("#devices"), status=document.querySelector("#status");
+async function update(kind="list",id){
+  const response=await fetch("/api/devices",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind,id})});
+  if(response.status===401){location.replace("/");return}
+  if(!response.ok)throw new Error();
+  const {sessions,pairings}=await response.json();
+  box.replaceChildren();
+  for(const [items,action,label] of [[sessions,"revoke","Thu hồi"],[pairings,"cancel","Hủy mã"]]){
+    for(const item of items){
+      const row=document.createElement("div"), info=document.createElement("span"), time=document.createElement("small"), button=document.createElement("button");
+      row.className="device-row";info.textContent=item.label||"Thiết bị Cloud";
+      time.textContent=item.expiresAt>250000000000000?"Cho đến khi thu hồi":new Date(item.expiresAt).toLocaleString("vi-VN");
+      info.append(time);button.textContent=label;
+      button.onclick=async()=>{if(!confirm(label+" thiết bị hoặc mã này?"))return;button.disabled=true;try{await update(action,item.id)}catch{button.disabled=false;fail()}};
+      row.append(info,button);box.append(row);
+    }
+  }
+  status.textContent=box.children.length?"":"Chưa có thiết bị hay mã ghép nối.";
+}
+function fail(){status.textContent="Không tải được thiết bị. Hãy thử lại.";status.dataset.error=""}
+update().catch(fail);
+`);
+}
+
 export async function portalRoute(request: Request, env: Env) {
   const url = new URL(request.url);
   if (url.origin === BOT_PORTAL && url.pathname === "/" && request.method === "GET") return loginPage();
+  if (url.origin === BOT_PORTAL && url.pathname === "/devices" && request.method === "GET") return devicesPage();
   if (request.method !== "POST" || request.headers.get("origin") !== BOT_PORTAL) throw new HTTPError(403, "forbidden");
+  if (url.origin === BOT_PORTAL && url.pathname === "/api/devices") return manageDevices(request, env);
   if (url.origin === BOT_PORTAL && url.pathname === "/login") return login(request, env);
   if (url.origin === BOT_PORTAL || url.pathname !== FINISH) throw new HTTPError(404, "not_found");
   if (!(await routedHostnames(env)).has(url.hostname)) throw new HTTPError(404, "not_found");

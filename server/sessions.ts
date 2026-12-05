@@ -20,6 +20,8 @@ export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];
 
 export { formatPairingCode, normalizePairingCode, PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH, PAIRING_CREDENTIAL_PREFIX };
+export const CLOUD_PAIR_SESSION_MS = 24 * 3_600_000;
+const ACCOUNT_SESSION_EXPIRY = 253402300799999;
 export const PAIRING_CODE_TTL_MS = 10 * 60_000;
 export const PAIRING_CODE_MAX_TTL_MS = 24 * 3_600_000;
 /** Not clamped: an invalid value falls back to the default, so a typo never becomes a policy. */
@@ -37,7 +39,7 @@ export const SESSION_RENEW_WHEN_LEFT_MS = SESSION_TTL_MS / 2;
 const TEAM_ACTIVE_MS = 60 * 60_000;
 
 export function cookieMaxAgeSeconds(session: { expiresAt: number }, now = Date.now()): number {
-  return Math.max(1, Math.floor((session.expiresAt - now) / 1000));
+  return Math.max(1, Math.min(400 * 86400, Math.floor((session.expiresAt - now) / 1000)));
 }
 export const STREAM_TICKET_TTL_MS = 5 * 60_000;
 type Lockout = { readonly failures: number; readonly windowMs: number; readonly lockMs: number };
@@ -82,6 +84,8 @@ const sessionSchema = z.object({
   vouchedAt: z.number().optional(),
   /** A browser sign-in (PairingCode `browser`): accepted only as its browser's cookie, never as a bearer token. */
   cookieOnly: z.literal(true).optional(),
+  accountLogin: z.literal(true).optional(),
+  fixedExpiry: z.literal(true).optional(),
   owner: z.string().max(254).optional(),
   /** A Team Cloud's sign-in for moving one bot in (server/team-move-in.ts): it reaches that bot's move routes only. */
   moveIn: z.string().regex(/^[\w-]{1,128}$/).optional(),
@@ -124,6 +128,8 @@ export interface PairingCode {
   memberCheckedAt?: number;
   /** The session it opens is an access token that lasts exactly this long. */
   tokenTtlMs?: number;
+  accountLogin?: true;
+  maxSessionMs?: number;
 }
 
 export interface PublicPairing {
@@ -362,7 +368,7 @@ export class SessionRegistry {
     }
   }
 
-  openPairing(input: { scopes?: Scope[]; label?: string; ttlMs?: number; tokenTtlMs?: number; browser?: boolean; owner?: string; member?: TeamMember; memberCheckedAt?: number } = {}): { id: string; code: string; credential: string; expiresAt: number } {
+  openPairing(input: { scopes?: Scope[]; label?: string; ttlMs?: number; tokenTtlMs?: number; maxSessionMs?: number; accountLogin?: boolean; browser?: boolean; owner?: string; member?: TeamMember; memberCheckedAt?: number } = {}): { id: string; code: string; credential: string; expiresAt: number } {
     this.prune();
     const now = this.now();
     const code = generatePairingCode();
@@ -377,6 +383,8 @@ export class SessionRegistry {
       label: (input.label ?? "").trim().slice(0, 80),
       createdAt: now,
       expiresAt: now + (input.ttlMs ?? PAIRING_CODE_TTL_MS),
+      ...(input.accountLogin && input.browser && !input.member ? { accountLogin: true as const } : {}),
+      ...(input.maxSessionMs !== undefined ? { maxSessionMs: input.maxSessionMs } : {}),
       ...(input.browser ? { browser: true as const, ...(input.owner ? { owner: input.owner } : {}) } : {}),
       ...(input.member ? { member: input.member, ...(input.memberCheckedAt !== undefined ? { memberCheckedAt: input.memberCheckedAt } : {}) } : {}),
       ...(input.tokenTtlMs !== undefined && !input.browser && !input.member ? { tokenTtlMs: input.tokenTtlMs } : {}),
@@ -478,7 +486,12 @@ export class SessionRegistry {
       scopes: [...pairing.scopes],
       createdAt: now,
       lastSeenAt: now,
-      expiresAt: pairing.member ? teamSessionExpiresAt(checkedAt, now + SESSION_TTL_MS) : now + Math.min(pairing.tokenTtlMs ?? SESSION_TTL_MS, SESSION_MAX_AGE_MS),
+      expiresAt: pairing.accountLogin ? ACCOUNT_SESSION_EXPIRY : Math.min(
+        pairing.member ? teamSessionExpiresAt(checkedAt, now + SESSION_TTL_MS) : now + Math.min(pairing.tokenTtlMs ?? SESSION_TTL_MS, SESSION_MAX_AGE_MS),
+        now + (pairing.maxSessionMs ?? Infinity),
+      ),
+      ...(pairing.accountLogin ? { accountLogin: true as const } : {}),
+      ...(pairing.maxSessionMs !== undefined ? { fixedExpiry: true as const } : {}),
       ...(pairing.tokenTtlMs !== undefined ? { token: true as const } : {}),
       ...(pairing.browser ? { cookieOnly: true as const, ...(pairing.owner ? { owner: pairing.owner } : {}) } : {}),
       ...(pairing.member ? { email: pairing.member.email, teamRole: pairing.member.role, membershipAuthority: "team" as const } : {}),
@@ -498,7 +511,7 @@ export class SessionRegistry {
    * One whose role changed since is left to end. */
   private memberChecked(member: TeamMember, now: number): void {
     for (const session of this.sessions) {
-      if (session.memberCheckedAt === undefined || session.membershipAuthority !== "team" || session.email !== member.email || session.teamRole !== member.role || session.expiresAt <= now) continue;
+      if (session.memberCheckedAt === undefined || session.membershipAuthority !== "team" || session.email !== member.email || session.teamRole !== member.role || session.expiresAt <= now || session.fixedExpiry) continue;
       session.memberCheckedAt = now;
       session.expiresAt = Math.max(session.expiresAt, teamSessionExpiresAt(now, Math.min(now + SESSION_TTL_MS, session.createdAt + SESSION_MAX_AGE_MS)));
     }
@@ -532,6 +545,7 @@ export class SessionRegistry {
     let changed = false;
     for (const session of this.sessions) {
       if (session.email !== address || session.teamRole !== role || !this.vouchable(session, now)) continue;
+      if (session.fixedExpiry) continue;
       if (session.memberCheckedAt !== undefined) session.memberCheckedAt = now; else session.vouchedAt = now;
       const next = Math.min(teamSessionExpiresAt(now, Math.min(now + SESSION_TTL_MS, session.createdAt + SESSION_MAX_AGE_MS)), session.lastSeenAt + TEAM_ACTIVE_MS);
       if (next > session.expiresAt) { session.expiresAt = next; changed = true; }
@@ -679,7 +693,7 @@ export class SessionRegistry {
     this.recheckMembership();
     const record = this.sessions.find((s) => s.id === sessionId);
     const now = this.now();
-    if (!record || record.expiresAt <= now || record.token) return false;
+    if (!record || record.expiresAt <= now || record.token || record.fixedExpiry || record.accountLogin) return false;
     if (record.expiresAt - now > SESSION_RENEW_WHEN_LEFT_MS) return false;
     const proposed = Math.min(now + SESSION_TTL_MS, record.createdAt + SESSION_MAX_AGE_MS);
     const next = record.membershipAuthority === "team" ? teamSessionExpiresAt(Math.max(record.memberCheckedAt ?? record.createdAt, record.vouchedAt ?? 0), proposed) : proposed;
