@@ -724,6 +724,14 @@ const support = (
   promptUnreachedModel: openCodePromptUnreachedModel,
   limitFacts: openCodeLimitFacts,
   describeAccountError: describeOpenCodeAccountError,
+  modelConfigMtimeMs(environment) {
+    const dir = opencodeConfigDir(environment);
+    const paths = ["config.json", "opencode.json", "opencode.jsonc"].map(name => join(dir, name));
+    if (environment.OPENCODE_CONFIG) paths.push(environment.OPENCODE_CONFIG);
+    return Math.max(...paths.map(path => {
+      try { return statSync(path).mtimeMs; } catch { return -Infinity; }
+    }));
+  },
   resolveModels: async (environment, config, instanceId, fresh, allowEnv) => {
     if (fresh) markOpenCodeCatalogRefreshed(instanceId, (sources.now ?? Date.now)());
     await refreshLiveModelLists(environment, { lists: sources.liveLists, fetch: sources.fetch, now: sources.now });

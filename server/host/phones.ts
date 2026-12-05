@@ -35,7 +35,7 @@ export interface PhonesDeps {
   sharedMembership(): boolean;
   store: Pick<Store, "appendMessage" | "bot" | "groupByThread" | "messagesFor">;
   sessions: Pick<SessionRegistry, "list" | "isLive" | "onSessionRevoked">;
-  routines(): { listRoutines(): Routine[] } | null;
+  routines(): { listRoutines(): Routine[]; routineHeld(id: string): Readonly<Routine> | undefined } | null;
   ownerOrAdmin(auth: RequestAuth): boolean;
   cloudOwnerSession(auth: RequestAuth): boolean;
   /** The lent-Mac test on a Cloud home: null when the turn may use the owner's things. */
@@ -88,7 +88,7 @@ export function createPhones(deps: PhonesDeps) {
       adminPersons: () => new Set(deps.sessions.list().filter((session) => session.scopes.includes("admin")).map((session) => personKey(session))),
       originIsUser: () => deps.originIsUser(turn),
       ownerWrote: (id) => {
-        const routine = deps.routines()?.listRoutines().find((candidate) => candidate.id === id);
+        const routine = deps.routines()?.routineHeld(id);
         return Boolean(routine && routineAuthors?.authored(routine.id, routine));
       },
     });
