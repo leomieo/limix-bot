@@ -1,3 +1,13 @@
+Limix Bot 0.3.160
+
+## Tiếng Việt
+
+- Trong Cài đặt → AI, chọn Kết nối FCC dưới Claude hoặc Codex. Limix Bot Cloud nhận API key của NVIDIA NIM, OpenRouter hoặc Groq và ID model cho bot. Trên máy tính, bạn có thể kết nối máy chủ FCC riêng.
+
+## English
+
+- Connect an FCC endpoint under Claude or Codex in Settings → AI. Limix Bot Cloud accepts a provider API key and model ID for NVIDIA NIM, OpenRouter or Groq. On desktop, connect an existing FCC server.
+
 Limix Bot 0.3.159
 
 ## Tiếng Việt
