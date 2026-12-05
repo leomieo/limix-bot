@@ -30,6 +30,7 @@ it("reuses a working folder for one new bot without applying it to the team", as
   const button = (text: string) => [...dialog().querySelectorAll("button")].find(item => item.textContent?.startsWith(text))!;
   try {
     await act(async () => root.render(createElement(TeamSettingsDialog, { team: "Delivery", onClose: vi.fn() })));
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     await act(async () => button("Echo").click());
     expect(button("Echo").getAttribute("aria-pressed")).toBe("true");
     const reuse = () => dialog().querySelector<HTMLSelectElement>("select")!;
@@ -41,6 +42,7 @@ it("reuses a working folder for one new bot without applying it to the team", as
     expect(dialog().querySelector("input")?.value).toBe("/project");
     await act(async () => button("All team members").click());
     expect(dialog().querySelector("input")?.value).toBe("");
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     await act(async () => button("Echo").click());
     await select("/project");
     expect(dialog().querySelector('[data-testid="team-settings-rows"]')?.textContent).toContain("Echo");
