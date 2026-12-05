@@ -6,7 +6,7 @@ import { constants } from "node:fs";
 import { DATA_DIR } from "./config.ts";
 import { sharedComputerOperation } from "./shared-computers.ts";
 import { resolveWorkingDriveFolder, validDriveSubfolder } from "./working-folders.ts";
-import { executeSharedOperation } from "../electron/shared-computer-access.mjs";
+import { executeSharedFileOperation } from "../electron/shared-file-access.mjs";
 
 export const driveFileActions = new Set(["list_files", "read_file", "write_file", "edit_file", "append_file"]);
 
@@ -30,7 +30,7 @@ export const workingDriveFileRoutes: RouteHandler = async ({ method, path, auth,
     const { root, actual } = await resolveWorkingDriveFolder(source, body.folder);
     if (actual !== join(await realpath(root), ...body.folder.split("/"))) return json(res, 403, { error: "Linked folders are unavailable." });
     const writable = await access(actual, constants.W_OK).then(() => true, () => false);
-    const result = await executeSharedOperation({
+    const result = await executeSharedFileOperation({
       enabled: true, folders: [{ id: operation.data.folder_id, path: actual, write: writable }], protectedPaths: [DATA_DIR],
     }, operation.data, AbortSignal.any([abort.signal, AbortSignal.timeout(20_000)]));
     return json(res, 200, { result });
