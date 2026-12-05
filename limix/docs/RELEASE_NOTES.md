@@ -1,3 +1,13 @@
+Limix Bot 0.3.166
+
+## Tiếng Việt
+
+- Có thể chọn thư mục từ ổ đã kết nối với tài khoản Limix và áp dụng cho nhiều bot Local cùng lúc trong Thiết lập nhóm.
+
+## English
+
+- Choose a folder on a drive connected to your Limix account and assign it to several Local bots at once in Team settings.
+
 Limix Bot 0.3.165
 
 ## Tiếng Việt
