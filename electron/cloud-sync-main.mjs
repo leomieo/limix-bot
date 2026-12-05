@@ -52,8 +52,8 @@ export function installCloudFiles({ app, ipcMain, dialog, shell, powerMonitor, f
   };
   const handle = (channel, work) => ipcMain.handle(channel, localWorkspaceOnly(channel, work));
   const driveCopy = cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, checkFolder: folder => service.check(folder) });
-  handle("files:drive-sources", () => driveCopy.sources());
-  handle("files:drive-folders", (_event, source, folder) => driveCopy.list(source, folder));
+  handle("files:drive-sources", (_event, owner) => driveCopy.sources(owner === true));
+  handle("files:drive-folders", (_event, source, folder, owner) => driveCopy.list(source, folder, owner === true));
   handle("files:drive-copy", (_event, source, folder, kind) => driveCopy.copy(source, folder, kind));
   handle("files:state", () => service.state());
   handle("files:pick", async () => {
@@ -115,5 +115,5 @@ export function installCloudFiles({ app, ipcMain, dialog, shell, powerMonitor, f
     tokens.clear();
     if (started) service.start();
   };
-  return { start, accountChanged, running: () => service.running(), close: () => { clearInterval(follow); service.close(); } };
+  return { start, accountChanged, runWorkingDrive: driveCopy.runWorkingDrive, running: () => service.running(), close: () => { clearInterval(follow); service.close(); } };
 }

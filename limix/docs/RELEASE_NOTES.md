@@ -1,3 +1,15 @@
+Limix Bot 0.3.163
+
+## Tiếng Việt
+
+- Bot Local có thể đọc và chỉnh tệp trên Mini LT VM106 hoặc Google Drive ngay trong chat. Chọn thư mục trong cài đặt của bot bằng tài khoản Limix.
+- Tài khoản Cloud beta đã được duyệt có thể đăng nhập tại bot.limixmedia.com để vào thẳng Bot Cloud của mình mà không cần nhập mã.
+
+## English
+
+- Local bots can read and edit files on Mini LT VM106 or Google Drive in chat. Choose the folder in the bot's settings using your Limix account.
+- Approved Cloud beta accounts can sign in at bot.limixmedia.com to open their own Bot Cloud without entering a code.
+
 Limix Bot 0.3.162
 
 ## Tiếng Việt

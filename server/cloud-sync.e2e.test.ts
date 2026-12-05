@@ -166,7 +166,7 @@ it("shares a PC folder as a read-only copy: changes go to My Cloud, a bot's edit
   }
 }, 60_000);
 
-it("a bot's turn wakes the desktop, and its new work comes down to Documents/MausBot/<bot>/<conversation>", async () => {
+it("a bot's turn wakes the desktop, and its new work comes down to Documents/Limix Bot/<bot>/<conversation>", async () => {
   const pcHome = realpathSync(mkdtempSync(join(tmpdir(), "omb-files-pc-")));
   const created = await api("POST", "/api/bots", { body: { name: "Report Owl", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } } });
   const bot = created.body.bot as { id: string; threadId: string };
@@ -185,7 +185,7 @@ it("a bot's turn wakes the desktop, and its new work comes down to Documents/Mau
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { body: { text: "write the report" } })).status).toBe(202);
     expect((await woken).folderIds).toContain(`bot-${bot.id}-${bot.threadId}`);
     await service.pass();
-    const owl = join(pcHome, "Documents", "MausBot", "Report Owl");
+    const owl = join(pcHome, "Documents", "Limix Bot", "Report Owl");
     const [conversation] = readdirSync(owl);
     expect(readFileSync(join(owl, conversation!, "report.md"), "utf8")).toBe("# Q3");
   } finally {
@@ -228,5 +228,27 @@ it.skipIf(process.platform !== "linux")("copies local files into each configured
     expect(complete.body.files).toBe(1);
     expect(readFileSync(join(home, disk!, "Private", complete.body.name, "src", "main.txt"), "utf8")).toBe("abc");
     expect(readdirSync(join(home, disk!, "Private"))).toEqual([complete.body.name]);
+  }
+});
+
+it("reads and edits both account drives through the authenticated file route", async () => {
+  const route = "/api/working-drive-file";
+  const operation = {
+    action: "write_file", computer_id: "7f5bb61a-2d7a-424b-91c2-21052eaee1d2", folder_id: "7f5bb61a-2d7a-424b-91c2-21052eaee1d3",
+    path: "chat-note.txt", content: "from Local",
+  };
+  const use = (source: string, action = operation, folder = "Private") => api("POST", route, { body: { source, folder, operation: action } });
+  expect((await api("POST", route, { remote: true, body: { source: "cloudDrive", folder: "Private", operation } })).status).toBe(403);
+  expect((await use("cloudDrive", operation, "../google")).status).toBe(400);
+  expect((await use("cloudDrive", { ...operation, action: "run_command" })).status).toBe(400);
+  for (const [source, disk] of [["cloudDrive", "vm106"], ["googleDrive", "google"]] as const) {
+    const saved = await use(source, operation);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const read = await use(source, { ...operation, action: "read_file" });
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(read.body)).toContain("from Local");
+    expect((await use(source, { ...operation, action: "edit_file", old_text: "Local", new_text: "chat" } as typeof operation)).status).toBe(200);
+    expect(readFileSync(join(home, disk, "Private", operation.path), "utf8")).toBe("from chat");
+    rmSync(join(home, disk, "Private", operation.path));
   }
 });

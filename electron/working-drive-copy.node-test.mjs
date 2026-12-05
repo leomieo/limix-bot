@@ -51,3 +51,31 @@ test("copies a picked project into My Cloud without deleting the original", asyn
     await rm(fixture, { force: true, recursive: true });
   }
 });
+
+test("uses the selected Limix account for remote operations and rejects account changes", async () => {
+  const origin = "https://cloud.test";
+  let account = "limix:alice";
+  const requests = [];
+  const drive = cloudDriveCopy({
+    cloudOrigin: () => origin,
+    cloudAccount: () => ({
+      state: () => ({ account: { id: account } }),
+      homeTarget: () => ({ origin }),
+      pairHome: async () => ({ origin, code: "fixture-code" }),
+    }),
+    async fetch(input, init) {
+      requests.push(input);
+      if (input.endsWith("/api/auth/pair")) return Response.json({ token: "fixture-session" });
+      assert.equal(init.headers.authorization, "Bearer fixture-session");
+      return Response.json({ result: { content: [] } });
+    },
+  });
+  const folder = { account, source: "cloudDrive", path: "Private" };
+  const operation = { action: "list_files" };
+  await drive.runWorkingDrive(folder, operation, new AbortController().signal);
+  account = "limix:bob";
+  await assert.rejects(drive.runWorkingDrive(folder, operation, new AbortController().signal), /Sign in/);
+  account = folder.account;
+  await assert.rejects(drive.runWorkingDrive(folder, operation, AbortSignal.abort()));
+  assert.deepEqual(requests.map(url => new URL(url).pathname), ["/api/auth/pair", "/api/working-drive-file"]);
+});

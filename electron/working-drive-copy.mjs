@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
@@ -8,24 +9,47 @@ const fileLimit = 64 * 1024 ** 2;
 const batchLimit = 1024 ** 3;
 
 export function cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, checkFolder }) {
-  function session() {
+  let ownerSession;
+  async function ownerToken(origin, account, assertAccount, signal) {
+    if (ownerSession?.origin === origin && ownerSession.account === account) return ownerSession.token;
+    const grant = await cloudAccount().pairHome();
+    signal.throwIfAborted();
+    assertAccount();
+    if (grant.origin !== origin) throw new Error("The verified Cloud address changed.");
+    const response = await fetch(origin + "/api/auth/pair", {
+      method: "POST", headers: { origin, "content-type": "application/json" }, credentials: "omit", redirect: "error", signal,
+      body: JSON.stringify({ code: grant.code, label: "Limix Bot Local storage", attemptId: randomUUID() }),
+    });
+    const answer = await response.json().catch(() => null);
+    assertAccount();
+    if (!response.ok || typeof answer?.token !== "string") throw new Error("Could not connect to your Limix Cloud.");
+    ownerSession = { account, origin, token: answer.token };
+    return ownerSession.token;
+  }
+  function session(expectedAccount) {
     const origin = cloudOrigin();
     const account = cloudAccount().state().account?.id;
-    if (!origin || !account) throw new Error("Sign in to your Limix Cloud.");
+    if (!origin || !account || (expectedAccount && (account !== expectedAccount || cloudAccount().homeTarget()?.origin !== origin))) throw new Error("Sign in to your Limix Cloud.");
     const assertAccount = () => {
       if (cloudOrigin() !== origin || cloudAccount().state().account?.id !== account) throw new Error("The signed-in account changed.");
     };
-    const request = async (route, { method = "GET", body, headers } = {}) => {
+    const request = async (route, { method = "GET", body, headers, signal, owner = false } = {}) => {
+      signal ??= AbortSignal.timeout(180_000);
+      if (owner && cloudAccount().homeTarget()?.origin !== origin) throw new Error("Sign in to your Limix Cloud.");
+      const bearer = owner ? await ownerToken(origin, account, assertAccount, signal) : null;
       assertAccount();
+      signal.throwIfAborted();
       const response = await fetch(origin + route, {
-        method, body, headers: { origin, ...headers }, credentials: "include", redirect: "error", cache: "no-store",
-        signal: AbortSignal.timeout(180_000),
+        method, body, headers: { origin, ...headers, ...(bearer ? { authorization: "Bearer " + bearer } : {}) }, credentials: bearer ? "omit" : "include", redirect: "error", cache: "no-store",
+        signal,
       });
+      if (owner && response.status === 401 && ownerSession?.token === bearer) ownerSession = undefined;
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error ?? "Could not access the drive on Limix Cloud.");
+      assertAccount();
       return result;
     };
-    return { request, assertAccount };
+    return { request, assertAccount, account };
   }
 
   async function collect(file, relative, state) {
@@ -56,8 +80,26 @@ export function cloudDriveCopy({ fetch, cloudOrigin, cloudAccount, dialog, check
   };
 
   return {
-    sources: () => session().request("/api/working-folders").then(result => result.sources),
-    list: (source, folder) => session().request(sourceQuery(source, folder)),
+    sources: (owner = false) => session().request("/api/working-folders", { owner }).then(result => result.sources),
+    async list(source, folder, owner = false) {
+      const { request, account } = session();
+      return { ...await request(sourceQuery(source, folder), { owner }), account };
+    },
+    async runWorkingDrive(folder, operation, signal) {
+      const { request, assertAccount } = session(folder.account);
+      const cancelled = new AbortController();
+      const watch = setInterval(() => {
+        try { assertAccount(); } catch { cancelled.abort(); }
+      }, 150);
+      try {
+        return (await request("/api/working-drive-file", {
+          method: "POST", body: JSON.stringify({ source: folder.source, folder: folder.path, operation }),
+          headers: { "content-type": "application/json" }, owner: true, signal: AbortSignal.any([signal, cancelled.signal]),
+        })).result;
+      } finally {
+        clearInterval(watch);
+      }
+    },
     async copy(source, folder, kind) {
       if (kind !== "directory" && kind !== "files") throw new Error("Choose files or a folder.");
       const { request, assertAccount } = session();

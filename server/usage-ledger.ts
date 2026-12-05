@@ -14,7 +14,7 @@ import type { RequestAuth } from "./request-auth.ts";
  * person whose turn delegated to it. */
 export type UsageTrigger =
   | { kind: "user"; email?: string; label?: string }
-  | { kind: "owner"; email?: string }
+  | { kind: "owner"; email?: string; trustedDesktop?: true }
   | { kind: "routine"; routineId?: string; label?: string; runId?: string; email?: string }
   | { kind: "bot"; botId?: string; email?: string }
   | { kind: "helper"; botId?: string; job?: string; email?: string };
@@ -208,7 +208,7 @@ export function parseUsageRange(from: string | null | undefined, to: string | nu
 export function usageTriggerFor(auth: RequestAuth): UsageTrigger {
   return auth.kind === "session"
     ? { kind: "user", ...(auth.session.email ? { email: auth.session.email } : {}), label: auth.session.label }
-    : { kind: "owner" };
+    : { kind: "owner", ...(auth.trust !== "service" && !auth.companionDevice ? { trustedDesktop: true } : {}) };
 }
 
 export function queuedTurnTrigger(item: { trigger?: UsageTrigger; sender?: ResolvedSender; peerAsk?: unknown }): UsageTrigger | undefined {

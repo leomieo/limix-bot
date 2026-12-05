@@ -4,6 +4,7 @@ export type WorkingFolderSource = (typeof WORKING_FOLDER_SOURCES)[number];
 export interface WorkingFolder {
   source: WorkingFolderSource;
   path: string;
+  account?: string;
 }
 
 export interface WorkingFolderListing {

@@ -1,4 +1,6 @@
 import { createWorkingDriveImportRoutes } from "./working-drive-import.ts";
+import { driveFileActions, workingDriveFileRoutes } from "./working-drive-files.ts";
+import type { WorkingFolder } from "../shared/working-folders.ts";
 import { availableWorkingFolders, createWorkingFolderRoutes, validateWorkingFolders } from "./working-folders.ts";
 import { imageConnectorRefusal } from "./limix-image-routing.ts";
 import { createChiefTemplates } from "./chief-templates.ts"; import { botChannelParts } from "./bot-channels/adapters.ts"; import { createBotChannels } from "./bot-channels/engine.ts";
@@ -1519,9 +1521,46 @@ const browserCleanup: BrowserCleanupCoordinator = new BrowserCleanupCoordinator(
     return true;
   },
 });
+const WORKING_DRIVE = "7f5bb61a-2d7a-424b-91c2-21052eaee1d2";
+const workingDriveReplies = new Map<string, (body: unknown) => void>();
+function remoteDriveFolders(turn: InternalCapability) {
+  if (!utilityParentPort || !DESKTOP_MANAGED || CLOUD_HOME || HOSTED_WORKSPACE || turn.externalRuntime || turn.roomHandoffId
+    || store.groupByThread(turn.threadId) || !internalCapabilityIsActive(turn) || !directRequestOwners.get(turn.threadId)?.localDriveOwner
+    || turnOrigin(turn).kind !== "user" || botApiThread(turn.threadId) || cloudGuestDriven(turn.threadId)) return [];
+  return (store.bot(turn.botId)?.workingFolders ?? []).filter(folder => folder.account).map(folder => {
+    const key = createHash("sha256").update(JSON.stringify([folder.account, folder.source, folder.path])).digest("hex");
+    const id = key.slice(0, 8) + "-" + key.slice(8, 12) + "-4" + key.slice(13, 16) + "-8" + key.slice(17, 20) + "-" + key.slice(20, 32);
+    return { folder, id, name: (folder.source === "cloudDrive" ? "Mini LT VM106" : "Google Drive") + " / " + folder.path };
+  });
+}
+
+function requestWorkingDrive(folder: WorkingFolder, operation: unknown, signal: AbortSignal): Promise<unknown> {
+  return new Promise((resolve) => {
+    const id = randomUUID();
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(26_000)]);
+    const finish = (answer: unknown) => {
+      workingDriveReplies.delete(id);
+      deadline.removeEventListener("abort", abort);
+      resolve(answer);
+    };
+    function abort() {
+      utilityParentPort?.postMessage({ type: "limix:working-drive-cancel", id });
+      finish({ error: "Drive request ended. Check the file before retrying a write." });
+    }
+    if (deadline.aborted) { abort(); return; }
+    deadline.addEventListener("abort", abort, { once: true });
+    workingDriveReplies.set(id, finish);
+    utilityParentPort?.postMessage({ type: "limix:working-drive", id, folder, operation });
+  });
+}
+
 const phoneSecrets = new PhoneSecretBridge(postDesktopPrivateMessage);
 utilityParentPort?.on("message", (event) => {
   const message = event?.data;
+  if (message && "type" in message && message.type === "limix:working-drive-result" && "id" in message && typeof message.id === "string") {
+    workingDriveReplies.get(message.id)?.("error" in message ? { error: message.error } : { result: "result" in message ? message.result : null });
+    return;
+  }
   try {
     if (applyDesktopMutationTokenMessage(message) || desktopComputer.receive(message) || tailnetShare.receive(message, (answer) => utilityParentPort?.postMessage(answer))) return;
     if (handleDesktopTrustedApprovalMessage(message)) return;
@@ -1869,7 +1908,7 @@ function agentsIntegration(
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
-  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
+  const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending() || Boolean(DESKTOP_MANAGED && bot?.workingFolders?.some(folder => folder.account)), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host: { ...host, knowledge: Boolean(bot && knowledge.enabled(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId)) } },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
@@ -1972,7 +2011,7 @@ const directTurnGenerationByThread = new Map<string, string>();
 const directRequestOwners = new Map<string, {
   generation: string; messageId?: string; generations: Set<string>; turnId: string | null; stopped?: boolean;
   automation?: RoutineRunTrigger;
-  origin?: WorkOrigin; personLine?: true; kind?: TurnKind;
+  origin?: WorkOrigin; personLine?: true; kind?: TurnKind; localDriveOwner?: boolean;
   gmailDrafts?: Set<string>;
 }>();
 
@@ -7887,7 +7926,7 @@ async function beginTurn(
     gmailDrafts: opts?.coordination ? gmailDrafts.forNode(opts.coordination.id) :
       continuation && previousRequest && !previousRequest.stopped && (!requestMessageId || previousRequest.messageId === requestMessageId)
         ? previousRequest.gmailDrafts ?? new Set<string>() : new Set<string>(),
-    generations: requestGenerations, turnId: null, ...(opts?.automationSource ? { automation: opts.automationSource } : {}), origin: requestOrigin, ...(personLine || (continued && previousRequest?.personLine) ? { personLine: true as const } : {}),
+    generations: requestGenerations, turnId: null, localDriveOwner: personLine && opts?.trigger?.kind === "owner" && opts.trigger.trustedDesktop === true && requestOrigin.kind === "user", ...(opts?.automationSource ? { automation: opts.automationSource } : {}), origin: requestOrigin, ...(personLine || (continued && previousRequest?.personLine) ? { personLine: true as const } : {}),
     kind: directTurnKind({ ...opts, peerAsk: opts?.peerAsk ?? userMessage.peerAsk }) });
   const notesRefused = CLOUD_PERSONAL && cloudHomeOwnTurnRefusal(cloudLendingTurn({ botId, threadId, generation: dispatchClaimId })) !== null;
   if (notesRefused) noteForeignTurn(botId, threadId, dispatchClaimId);
@@ -8537,7 +8576,7 @@ async function beginTurn(
           cwd: liveBot?.cwd ?? bot.cwd,
           connectedApps: setupConnectedApps(bot, instance.adapter.capabilities.composioMcp === true, Boolean(integrations.composio)),
         }) },
-        { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { workingFolders, attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
+        { id: "files", label: "File locations", text: worksInWorkspace ? (bot.workingFolders?.some(folder => folder.account) ? "For a configured Limix account drive (Mini LT VM106 or Google Drive), use list_shared_computers and shared_computer file actions with relative paths. " : "") + workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { workingFolders, attachFile: Boolean(integrations.agents) && !CLOUD_HOME && !HOSTED_WORKSPACE }) : "" },
         { id: "shell", label: "Long-running commands", text: worksInWorkspace ? longCommandsPrompt(computerPromptKind) : "" },
         { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind) + (computerPromptKind === "vm-private" || computerPromptKind === "vm-shared" ? limixTeamDesktopNote(bot) : "") },
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
@@ -12494,6 +12533,7 @@ ROUTES.push(createRoomHoldRoutes({
 }));
 // `routines` and `orgLibrary` are assigned at boot, after this line: read them per request.
 ROUTES.push(createWorkingFolderRoutes(), createWorkingDriveImportRoutes());
+if (CLOUD_PERSONAL) ROUTES.push(workingDriveFileRoutes);
 ROUTES.push(createGroupRoutes({
   store,
   cloudHome: Boolean(CLOUD_HOME),
@@ -13497,14 +13537,24 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         return json(res, 200, { claimed: true });
       }
       // Off: a 404 like a route that never existed. On: a turn sees only the computers of the person it provably acts for.
-      if (method === "GET" && path === "/api/internal/shared-computers" && botLending()) {
+      if (method === "GET" && path === "/api/internal/shared-computers") {
+        const drives = remoteDriveFolders(internalCapability);
+        if (drives.length && !botLending()) return json(res, 200, { computers: [{ id: WORKING_DRIVE, name: "Limix account drives", folders: drives.map(({ id, name }) => ({ id, name })) }] });
+        if (!botLending()) return json(res, 404, { error: "unknown internal endpoint" });
+        const driveComputers = drives.length ? [{ id: WORKING_DRIVE, name: "Limix account drives", folders: drives.map(({ id, name }) => ({ id, name })) }] : [];
         const principal = sharedComputerPrincipal(internalCapability); await sharedComputers.settledAfterWake(principal, () => internalCapabilityIsActive(internalCapability));
         // `say` too: the bot says why instead of asking the person to open OpenMausBot, which can't help while the computer is lent already.
         const why = CLOUD_HOME && !principal && (CLOUD_TEAM || sharedComputers.status(CLOUD_HOME_LENDER).length > 0) ? cloudLendingRefusalNotice(internalCapability) : null;
-        return json(res, 200, { computers: sharedComputers.list(principal), ...sharedComputers.away(principal), ...sharedComputers.screenNotLent(principal), ...(why ? { unavailable: cloudLendingRefusalForBot(internalCapability), say: why } : {}) });
+        return json(res, 200, { computers: [...driveComputers, ...sharedComputers.list(principal)], ...sharedComputers.away(principal), ...sharedComputers.screenNotLent(principal), ...(why ? { unavailable: cloudLendingRefusalForBot(internalCapability), say: why } : {}) });
       }
-      if (method === "POST" && path === "/api/internal/shared-computers" && botLending()) {
-        const parsed = sharedComputerOperation.safeParse(await readInternalBody());
+      if (method === "POST" && path === "/api/internal/shared-computers") {
+        const parsed = sharedComputerOperation.safeParse(await readInternalBody(730_000));
+        if (parsed.success && parsed.data.computer_id === WORKING_DRIVE) {
+          const selected = remoteDriveFolders(internalCapability).find(entry => entry.id === parsed.data.folder_id);
+          if (!selected || !driveFileActions.has(parsed.data.action)) return json(res, 403, { error: "Choose an available Limix account folder and a file operation." });
+          const answer = await requestWorkingDrive(selected.folder, parsed.data, callSignal) as { error?: string };
+          return json(res, answer.error ? 409 : 200, answer);
+        }
         if (!botLending()) return json(res, 404, { error: "unknown internal endpoint" });
         if (!parsed.success) return json(res, 400, { error: "Invalid shared computer operation" });
         // The bot's own "no computer" setting holds on a lent screen too.
