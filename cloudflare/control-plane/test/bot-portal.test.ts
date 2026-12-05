@@ -49,7 +49,7 @@ it("hands off to the verified account hostname only when it routes to the same w
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input) === bindings.LIMIX_ACCOUNT_URL + "/login") return Response.json({ ok: true, token: "account-secret", username: "aelimix" });
     expect(String(input)).toBe("https://" + canonical + "/api/cloud/pairing");
-    expect(JSON.parse(String(init?.body))).toMatchObject({ purpose: "browser", owner: "aelimix@limix.invalid" });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ purpose: "browser", accountLogin: true, owner: "aelimix@limix.invalid" });
     expect(new Headers(init?.headers).get("x-omb-cloud-signature")).toMatch(/^v1=/);
     return Response.json({ purpose: "browser", credential });
   });
@@ -61,4 +61,43 @@ it("hands off to the verified account hostname only when it routes to the same w
   expect(landing.status).toBe(200);
   expect(landing.headers.get("cache-control")).toBe("no-store");
   expect(await landing.text()).toContain('fetch("/api/auth/pair"');
+});
+
+it("lists and revokes devices on the verified account's home only", async () => {
+  const workspace = crypto.randomUUID(), device = crypto.randomUUID();
+  const canonical = "lc-" + workspace.replaceAll("-", "") + ".limixmedia.com";
+  const alias = "aelimix.limixmedia.com";
+  await env.DB.prepare("INSERT INTO managed_cloud_beta(principal,workspace_id,requested_at) VALUES (?,?,?)")
+    .bind("limix:aelimix", workspace, new Date().toISOString()).run();
+  await env.DB.prepare("INSERT INTO managed_cloud_host(id,tunnel_id,routed,configured) VALUES (1,'test',?,?)")
+    .bind(JSON.stringify({ [canonical]: "1", [alias]: "2" }), "wake-v2:" + canonical + "," + alias + "=" + canonical).run();
+  let valid = true;
+  const routed: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (url === bindings.LIMIX_ACCOUNT_URL + "/login") return Response.json({ ok: true, token: "fixture-account-token", username: "aelimix" });
+    if (url === bindings.LIMIX_ACCOUNT_URL + "/validate") {
+      expect(JSON.parse(String(init?.body)).token).toBe("fixture-account-token");
+      return Response.json({ valid, username: "aelimix" });
+    }
+    expect(url).toBe("https://" + canonical + "/api/cloud/devices");
+    expect(new Headers(init?.headers).get("x-omb-cloud-signature")).toMatch(/^v1=/);
+    routed.push(JSON.parse(String(init?.body)));
+    return Response.json({ sessions: [{ id: device, label: "Pixel", expiresAt: 253402300799999, tokenHash: "hidden" }], pairings: [] });
+  });
+  const send = (path: string, body: unknown, cookie?: string, origin = BOT_PORTAL) => request(BOT_PORTAL + path, {
+    method: "POST", headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+  });
+  expect((await send("/api/devices", { kind: "list" })).status).toBe(401);
+  const response = await send("/login", { username: "aelimix", password: "fixture", browser: crypto.randomUUID(), manage: true });
+  const setCookie = response.headers.get("set-cookie") ?? "";
+  expect(setCookie).toContain("HttpOnly; Secure; SameSite=Strict");
+  const cookie = setCookie.split(";")[0];
+  expect((await send("/api/devices", { kind: "list" }, cookie, "https://other.limixmedia.com")).status).toBe(403);
+  const result = await (await send("/api/devices", { kind: "list" }, cookie)).json() as { sessions: unknown[] };
+  expect(result.sessions).toEqual([{ id: device, label: "Pixel", expiresAt: 253402300799999 }]);
+  expect((await send("/api/devices", { kind: "revoke", id: device }, cookie)).status).toBe(200);
+  valid = false;
+  expect((await send("/api/devices", { kind: "list" }, cookie)).status).toBe(401);
+  expect(routed).toEqual([{ kind: "list" }, { kind: "revoke", id: device }]);
 });

@@ -1,14 +1,24 @@
+Limix Bot 0.3.165
+
+## Tiếng Việt
+
+- Quản lý thiết bị và thu hồi mã ghép nối từ trang đăng nhập Limix Bot Cloud.
+- Phiên được ghép qua QR hoặc liên kết có mã có hiệu lực tối đa 24 giờ. Phiên đăng nhập trực tiếp bằng tài khoản Limix được giữ cho đến khi bạn đăng xuất hoặc thu hồi.
+
+## English
+
+- Manage devices and revoke pairing codes from the Limix Bot Cloud sign-in page.
+- Sessions paired through a QR code or pairing link last at most 24 hours. Direct Limix account sessions remain active until sign-out or revocation.
+
 Limix Bot 0.3.164
 
 ## Tiếng Việt
 
-- Khi chép tệp lớn lên Mini LT VM106 hoặc Google Drive, Limix Bot tự gửi theo từng phần và lưu thành một tệp nguyên vẹn. Dung lượng khả dụng phụ thuộc vào ổ đích.
 - Tab Thư viện ưu tiên tệp đã chia sẻ gần đây và gom các tệp chưa chia sẻ vào một mục thu gọn.
 - Mục Thư mục làm việc ưu tiên bộ chọn thư mục cho bot và thu gọn phần cấu hình đường dẫn chạy lệnh.
 
 ## English
 
-- Limix Bot transfers large files to Mini LT VM106 or Google Drive in segments and saves each as a single complete file. Available space depends on the destination drive.
 - The Library shows recent shared files first and groups unshared files in a collapsible section.
 - Working folders puts the folder picker first and collapses the command-folder settings.
 
@@ -16,12 +26,10 @@ Limix Bot 0.3.163
 
 ## Tiếng Việt
 
-- Bot Local có thể đọc và chỉnh tệp trên Mini LT VM106 hoặc Google Drive ngay trong chat. Chọn thư mục trong cài đặt của bot bằng tài khoản Limix.
 - Tài khoản Cloud beta đã được duyệt có thể đăng nhập tại bot.limixmedia.com để vào thẳng Bot Cloud của mình mà không cần nhập mã.
 
 ## English
 
-- Local bots can read and edit files on Mini LT VM106 or Google Drive in chat. Choose the folder in the bot's settings using your Limix account.
 - Approved Cloud beta accounts can sign in at bot.limixmedia.com to open their own Bot Cloud without entering a code.
 
 Limix Bot 0.3.162

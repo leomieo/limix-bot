@@ -494,3 +494,28 @@ it("tells the Admin's signed health read a failed turn's code, never its words, 
   expect((await read("W".repeat(43))).status).toBe(401);
   expect((await api("GET", "/api/cloud/health?after=0", { remote: true })).status).toBe(401);
 });
+
+it("lists live devices and cancels or revokes access only with the Cloud signature", async () => {
+  const target = "/api/cloud/devices";
+  const send = (data: object, signed = true) => {
+    const body = JSON.stringify(data), timestamp = String(Math.floor(Date.now() / 1000)), nonce = randomBytes(16).toString("base64url");
+    return api("POST", target, { remote: true, body: data, headers: signed ? {
+      "x-omb-cloud-timestamp": timestamp, "x-omb-cloud-nonce": nonce,
+      "x-omb-cloud-signature": "v1=" + cloudRequestSignature(secret, timestamp, nonce, "POST", target, body),
+    } : {} });
+  };
+  expect((await send({ kind: "list" }, false)).status).toBe(401);
+  const created = await api("POST", "/api/auth/pairing", { body: { label: "Device fixture" } });
+  expect(created.status).toBe(200);
+  const listed = await send({ kind: "list" });
+  expect(listed.status).toBe(200);
+  expect(listed.body.pairings.some((item: { id: string }) => item.id === created.body.id)).toBe(true);
+  expect((await send({ kind: "cancel", id: created.body.id })).status).toBe(200);
+  expect((await api("POST", "/api/auth/pair", { remote: true, body: { code: created.body.code } })).status).toBe(401);
+  const next = await api("POST", "/api/auth/pairing", { body: { label: "Revocation fixture" } });
+  const accepted = await api("POST", "/api/auth/pair", { remote: true, body: { code: next.body.code } });
+  expect(accepted.status).toBe(200);
+  expect(accepted.body.session.expiresAt - accepted.body.session.createdAt).toBe(24 * 3600_000);
+  expect((await send({ kind: "revoke", id: accepted.body.session.id })).status).toBe(200);
+  expect((await api("GET", "/api/auth/session", { remote: true, headers: { authorization: "Bearer " + accepted.body.token } })).status).toBe(401);
+});
