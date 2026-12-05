@@ -28,10 +28,14 @@ const draftOf = (instance: InstanceInfo): Draft => ({
   model: (instance.claudeEndpoint ?? instance.codexEndpoint)?.model ?? "",
 });
 
-export function EndpointForm({ instance, engine, onDone, xingchi = false }: { xingchi?: boolean; instance?: InstanceInfo; engine: Engine; onDone: () => void }) {
+export function EndpointForm({ instance, engine, onDone, xingchi = false, fcc }: { xingchi?: boolean; fcc?: "managed" | "external"; instance?: InstanceInfo; engine: Engine; onDone: () => void }) {
   const { dispatch } = useStore();
   const official = OFFICIAL[engine];
-  const [draft, setDraft] = useState<Draft>(instance ? draftOf(instance) : xingchi ? { ...EMPTY, name: "Xingchi (Codex Responses)", url: XINGCHI_URL } : EMPTY);
+  const [draft, setDraft] = useState<Draft>(instance ? draftOf(instance) : fcc ? { ...EMPTY,
+    name: engine === "claude" ? "FCC · Claude Code" : "FCC · Codex",
+    url: engine === "claude" ? "http://127.0.0.1:8082" : "http://127.0.0.1:8082/v1",
+    model: "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+  } : xingchi ? { ...EMPTY, name: "Xingchi (Codex Responses)", url: XINGCHI_URL } : EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const field = (key: keyof Draft) => ({
@@ -40,7 +44,8 @@ export function EndpointForm({ instance, engine, onDone, xingchi = false }: { xi
     spellCheck: false,
     disabled: saving,
   });
-  const ready = Boolean(draft.name.trim() && (draft.url.trim() || engine === "codex") && (instance || draft.token.trim()));
+  const tokenLabel = t(fcc === "managed" ? "fcc.providerKey" : "claudeEndpoints.token");
+  const ready = Boolean(draft.name.trim() && (draft.url.trim() || engine === "codex") && (instance || draft.token.trim()) && (fcc !== "managed" || draft.model.trim()));
 
   const save = async () => {
     if (saving || !ready) return;
@@ -57,7 +62,11 @@ export function EndpointForm({ instance, engine, onDone, xingchi = false }: { xi
     try {
       const result = instance
         ? await api(`/api/instances/${encodeURIComponent(instance.instanceId)}/${engine}-endpoint`, { method: "PATCH", body: JSON.stringify(body) })
-        : await api(`/api/instances/${engine}-endpoint`, { method: "POST", body: JSON.stringify(body) });
+        : fcc === "managed"
+          ? await api("/api/instances/fcc-endpoint", { method: "POST", body: JSON.stringify({
+            engine, displayName: body.displayName, token: body.token, model: draft.model.trim(),
+          }) })
+          : await api(`/api/instances/${engine}-endpoint`, { method: "POST", body: JSON.stringify(body) });
       if (Array.isArray(result.instances)) dispatch({ type: "instances", instances: result.instances });
       onDone();
     } catch (cause) {
@@ -78,20 +87,20 @@ export function EndpointForm({ instance, engine, onDone, xingchi = false }: { xi
         {t("claudeEndpoints.name")}
         <input {...field("name")} maxLength={80} autoFocus aria-label={t("claudeEndpoints.name")} className={INPUT} />
       </label>
-      <label className="flex flex-col gap-1 text-[12px] font-medium text-ink">
+      {fcc !== "managed" && <label className="flex flex-col gap-1 text-[12px] font-medium text-ink">
         {t("claudeEndpoints.baseUrl")}
         <input {...field("url")} readOnly={xingchi || instance?.codexEndpoint?.profile === "xingchi"} type="url" maxLength={2048} placeholder={official.url} aria-label={t("claudeEndpoints.baseUrl")} className={cn(INPUT, "font-mono")} />
-      </label>
+      </label>}
       <label className="flex flex-col gap-1 text-[12px] font-medium text-ink">
-        {t("claudeEndpoints.token")}
-        <input {...field("token")} type="password" maxLength={4096} autoComplete="off" aria-label={t("claudeEndpoints.token")} className={cn(INPUT, "font-mono")}
+        {tokenLabel}
+        <input {...field("token")} type="password" maxLength={4096} autoComplete="off" aria-label={tokenLabel} className={cn(INPUT, "font-mono")}
           placeholder={instance ? t("claudeEndpoints.tokenKeep") : ""} />
       </label>
       <label className="flex flex-col gap-1 text-[12px] font-medium text-ink">
         {t("claudeEndpoints.model")}
         <input {...field("model")} maxLength={160} placeholder={official.model} aria-label={t("claudeEndpoints.model")} className={cn(INPUT, "font-mono")} />
       </label>
-      <p className="text-[12px] leading-4 text-ink-secondary">{t("claudeEndpoints.modelHint")}</p>
+      <p className="text-[12px] leading-4 text-ink-secondary">{t(fcc === "managed" ? "fcc.managedHint" : fcc ? "fcc.externalHint" : "claudeEndpoints.modelHint")}</p>
       {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onDone} disabled={saving} className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-control disabled:opacity-50">{t("common.cancel")}</button>
@@ -160,6 +169,7 @@ function AgentEndpoints({ engine }: { engine: Engine }) {
   const { state } = useStore();
   const endpoints = state.instances.filter((instance) => !instance.readOnly && (engine === "claude" ? instance.claudeEndpoint : instance.codexEndpoint));
   const [adding, setAdding] = useState(false);
+  const [fcc, setFcc] = useState(false);
   return (
     <div data-claude-endpoints={engine === "claude" ? "" : undefined} data-codex-endpoints={engine === "codex" ? "" : undefined} className="mt-3 space-y-2">
       <div className="text-[13px] leading-[18px] text-ink">{t(engine === "claude" ? "claudeEndpoints.title" : "agentEndpoints.codexTitle")}</div>
@@ -169,11 +179,14 @@ function AgentEndpoints({ engine }: { engine: Engine }) {
         : <ul className="divide-y divide-hairline/40 rounded-xl border border-hairline/50 bg-panel/40">
           {endpoints.map((instance) => <li key={instance.instanceId} className="px-3 py-2.5"><EndpointManage instance={instance} showName /></li>)}
         </ul>}
-      {adding
+      {fcc
+        ? <EndpointForm engine={engine} fcc={state.config?.cloudHome ? "managed" : "external"} onDone={() => setFcc(false)} />
+        : !adding && <button type="button" className="ui-button" onClick={() => setFcc(true)}>{t("fcc.connect")}</button>}
+      {!fcc && (adding
         ? <EndpointForm engine={engine} onDone={() => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)} className="flex min-h-8 w-fit items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-accent">
           <Plus size={14} />{t("claudeEndpoints.add")}
-        </button>}
+        </button>)}
     </div>
   );
 }

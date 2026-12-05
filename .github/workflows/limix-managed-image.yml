@@ -31,7 +31,8 @@ jobs:
           LIMIX_DESKTOP_IMAGE: limix-desktop:fixture
         run: |
           node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs
-          LIMIX_HOME_IMAGE=limix-managed-home:beta node deploy/managed-beta/smoke.mjs
+          docker run --rm --network none -e LD_LIBRARY_PATH=/opt/limix-fcc/lib -v "$PWD/deploy/managed-beta/fcc-smoke.py:/tmp/fcc-smoke.py:ro" --entrypoint /opt/limix-fcc/bin/python3 limix-managed-home:beta -I /tmp/fcc-smoke.py /opt/limix-fcc/worker.py
+          LIMIX_FCC_SMOKE=1 LIMIX_HOME_IMAGE=limix-managed-home:beta node deploy/managed-beta/smoke.mjs
           LIMIX_HOME_IMAGE=limix-managed-home:beta node deploy/managed-beta/update-smoke.mjs
       - name: Publish versioned managed image
         env:

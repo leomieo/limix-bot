@@ -9,10 +9,11 @@ const fixture = vi.hoisted(() => ({
   posts: [] as Array<{ path: string; body: Record<string, string> }>,
   deletes: [] as string[],
   rejectDiscovery: false,
+  cloudHome: false,
 }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
-  useStore: () => ({ state: { instances: fixture.instances, bots: [], config: {} }, dispatch: () => {}, refreshInstances: async () => {} }),
+  useStore: () => ({ state: { instances: fixture.instances, bots: [], config: { cloudHome: fixture.cloudHome } }, dispatch: () => {}, refreshInstances: async () => {} }),
   api: async (path: string, init?: { method?: string; body?: string }) => {
     if (init?.method === "DELETE") { fixture.deletes.push(path); return {}; }
     if (!init?.body) return {};
@@ -49,6 +50,20 @@ async function input(label: string, value: string, scope: ParentNode = container
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+it("sends managed FCC credentials only to the workspace setup route", async () => {
+  fixture.cloudHome = true;
+  try {
+    await act(async () => root.render(createElement(CodexEndpoints)));
+    await click("Connect FCC");
+    expect(container.querySelector('input[type="url"]')).toBeNull();
+    await input("Provider API key", "fixture-key");
+    await click("Save");
+    expect(fixture.posts.at(-1)).toEqual({ path: "/api/instances/fcc-endpoint", body: {
+      engine: "codex", displayName: "FCC · Codex", model: "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b", token: "fixture-key",
+    } });
+  } finally { fixture.cloudHome = false; }
+});
+
 it("starts the Claude form empty, with Anthropic's URL only as a placeholder", async () => {
   await act(async () => root.render(createElement(ClaudeEndpoints)));
   await click("Add endpoint");
@@ -90,7 +105,7 @@ it("edits and confirms deletion on only the chosen API row in AI settings", asyn
   await click("Delete", row);
   expect(fixture.deletes).toEqual([]);
   await click("Delete", document.querySelector('[role="alertdialog"]')!);
-  expect(fixture.deletes).toEqual(["/api/instances/codex-endpoint-b"]);
+  expect(fixture.deletes).toEqual(["/api/instances/codex-endpoint-b?reassign=1"]);
 });
 it("saves OpenAI for Codex when the URL is left empty, without an OAuth step", async () => {
   await act(async () => root.render(createElement(CodexEndpoints)));
