@@ -7,6 +7,10 @@ Trong cài đặt bot hoặc phòng nhóm, mở **Thư mục làm việc → Th�
 - **Google Drive** dùng thư mục đã được gắn bởi ứng dụng hoặc dịch vụ Google Drive trên máy chạy Limix Bot. Kết nối Google Drive ở mục Ứng dụng kết nối cấp công cụ truy cập theo API và quản lý đăng nhập riêng với ổ đĩa của hệ điều hành.
 - **Ổ đĩa Cloud (Mini LT VM106)** dùng thư mục dự án được xuất từ ổ đĩa đã có trên VM106. Có thể dùng giao thức chia sẻ hiện tại của VM, chẳng hạn SMB hoặc NFS, để gắn ổ đĩa vào máy chạy Limix Bot.
 
+## Dùng ổ của tài khoản Limix trong chat Local
+
+Trong ứng dụng desktop, đăng nhập Limix rồi vào cài đặt bot Local, mở **Thư mục làm việc → Thêm thư mục** và chọn **Google Drive** hoặc **Ổ đĩa Cloud (Mini LT VM106)**. Chọn một thư mục trên My Cloud, chẳng hạn **Private** hoặc một thư mục trong **Shared** mà quản trị viên đã cấp quyền. Trong chat trực tiếp với bot, yêu cầu đọc hoặc chỉnh tệp trong thư mục đã chọn. Bot dùng công cụ tệp từ xa theo quyền của thư mục. Lệnh shell trên máy Local vẫn dùng hệ thống tệp Local.
+
 ## Tại máy local hoặc máy chủ tự quản lý
 
 Gắn từng ổ bằng tài khoản mà tiến trình Limix Bot có thể đọc hoặc ghi theo quyền mong muốn. Đặt biến môi trường sau cho tiến trình Limix Bot, rồi khởi động lại ứng dụng hoặc dịch vụ.

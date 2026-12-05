@@ -77,7 +77,7 @@ export function BotWorkingFolders({ bot, disabled }: { bot: Pick<Bot, "id" | "wo
   const save = async (workingFolders: WorkingFolder[]) => {
     await request(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ workingFolders }) });
   };
-  return <WorkingFolders folders={bot.workingFolders} disabled={disabled} onChange={save} />;
+  return <WorkingFolders allowRemote folders={bot.workingFolders} disabled={disabled} onChange={save} />;
 }
 
 export function WorkingFolder({ bot }: { bot: Bot }) {

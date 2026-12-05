@@ -1200,7 +1200,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
       if (trustedApprovalMode.receive(proc, message)) return;
       if (managedDesktopRelay.receive(proc, message)) return;
       if (orgLibrary?.receive(message)) return;
-      if (receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
+      if (receiveWorkingDrive(proc, message) || receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }
@@ -2726,6 +2726,29 @@ const lendingDialogs = createLendingDialogs({ dialog, window: () => mainWindow, 
 // Settings → Servers' computer access, and the popup after pairing a server of the person's own (server-lending.mjs).
 const serverLending = installServerLending({ confirmOwn: createServerAccessDialog({ BrowserWindow, dark: () => nativeTheme.shouldUseDarkColors, icon: APP_ICON, t: nativeT }), ipcMain, guard: localWorkspaceOnly, sharing: sharingController, dialogs: lendingDialogs, validate: validateSharedFolders, dialog, window: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
   saved: savedWorkspace, candidate: lendableServer, flag: refreshSharedComputersAllowed, environments: () => environmentsState.environments, active: () => activeEnvironment(environmentsState), openSettings: openWorkspaceSettings, t: nativeT, log: slog });
+
+const workingDriveRequests = new Map();
+function receiveWorkingDrive(proc, message) {
+  if (message?.type !== "limix:working-drive" && message?.type !== "limix:working-drive-cancel") return false;
+  if (message.type === "limix:working-drive-cancel") {
+    workingDriveRequests.get(message.id)?.abort();
+    return true;
+  }
+  const controller = new AbortController();
+  workingDriveRequests.set(message.id, controller);
+  const cancelOnExit = () => controller.abort();
+  proc.once("exit", cancelOnExit);
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
+  void cloudSync.runWorkingDrive(message.folder, message.operation, signal).then(
+    result => ({ result }),
+    () => ({ error: "Could not access the selected drive folder. Check your Limix sign-in, file path and permissions." }),
+  ).then(response => { if (!controller.signal.aborted) proc.postMessage({ type: "limix:working-drive-result", id: message.id, ...response }); })
+    .catch(() => {}).finally(() => {
+      proc.removeListener("exit", cancelOnExit);
+      workingDriveRequests.delete(message.id);
+    });
+  return true;
+}
 
 const cloudSync = installCloudFiles({ t: nativeT,
   app, ipcMain, dialog, shell, powerMonitor, localWorkspaceOnly, localDataDir: desktopDataDir(),

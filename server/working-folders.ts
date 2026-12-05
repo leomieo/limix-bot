@@ -66,6 +66,15 @@ export function validateWorkingFolders(input: unknown, saved: WorkingFolder[] = 
     if (!entry || !WORKING_FOLDER_SOURCES.includes(entry.source) || typeof entry.path !== "string" || !entry.path.trim() || entry.path.length > 4096 || entry.path.includes("\0")) {
       throw new Error("Choose a source and path for each working folder");
     }
+    if (entry.account !== undefined) {
+      if (machineSource() !== "local" || process.env.OMB_DESKTOP_PARENT !== "1" || !drive(entry.source)
+          || typeof entry.account !== "string" || !/^limix:[a-z0-9._-]{1,64}$/.test(entry.account)
+          || !validDriveSubfolder(entry.path)) throw new Error("Choose a working folder on your Limix account");
+      const remoteKey = JSON.stringify([entry.account, entry.source, entry.path]);
+      if (!seen.has(remoteKey)) folders.push({ source: entry.source, path: entry.path, account: entry.account });
+      seen.add(remoteKey);
+      continue;
+    }
     const folder: WorkingFolder = { source: entry.source, path: resolve(entry.path) };
     if (!isAbsolute(entry.path)) throw new Error("Choose an absolute folder path");
     if (!saved.some(item => item.source === folder.source && item.path === folder.path)) {
@@ -91,9 +100,13 @@ export function validateWorkingFolders(input: unknown, saved: WorkingFolder[] = 
 
 export async function availableWorkingFolders(folders: WorkingFolder[] | undefined): Promise<string[]> {
   return (await Promise.all((folders ?? [])
-    .filter(folder => drive(folder.source) || folder.source === machineSource())
+    .filter(folder => !folder.account && (drive(folder.source) || folder.source === machineSource()))
     .map(folder => checkedPath(folder).catch(() => null))))
     .filter((path): path is string => path !== null);
+}
+
+export function validDriveSubfolder(folder: string): boolean {
+  return folder.length > 0 && folder.split("/").every(part => part && !part.startsWith(".") && !/[\\:\x00-\x1f]/.test(part));
 }
 
 export async function resolveWorkingDriveFolder(source: "googleDrive" | "cloudDrive", folder: string): Promise<{ root: string; parts: string[]; actual: string }> {

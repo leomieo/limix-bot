@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FolderOpen, Plus, X } from "lucide-react";
 
+import { cloudFilesBridge } from "@/lib/cloud-files";
 import { lx } from "@/lib/limix-text";
 import { api } from "@/state/store";
 import { WORKING_FOLDER_SOURCES, type WorkingFolder, type WorkingFolderListing, type WorkingFolderSource } from "../../shared/working-folders";
@@ -14,24 +15,29 @@ function sourceName(source: WorkingFolderSource): string {
   }
 }
 
-export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = false }: {
+export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = false, allowRemote = false }: {
   folders?: WorkingFolder[];
   disabled?: boolean;
   onChange: (folders: WorkingFolder[]) => void | Promise<void>;
   appendOnly?: boolean;
+  allowRemote?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<WorkingFolderSource>("local");
   const [availability, setAvailability] = useState<Partial<Record<WorkingFolderSource, boolean>> | null>(null);
+  const [remote, setRemote] = useState<Partial<Record<WorkingFolderSource, boolean>>>({});
+  const [remoteLoading, setRemoteLoading] = useState(false);
   const [parts, setParts] = useState<string[]>([]);
   const [path, setPath] = useState("");
-  const [listing, setListing] = useState<WorkingFolderListing | null>(null);
+  const [listing, setListing] = useState<(WorkingFolderListing & { writable?: boolean; account?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
   const drive = source === "googleDrive" || source === "cloudDrive";
   const relative = parts.join("/");
-  const available = availability?.[source] === true;
+  const bridge = cloudFilesBridge();
+  const fromCloud = drive && availability?.[source] === false && remote[source] === true;
+  const available = availability?.[source] === true || fromCloud;
 
   useEffect(() => {
     if (!open) return;
@@ -41,21 +47,33 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
         if (controller.signal.aborted) return;
         setAvailability(sources);
         setSource(sources.local ? "local" : "cloud");
+        if (allowRemote && sources.local && bridge?.driveSources) {
+          setRemoteLoading(true);
+          void bridge.driveSources(true).then(drives => {
+            if (!controller.signal.aborted) setRemote(drives);
+          }).catch(() => { if (!controller.signal.aborted) setRemote({}); }).finally(() => {
+            if (!controller.signal.aborted) setRemoteLoading(false);
+          });
+        }
       }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
     return () => controller.abort();
-  }, [open]);
+  }, [allowRemote, bridge, open]);
 
   useEffect(() => {
     if (!open || !available || !drive) return;
     const controller = new AbortController();
     const query = new URLSearchParams({ source, folder: relative });
-    void api<WorkingFolderListing>(`/api/working-folders?${query}`, { signal: controller.signal, timeoutMs: 10_000 })
-      .then(result => { if (!controller.signal.aborted) setListing(result); })
+    const request = fromCloud && (source === "cloudDrive" || source === "googleDrive")
+      ? bridge?.driveFolders?.(source, relative, true)
+      : api<WorkingFolderListing>(`/api/working-folders?${query}`, { signal: controller.signal, timeoutMs: 10_000 });
+    void request
+      ?.then(result => { if (!controller.signal.aborted) setListing(result); })
       .catch(() => {
         if (!controller.signal.aborted) setError(lx("Không mở được thư mục trên ổ đĩa.", "Couldn't open this folder on the drive."));
       });
     return () => controller.abort();
-  }, [open, available, drive, source, relative]);
+  }, [bridge, open, available, drive, fromCloud, source, relative]);
+
 
   function navigate(next: string[]) {
     setError("");
@@ -80,6 +98,13 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
   async function add() {
     const selected = drive ? listing?.path : path.trim();
     if (!available || !selected || disabled || busy) return;
+    if (fromCloud) {
+      const account = listing?.account;
+      if (!account || !relative || (source !== "googleDrive" && source !== "cloudDrive")) return;
+      if (folders.some(folder => folder.source === source && folder.path === relative && folder.account === account)) return;
+      if (await save([...folders, { source, path: relative, account }])) setOpen(false);
+      return;
+    }
     if (folders.some(folder => folder.path === selected)) {
       setError(lx("Thư mục này đã có trong danh sách.", "This folder is already on the list."));
       return;
@@ -104,6 +129,8 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
       <button type="button" aria-expanded={open} className="ui-button inline-flex items-center gap-1.5" disabled={locked} onClick={() => {
         setLoadError(false);
         setAvailability(null);
+        setRemote({});
+        setRemoteLoading(false);
         setPath("");
         navigate([]);
         setOpen(!open);
@@ -121,9 +148,10 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
           </select>
         </label>
         {loadError && <p role="alert">{lx("Không tải được các nguồn thư mục.", "Couldn't load folder sources.")}</p>}
-        {availability && !available && <p className="text-ink-secondary">
+        {drive && remoteLoading && !available && <p role="status">{lx("Đang kiểm tra My Cloud…", "Checking My Cloud…")}</p>}
+        {availability && !available && !(drive && remoteLoading) && <p className="text-ink-secondary">
           {drive
-            ? lx("Ổ đĩa chưa được gắn trên máy đang chạy Limix Bot.", "The drive is not mounted on the machine running Limix Bot.")
+            ? lx("Ổ chưa sẵn sàng. Kiểm tra kết nối My Cloud hoặc ổ đã gắn trên máy này.", "Drive unavailable. Check My Cloud or the mount on this computer.")
             : lx("Mở Limix Bot trên máy này để chọn thư mục từ nguồn đó.", "Open Limix Bot on that machine to choose a folder from this source.")}
         </p>}
         {available && !drive && <div className="flex flex-wrap items-end gap-2">
@@ -156,7 +184,8 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
           </ul>
           {listing?.truncated && <p>{lx("Đang hiển thị tối đa 300 thư mục con.", "Showing up to 300 subfolders.")}</p>}
         </>}
-        <button type="button" className="ui-button" disabled={locked || !available || !(drive ? listing : path.trim())}
+        {fromCloud && <p>{lx("Bot dùng công cụ tệp trong chat để làm việc trong thư mục này.", "The bot uses its file tools in chat to work in this folder.")}</p>}
+        <button type="button" className="ui-button" disabled={locked || !available || !(drive ? listing : path.trim()) || (fromCloud && (!listing?.account || !relative))}
           onClick={() => void add()}>{appendOnly ? lx("Thêm vào danh sách", "Add to list") : lx("Thêm thư mục", "Add folder")}</button>
       </div>}
       {error && <p role="alert" className="text-danger">{error}</p>}

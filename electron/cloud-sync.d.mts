@@ -33,8 +33,8 @@ export interface FolderCheck {
 }
 export type CopyDriveSource = "cloudDrive" | "googleDrive";
 export interface CloudFilesBridge {
-  driveSources?: () => Promise<Partial<Record<CopyDriveSource, boolean>>>;
-  driveFolders?: (source: CopyDriveSource, folder: string) => Promise<{ directories: string[]; writable?: boolean }>;
+  driveSources?: (owner?: boolean) => Promise<Partial<Record<CopyDriveSource, boolean>>>;
+  driveFolders?: (source: CopyDriveSource, folder: string, owner?: boolean) => Promise<import("../shared/working-folders.ts").WorkingFolderListing & { writable?: boolean; account?: string }>;
   copyToDrive?: (source: CopyDriveSource, folder: string, kind: "files" | "directory") => Promise<{ path: string; name: string; files: number; skipped: number } | null>;
   state(): Promise<CloudFilesState>;
   onState(callback: (state: CloudFilesState) => void): () => void;
