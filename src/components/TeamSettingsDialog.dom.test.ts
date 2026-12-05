@@ -23,6 +23,9 @@ it("reuses a working folder for one new bot without applying it to the team", as
   ];
   fixture.persist.mockResolvedValue({ ...fixture.bots[0], cwd: "/project" });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    sources: { local: true, cloud: false, googleDrive: false, cloudDrive: false },
+  })));
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -33,6 +36,12 @@ it("reuses a working folder for one new bot without applying it to the team", as
     expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     await act(async () => button("Echo").click());
     expect(button("Echo").getAttribute("aria-pressed")).toBe("true");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await act(async () => button("Choose a folder for the bot").click());
+      expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Close picker")).toHaveLength(1);
+      await act(async () => button("Close picker").click());
+    }
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     const reuse = () => dialog().querySelector<HTMLSelectElement>("select")!;
     const select = async (value: string) => act(async () => {
       reuse().value = value;
