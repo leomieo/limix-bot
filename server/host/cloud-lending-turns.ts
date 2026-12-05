@@ -143,7 +143,7 @@ export function createCloudLendingTurns(deps: CloudLendingTurnsDeps) {
     const run = turn.routineRun();
     if (!run || run.ownerAuthored || run.triggerSource === "webhook" || run.triggerSource === "api" || (run.triggerSource === "manual" && !run.ownerStarted)) return undefined;
     const routineId = deps.activeRoutineRun(capability.threadId)?.routineId;
-    return deps.routines()?.routineHeld(routineId)?.name;
+    return routineId ? deps.routines()?.routineHeld(routineId)?.name : undefined;
   }
 
   /** A bot opened this conversation (a hand-off's work thread, one a bot started itself, a Chief's notices). */
