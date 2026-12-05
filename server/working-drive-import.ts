@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { constants, createWriteStream } from "node:fs";
+import { constants } from "node:fs";
 import { access, lstat, mkdir, open, rename, rm, type FileHandle } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Transform } from "node:stream";
@@ -99,7 +99,12 @@ async function writeFile(ctx: RouteContext, upload: Upload, path: string) {
     temporary = upload.pending?.temporary ?? join(fdPath(upload.stage), ".part-" + randomUUID());
     const flags = constants.O_WRONLY | constants.O_NOFOLLOW
       | (offset ? constants.O_APPEND : constants.O_CREAT | constants.O_EXCL);
-    await pipeline(ctx.req.iterator({ destroyOnReturn: false }), limit, createWriteStream(temporary, { flags, mode: 0o600 }));
+    const destination = await open(temporary, flags, 0o600);
+    try {
+      await pipeline(ctx.req.iterator({ destroyOnReturn: false }), limit, destination.createWriteStream());
+    } finally {
+      await destination.close();
+    }
     if (bytes !== length) throw new Error("The file size changed.");
     const nextOffset = offset + bytes;
     if (nextOffset < size) {
