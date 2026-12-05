@@ -1,3 +1,17 @@
+Limix Bot 0.3.167
+
+## Tiếng Việt
+
+- Cloud phản hồi nhanh hơn khi mở cuộc trò chuyện có nhiều lượt chạy tự động.
+- Bot có thể đọc đầy đủ kết quả công việc được bàn giao.
+- Danh sách model OpenCode được làm mới sau khi bạn đổi cấu hình.
+
+## English
+
+- Cloud responds faster when opening conversations with many routine runs.
+- Bots can read the full result of a handoff.
+- OpenCode refreshes its model list after configuration changes.
+
 Limix Bot 0.3.166
 
 ## Tiếng Việt

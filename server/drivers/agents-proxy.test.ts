@@ -1298,7 +1298,7 @@ describe("agents-proxy MCP surface", () => {
     }
   });
 
-  it("assignment_status with an id renders status, outcome, the result head and the assignment's own hand-offs", async () => {
+  it("assignment_status with an id renders status, outcome, the complete result and the assignment's own hand-offs", async () => {
     assignmentStatusResponse = {
       assignment: { id: "asg-9", botId: "bot-helper", botName: "Helper", status: "failed", outcome: "provider_error", outcomeDetail: "the engine exited early", result: "x".repeat(2_500) },
       children: [{ id: "asg-9-1", botId: "bot-quill", botName: "Quill", status: "completed", outcome: "done" }],
@@ -1309,8 +1309,7 @@ describe("agents-proxy MCP surface", () => {
     const text = res.result.content[0].text;
     expect(res.result.isError).toBeFalsy();
     expect(text).toContain("Assignment asg-9 → @Helper: failed (provider_error): the engine exited early");
-    expect(text).toContain(`Result (first part): ${"x".repeat(2_000)}`);
-    expect(text).not.toContain("x".repeat(2_001));
+    expect(text).toContain(`Result: ${"x".repeat(2_500)}`);
     expect(text).toContain("Its own hand-offs:\n- asg-9-1 → @Quill: completed");
     expect(text).not.toContain("not settled");
     expect(text).not.toMatch(/Deprecated/);

@@ -1009,14 +1009,14 @@ function withRoutineWriter<T>(writer: string, work: () => T): T {
   try { return work(); } finally { routineWriterInFlight = previous; }
 }
 function cloudOwnersRoutine(routineId: string | undefined): void {
-  const routine = routineId ? routines?.listRoutines().find((candidate) => candidate.id === routineId) : undefined;
+  const routine = routineId ? routines?.routineHeld(routineId) : undefined;
   if (!routine || !cloudRoutineAuthors || !CLOUD_OWNER_KEY) return;
   cloudRoutineAuthors.record(routine.id, routine);
   cloudRoutineAuthors.wrote(routine.id, CLOUD_OWNER_KEY);
 }
 
 function cloudRoutineIsOwners(routineId: string | undefined): boolean {
-  const routine = routineId ? routines?.listRoutines().find((candidate) => candidate.id === routineId) : undefined;
+  const routine = routineId ? routines?.routineHeld(routineId) : undefined;
   if (!routine || !cloudRoutineAuthors || !CLOUD_OWNER_KEY) return false;
   return cloudRoutineAuthors.authored(routine.id, routine) ||
     (cloudRoutineAuthors.writer(routine.id) === CLOUD_OWNER_KEY && !cloudRoutineAuthors.recorded(routine.id));
@@ -1025,7 +1025,7 @@ function cloudRoutineIsOwners(routineId: string | undefined): boolean {
 function cloudRoutineRunIsOwners(run: RoutineRun | null | undefined, botId: string, threadId: string): boolean {
   const authors = cloudRoutineAuthors ?? phones.routineAuthors;
   if (!run || run.threadId !== threadId || store.taskByThread(botId, threadId)?.routineRunId !== run.id || !authors) return false;
-  const routine = routines?.listRoutines().find((candidate) => candidate.id === run.routineId);
+  const routine = routines?.routineHeld(run.routineId);
   return Boolean(routine) && authors.authored(run.routineId, {
     ...routine!, prompt: run.prompt, target: run.target, botId: run.botId, groupId: run.groupId, attachments: run.attachments, runOn: run.runOn,
   }) === true;
@@ -1038,7 +1038,7 @@ function cloudOwnerApplied(action: string, routineId: string | undefined, wasOwn
 
 function routineOpener(routineId: string): string {
   if (routineWriterInFlight) return routineWriterInFlight;
-  const routine = routines?.listRoutines().find((candidate) => candidate.id === routineId);
+  const routine = routines?.routineHeld(routineId);
   const team = routine ? teamRoutines.opener(routine) : null; if (team) return team;
   if (routine && CLOUD_OWNER_KEY && cloudRoutineAuthors?.authored(routineId, routine)) return CLOUD_OWNER_KEY;
   const writer = cloudRoutineAuthors?.writer(routineId);

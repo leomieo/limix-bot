@@ -26,7 +26,7 @@ export interface CloudLendingTurnsDeps {
   routineRunIsOwners(run: RoutineRun, botId: string, threadId: string): boolean;
   /** Someone else's turn changed this bot's memory since the owner last reviewed it. */
   memoryChangedBySomeoneElse(botId: string): boolean;
-  routines(): Pick<RoutineManager, "listRoutines"> | null;
+  routines(): Pick<RoutineManager, "routineHeld"> | null;
   routineAuthors: { authored(id: string, routine: Routine): boolean } | null;
   lentPlatform(): Parameters<typeof deviceWord>[0];
   /** The owner's card, which lifts a lock for a line of theirs; none on a team. */
@@ -143,7 +143,7 @@ export function createCloudLendingTurns(deps: CloudLendingTurnsDeps) {
     const run = turn.routineRun();
     if (!run || run.ownerAuthored || run.triggerSource === "webhook" || run.triggerSource === "api" || (run.triggerSource === "manual" && !run.ownerStarted)) return undefined;
     const routineId = deps.activeRoutineRun(capability.threadId)?.routineId;
-    return deps.routines()?.listRoutines().find((routine) => routine.id === routineId)?.name;
+    return routineId ? deps.routines()?.routineHeld(routineId)?.name : undefined;
   }
 
   /** A bot opened this conversation (a hand-off's work thread, one a bot started itself, a Chief's notices). */
@@ -193,7 +193,7 @@ export function createCloudLendingTurns(deps: CloudLendingTurnsDeps) {
     const routineId = line.automation?.routineId ?? (line.kind === "routine.run" ? line.routineRun?.routineId : undefined);
     if (!routineId) return false;
     // An outside event's run belongs to no routine, so its words are never the owner's.
-    const routine = deps.routines()?.listRoutines().find((candidate) => candidate.id === routineId);
+    const routine = deps.routines()?.routineHeld(routineId);
     return !routine || deps.routineAuthors?.authored(routine.id, routine) !== true;
   }
 

@@ -252,7 +252,7 @@ describe("a routine someone else changed (email 1a1bca40)", () => {
       ownerStartedRun: () => ownerStarted,
       routineRunIsOwners: () => ownerAuthored,
       memoryChangedBySomeoneElse: () => flagged,
-      routines: () => ({ listRoutines: () => [{ id: "r1", name: "Morning inbox" }] }) as never,
+      routines: () => ({ routineHeld: (id: string) => id === "r1" ? { id, name: "Morning inbox" } : undefined }) as never,
       routineAuthors: { authored: () => ownerAuthored },
       lentPlatform: () => "darwin",
     });
