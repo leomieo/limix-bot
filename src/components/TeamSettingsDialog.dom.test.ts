@@ -23,6 +23,9 @@ it("reuses a working folder for one new bot without applying it to the team", as
   ];
   fixture.persist.mockResolvedValue({ ...fixture.bots[0], cwd: "/project" });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    sources: { local: true, cloud: false, googleDrive: false, cloudDrive: false },
+  })));
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -30,8 +33,15 @@ it("reuses a working folder for one new bot without applying it to the team", as
   const button = (text: string) => [...dialog().querySelectorAll("button")].find(item => item.textContent?.startsWith(text))!;
   try {
     await act(async () => root.render(createElement(TeamSettingsDialog, { team: "Delivery", onClose: vi.fn() })));
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     await act(async () => button("Echo").click());
     expect(button("Echo").getAttribute("aria-pressed")).toBe("true");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await act(async () => button("Choose a folder for the bot").click());
+      expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Close picker")).toHaveLength(1);
+      await act(async () => button("Close picker").click());
+    }
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     const reuse = () => dialog().querySelector<HTMLSelectElement>("select")!;
     const select = async (value: string) => act(async () => {
       reuse().value = value;
@@ -41,6 +51,7 @@ it("reuses a working folder for one new bot without applying it to the team", as
     expect(dialog().querySelector("input")?.value).toBe("/project");
     await act(async () => button("All team members").click());
     expect(dialog().querySelector("input")?.value).toBe("");
+    expect([...dialog().querySelectorAll("button")].filter(item => item.textContent === "Choose a folder for the bot")).toHaveLength(1);
     await act(async () => button("Echo").click());
     await select("/project");
     expect(dialog().querySelector('[data-testid="team-settings-rows"]')?.textContent).toContain("Echo");
