@@ -79,3 +79,35 @@ test("uses the selected Limix account for remote operations and rejects account 
   await assert.rejects(drive.runWorkingDrive(folder, operation, AbortSignal.abort()));
   assert.deepEqual(requests.map(url => new URL(url).pathname), ["/api/auth/pair", "/api/working-drive-file"]);
 });
+
+test("sends one file in ordered segments with its original filename", async () => {
+  const fixture = await mkdtemp(join(tmpdir(), "limix-segmented-copy-"));
+  try {
+    const archive = join(fixture, "source.zip");
+    await writeFile(archive, "abcdefg");
+    const chunks = [];
+    const actions = cloudDriveCopy({
+      cloudOrigin: () => "https://cloud.test",
+      cloudAccount: () => ({ state: () => ({ account: { id: "owner" } }) }),
+      dialog: { showOpenDialog: async () => ({ filePaths: [archive] }) },
+      async fetch(input, options) {
+        const url = new URL(input);
+        if (url.pathname === "/api/working-folders") return Response.json({ directories: [], writable: true });
+        if (url.pathname === "/api/working-drive-import") return Response.json({ id: "copy", chunkBytes: 3 });
+        if (options.method === "PUT") {
+          assert.equal(url.searchParams.get("path"), "source.zip");
+          assert.equal(options.headers["x-limix-file-total"], "7");
+          const offset = Number(options.headers["x-limix-file-offset"]);
+          assert.equal(offset, chunks.join("").length);
+          chunks.push(options.body.toString());
+          return Response.json({ nextOffset: offset + options.body.length });
+        }
+        assert.deepEqual(chunks, ["abc", "def", "g"]);
+        return Response.json({ path: "/mnt/cloud/Private/Files-copy", files: 1 });
+      },
+    });
+    assert.equal((await actions.copy("cloudDrive", "Private", "files")).files, 1);
+  } finally {
+    await rm(fixture, { force: true, recursive: true });
+  }
+});

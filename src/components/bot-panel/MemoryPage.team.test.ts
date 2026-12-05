@@ -69,3 +69,24 @@ it("counts those notes on the Library tab", async () => {
   await settle();
   expect(host.querySelector('[data-panel-page="memory"]')?.textContent).toContain("1 note");
 });
+
+it("limits shared file rows and collapses unshared files", async () => {
+  const links = Array.from({ length: 8 }, (_, index) => ({
+    id: "file-" + index, role: "bot", kind: "text",
+    text: "[report](/workspace/report-" + index + ".csv)",
+  }));
+  const changes = { id: "changes", role: "bot", kind: "activity", digest: { files: { added: ["hidden.txt"], changed: [], deleted: [] } } };
+  const fixtureBot = { ...bot, cwd: "/workspace", messages: [...links, changes] } as Bot;
+  await act(async () => root.render(createElement(LibraryTab, { bot: fixtureBot, onOpen: () => {} })));
+  const section = host.querySelector('[data-panel-card="files"]')!;
+  expect(section.querySelectorAll(":scope > div > ul > li")).toHaveLength(6);
+  const unshared = section.querySelector("details")!;
+  expect(unshared.open).toBe(false);
+  expect(unshared.querySelector("summary")?.textContent).toContain("Not shared");
+  expect(unshared.querySelector("li")?.textContent).toBe("hidden.txt");
+  const more = section.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+  await act(async () => more.click());
+  expect(section.querySelectorAll(":scope > div > ul > li")).toHaveLength(8);
+  await act(async () => more.click());
+  expect(section.querySelectorAll(":scope > div > ul > li")).toHaveLength(6);
+});

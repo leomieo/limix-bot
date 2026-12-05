@@ -1,3 +1,4 @@
+import { lx } from "@/lib/limix-text";
 import { BotPlugins } from "../BotPlugins";
 import { SharedFolderPicker } from "../SharedFolderPicker";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -36,7 +37,7 @@ import { LimixSkillStoreDialog } from "../LimixSkillStore";
 import { SettingsPage } from "./SettingsPage";
 import { panelMemoryNotes, withMemoryNote, withoutMemoryNote, type PanelMemoryNote } from "./memory-notes";
 import type { SimplePageId } from "./page-registry";
-import { BotSwitch, buttonCls, Card, ColRow, LinkRow, NoteRow, RadioRow, RowIcon, rowCls, RowText, SwitchRow, TextRow, TrashButton } from "./rows";
+import { BotSwitch, buttonCls, Card, ColRow, LinkRow, NoteRow, RowIcon, rowCls, RowText, SwitchRow, TextRow, TrashButton } from "./rows";
 import { MemoryUpkeepCards } from "./MemoryUpkeepCards";
 import { useMemoryDoc } from "./use-memory-doc";
 
@@ -512,42 +513,18 @@ export function FolderPage({ bot }: PageContext) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
   const { draft, setDraft, error, saving, canPick, save, pick } = useWorkingFolder(bot);
-  const [choosing, setChoosing] = useState(false);
-  const chosen = Boolean(bot.cwd) || choosing;
-
-  const choose = () => {
-    if (canPick) {
-      void pick();
-      return;
-    }
-    setChoosing(true);
-  };
-
   return (
     <>
-      <Card>
-        <RadioRow
-          data-panel-choice="private"
-          title={t("botPanel.folder.own")}
-          hint={t("botPanel.folder.ownHint")}
-          checked={!chosen}
-          disabled={saving}
-          onClick={() => {
-            setChoosing(false);
-            if (bot.cwd) void save(null);
-          }}
-        />
-        <RadioRow
-          data-panel-choice="pick"
-          title={t("botPanel.folder.pick")}
-          hint={t("botPanel.folder.pickHint")}
-          checked={chosen}
-          disabled={saving}
-          onClick={() => { if (!bot.cwd) choose(); }}
-        />
-      </Card>
-      {chosen && (
+      <p className="text-[13px] text-ink-secondary">{lx("Chọn thư mục để bot đọc và sửa tệp trong chat.", "Choose folders the bot can use to read and edit files in chat.")}</p>
+      <BotWorkingFolders bot={bot} disabled={saving} />
+      <details className="mt-3 rounded-xl border border-hairline">
+        <summary className="cursor-pointer px-3 py-2 text-[13px] text-ink-secondary">
+          {lx("Thư mục chạy lệnh trên máy", "Folder for running commands")}
+        </summary>
         <Card>
+          <p className="px-3 py-2 text-[13px] text-ink-secondary">
+            {lx("Chỉ cần đổi mục này nếu muốn bot chạy lệnh trong một thư mục trên máy đang chạy bot.", "Change this only to run commands in another folder on the machine hosting the bot.")}
+          </p>
           {canPick ? (
             <div className={rowCls}>
               <div className="min-w-0 flex-1 truncate rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[13px] text-ink" title={bot.cwd}>
@@ -570,7 +547,6 @@ export function FolderPage({ bot }: PageContext) {
             >
               <input
                 value={draft ?? bot.cwd ?? ""}
-                placeholder={t("botAccess.folder.placeholder")}
                 aria-label={t("botAccess.folder.title")}
                 onChange={(event) => setDraft(event.target.value)}
                 className="h-8 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-2.5 font-mono text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent-border"
@@ -578,12 +554,16 @@ export function FolderPage({ bot }: PageContext) {
               <button type="submit" disabled={saving || draft === null} className={buttonCls}>{t("botAccess.folder.save")}</button>
             </form>
           )}
+          {bot.cwd && <button type="button" disabled={saving} onClick={() => void save(null)} className={buttonCls}>
+            {lx("Dùng thư mục riêng của bot", "Use the bot’s private folder")}
+          </button>}
           {error && <NoteRow tone="warn">{error}</NoteRow>}
         </Card>
-      )}
-      <BotWorkingFolders bot={bot} disabled={saving} />
-      <SharedFolderPicker value={bot.cwd} disabled={saving} onChoose={save} />
-      <VmWorkingFolderAccess kind="bots" id={bot.id} folder={bot.cwd} />
+        <div className="px-3 pb-3">
+          <SharedFolderPicker value={bot.cwd} disabled={saving} onChoose={save} />
+          <VmWorkingFolderAccess kind="bots" id={bot.id} folder={bot.cwd} />
+        </div>
+      </details>
     </>
   );
 }

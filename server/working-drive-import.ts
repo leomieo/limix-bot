@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { constants, createWriteStream } from "node:fs";
+import { constants } from "node:fs";
 import { access, lstat, mkdir, open, rename, rm, type FileHandle } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Transform } from "node:stream";
@@ -13,7 +13,7 @@ import { resolveWorkingDriveFolder } from "./working-folders.ts";
 const base = "/api/working-drive-import";
 const ttl = 30 * 60_000;
 const fileLimit = 64 * 1024 ** 2;
-const batchLimit = 1024 ** 3;
+const chunkLimit = 8 * 1024 ** 2;
 
 type Upload = {
   temporary: string;
@@ -25,7 +25,7 @@ type Upload = {
   folder: string;
   expires: number;
   count: number;
-  bytes: number;
+  pending?: { path: string; temporary: string; size: number; offset: number };
   busy: boolean;
 };
 
@@ -54,9 +54,19 @@ async function discard(upload: Upload, remove: boolean) {
 
 async function writeFile(ctx: RouteContext, upload: Upload, path: string) {
   const length = Number(ctx.req.headers["x-limix-file-size"]);
-  if (!Number.isSafeInteger(length) || length < 0 || length > fileLimit || upload.bytes + length > batchLimit || upload.count >= 4096) {
+  const offsetHeader = ctx.req.headers["x-limix-file-offset"];
+  const chunked = offsetHeader !== undefined;
+  const offset = chunked ? Number(offsetHeader) : 0;
+  const size = chunked ? Number(ctx.req.headers["x-limix-file-total"]) : length;
+  if (!Number.isSafeInteger(length) || length < 0 || length > (chunked ? chunkLimit : fileLimit)
+      || !Number.isSafeInteger(size) || size < 0 || !Number.isSafeInteger(offset) || offset < 0
+      || offset > size || length > size - offset || (length === 0 && offset < size)) {
     ctx.req.resume();
-    return ctx.json(ctx.res, 413, { error: "The file or folder is too large to copy." });
+    return ctx.json(ctx.res, 413, { error: "Invalid upload segment size." });
+  }
+  if (upload.pending ? !chunked || upload.pending.path !== path || upload.pending.size !== size || upload.pending.offset !== offset : offset !== 0) {
+    ctx.req.resume();
+    return ctx.json(ctx.res, 409, { error: "Upload segment does not match the current file." });
   }
   const parts = path.split("/");
   let directory = upload.stage;
@@ -78,7 +88,7 @@ async function writeFile(ctx: RouteContext, upload: Upload, path: string) {
       directory = next;
     }
     const file = join(fdPath(directory), parts.at(-1)!);
-    temporary = join(fdPath(directory), ".part-" + randomUUID());
+
     try {
       await lstat(file);
       ctx.req.resume();
@@ -86,14 +96,31 @@ async function writeFile(ctx: RouteContext, upload: Upload, path: string) {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    await pipeline(ctx.req.iterator({ destroyOnReturn: false }), limit, createWriteStream(temporary, { flags: "wx", mode: 0o600 }));
+    temporary = upload.pending?.temporary ?? join(fdPath(upload.stage), ".part-" + randomUUID());
+    const flags = constants.O_WRONLY | constants.O_NOFOLLOW
+      | (offset ? constants.O_APPEND : constants.O_CREAT | constants.O_EXCL);
+    const destination = await open(temporary, flags, 0o600);
+    try {
+      await pipeline(ctx.req.iterator({ destroyOnReturn: false }), limit, destination.createWriteStream());
+    } finally {
+      await destination.close();
+    }
     if (bytes !== length) throw new Error("The file size changed.");
+    const nextOffset = offset + bytes;
+    if (nextOffset < size) {
+      upload.pending = { path, temporary, size, offset: nextOffset };
+      temporary = undefined;
+      return ctx.json(ctx.res, 200, { nextOffset });
+    }
     await rename(temporary, file);
+    upload.pending = undefined;
     upload.count++;
-    upload.bytes += bytes;
     ctx.json(ctx.res, 200, { ok: true });
   } finally {
-    if (temporary) await rm(temporary, { force: true }).catch(() => {});
+    if (temporary) {
+      upload.pending = undefined;
+      await rm(temporary, { force: true }).catch(() => {});
+    }
     if (directory !== upload.stage) await directory.close();
   }
 }
@@ -144,8 +171,8 @@ export function createWorkingDriveImportRoutes(): RouteHandler {
           const stagePath = join(fdPath(destination), basename(temporary));
           await mkdir(stagePath, { mode: 0o700 });
           const stage = await openDirectory(stagePath);
-          uploads.set(id, { target, temporary, root: actual, destination, stage, source, folder, expires: Date.now() + ttl, count: 0, bytes: 0, busy: false });
-          return json(res, 201, { id });
+          uploads.set(id, { target, temporary, root: actual, destination, stage, source, folder, expires: Date.now() + ttl, count: 0, busy: false });
+          return json(res, 201, { id, chunkBytes: chunkLimit });
         } catch (error) {
           await destination.close();
           throw error;
@@ -175,6 +202,7 @@ export function createWorkingDriveImportRoutes(): RouteHandler {
           await discard(upload, true);
           return json(res, 200, { ok: true });
         }
+        if (method === "POST" && upload.pending) return json(res, 409, { error: "A file upload is incomplete." });
         if (method === "POST" && upload.count > 0) {
           await rename(stagePath, join(fdPath(upload.destination), basename(upload.target)));
           uploads.delete(id);

@@ -1,3 +1,17 @@
+Limix Bot 0.3.164
+
+## Tiếng Việt
+
+- Khi chép tệp lớn lên Mini LT VM106 hoặc Google Drive, Limix Bot tự gửi theo từng phần và lưu thành một tệp nguyên vẹn. Dung lượng khả dụng phụ thuộc vào ổ đích.
+- Tab Thư viện ưu tiên tệp đã chia sẻ gần đây và gom các tệp chưa chia sẻ vào một mục thu gọn.
+- Mục Thư mục làm việc ưu tiên bộ chọn thư mục cho bot và thu gọn phần cấu hình đường dẫn chạy lệnh.
+
+## English
+
+- Limix Bot transfers large files to Mini LT VM106 or Google Drive in segments and saves each as a single complete file. Available space depends on the destination drive.
+- The Library shows recent shared files first and groups unshared files in a collapsible section.
+- Working folders puts the folder picker first and collapses the command-folder settings.
+
 Limix Bot 0.3.163
 
 ## Tiếng Việt
