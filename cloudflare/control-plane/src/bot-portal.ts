@@ -67,22 +67,82 @@ async function login(request: Request, env: Env) {
   return json({ destination: "https://" + hostname + FINISH, credential: grant.credential });
 }
 
-function page(title: string, content: string, script: string) {
+const mark = `<svg aria-hidden="true" viewBox="0 0 1024 1024"><path fill="currentColor" fill-rule="evenodd" d="M269 344H533C593 344 641 392 641 452V672C641 732 593 780 533 780H269C209 780 161 732 161 672V452C161 392 209 344 269 344ZM491 244H755C815 244 863 292 863 352V572C863 632 815 680 755 680H491C431 680 383 632 383 572V352C383 292 431 244 491 244Z"/></svg>`;
+
+function page(title: string, content: string, script: string, login = false) {
   const nonce = crypto.randomUUID();
-  return new Response(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin"><title>${title}</title>
-<style nonce="${nonce}">*{box-sizing:border-box}body{background:#f2f6fa;color:#172732;font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100svh;display:grid;place-items:center;padding:20px}main{background:white;border:1px solid #dce4eb;border-radius:18px;padding:32px;width:min(100%,410px)}h1{font-size:25px;line-height:1.25;margin:0 0 16px}label{display:block;margin:14px 0 4px}input,button{font:inherit;width:100%;padding:10px 12px;border-radius:8px}input{border:1px solid #96a5af}button{margin-top:20px;background:#135667;color:white;border:0;cursor:pointer}button:disabled{opacity:.65}p{margin:12px 0 0}a{color:#135667}</style></head><body><main><h1>${title}</h1>${content}<p role="status" id="status"></p></main><script nonce="${nonce}">${script}</script></body></html>`, {
+  return new Response(`<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin"><meta name="theme-color" content="#050507"><title>${login ? "Đăng nhập Limix Bot Cloud" : title}</title>
+<style nonce="${nonce}">
+:root{color-scheme:dark;--base:#050507;--panel:#0e0f13;--field:#17181d;--line:#292b35;--ink:#f4f5f7;--muted:#b3b7c2;--violet:#a78bfa;--cyan:#5ee3f2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,sans-serif;display:flex;flex-direction:column}
+a{color:inherit}header{width:min(100% - 40px,1120px);margin-inline:auto;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:18px;font-weight:750;letter-spacing:-.035em;text-decoration:none}
+.brand svg{width:34px;height:34px;color:var(--ink);border:1px solid var(--line);border-radius:10px}
+.home{font-size:13px;color:var(--muted);text-decoration:none}.home:hover{color:var(--ink)}
+main{flex:1;display:grid;place-items:center;width:min(100% - 40px,984px);margin-inline:auto;padding:40px 0 56px}
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);width:100%;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:var(--panel)}
+.hero{position:relative;min-height:486px;display:grid;place-items:center;isolation:isolate;border-right:1px solid var(--line);overflow:hidden;
+background:radial-gradient(ellipse at 67% 37%,#194153 0%,transparent 51%),radial-gradient(ellipse at 30% 65%,#3c2966 0%,transparent 62%),#0d0d16}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#b5b3ff19 1px,transparent 1px),linear-gradient(90deg,#b5b3ff19 1px,transparent 1px);background-size:34px 34px;mask-image:radial-gradient(ellipse,#000 14%,transparent 78%)}
+.orbit{width:min(68%,304px);aspect-ratio:1;border:1px solid #cfd5ff2f;border-radius:50%;display:grid;place-items:center;position:relative}
+.orbit::before,.orbit::after{content:"";position:absolute;border-radius:50%;border:1px solid #cfd5ff25;inset:13%}.orbit::after{inset:-13%;border-color:#cfd5ff15}
+.emblem{width:51%;aspect-ratio:1;border:1px solid #ddd7ff88;border-radius:25%;display:grid;place-items:center;background:linear-gradient(145deg,#302a51,#142332);box-shadow:0 0 50px #a78bfa44,0 20px 40px #05050766;transform:rotate(-10deg)}
+.emblem svg{width:77%;color:#e6ddff}.star{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 18px var(--cyan);top:14%;right:15%}
+.star:last-child{background:var(--violet);box-shadow:0 0 17px var(--violet);top:auto;right:auto;bottom:17%;left:12%;width:6px;height:6px}
+.panel{padding:clamp(26px,5vw,52px);min-width:0;align-self:center}.solo{width:min(100%,460px);border:1px solid var(--line);border-radius:24px;background:var(--panel)}
+h1{font-size:clamp(27px,4.5vw,39px);line-height:1.12;letter-spacing:-.05em;margin:0 0 10px;font-weight:760;text-wrap:balance}
+h1 span{background:linear-gradient(100deg,#c3a9ff,var(--cyan));background-clip:text;color:transparent}
+p{margin:0}.intro,#status{color:var(--muted)}form{margin-top:27px}
+label{display:block;font-weight:620;margin:16px 0 7px}
+input,button{font:inherit;width:100%;min-height:48px;border-radius:10px}
+input{background:var(--field);color:var(--ink);border:1px solid #393b48;padding:10px 13px}
+input:focus{outline:2px solid var(--violet);outline-offset:2px}
+button[type=submit]{margin-top:22px;border:0;background:linear-gradient(105deg,#bea6ff,#8cdfee);color:#141026;font-weight:750;cursor:pointer}
+button[type=submit]:hover{filter:brightness(1.12)}button:disabled{opacity:.65;cursor:wait}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.password{position:relative}.password input{padding-right:66px}
+.toggle{position:absolute;right:5px;top:4px;width:auto;min-height:40px;padding:0 10px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:13px}
+#status:not(:empty){margin-top:16px}#status[data-error]{color:#fda4af}.retry{display:inline-block;margin-top:16px;color:var(--cyan)}[hidden]{display:none!important}
+@media(max-width:720px){header{min-height:64px}main{padding:28px 0 36px}.layout{grid-template-columns:1fr;max-width:470px}.hero{border-right:0;border-bottom:1px solid var(--line);min-height:133px}.orbit{width:101px}.panel{padding:28px 24px}form{margin-top:21px}}
+@media(max-width:370px){header,main{width:calc(100% - 26px)}.home{font-size:12px}.panel{padding-inline:18px}}
+</style></head><body>
+<header><a class="brand" href="https://limixmedia.com/">${mark}Limix Bot</a><a class="home" href="https://limixmedia.com/">Trang chủ Limix <span aria-hidden="true">↗</span></a></header>
+<main>${login ? `<div class="layout"><div class="hero" aria-hidden="true"><div class="orbit"><i class="star"></i><div class="emblem">${mark}</div><i class="star"></i></div></div>` : ""}
+<section class="panel${login ? "" : " solo"}"><h1>${title}</h1>${content}<p role="status" id="status"></p></section>${login ? "</div>" : ""}</main>
+<script nonce="${nonce}">${script}</script></body></html>`, {
     headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action https://*.limixmedia.com; frame-ancestors 'none'; base-uri 'none'` },
   });
 }
 
 function loginPage() {
-  return page("Đăng nhập Limix Bot Cloud", `<form id="login" method="post"><label for="user">Tài khoản Limix</label><input id="user" autocomplete="username" required maxlength="254"><label for="password">Mật khẩu</label><input type="password" id="password" autocomplete="current-password" required maxlength="1024"><button>Đăng nhập</button></form>`, `
-const login=document.querySelector("form"), status=document.querySelector("#status"), button=login.querySelector("button");
+  return page('Đăng nhập <span>Limix Bot Cloud</span>', `
+<p class="intro">Dành cho tài khoản Limix đã được duyệt tham gia Cloud beta.</p>
+<form id="login" method="post">
+  <label for="user">Tài khoản Limix</label>
+  <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254">
+  <label for="password">Mật khẩu</label>
+  <div class="password">
+    <input type="password" id="password" autocomplete="current-password" required maxlength="1024">
+    <button class="toggle" type="button" aria-controls="password" aria-label="Hiện mật khẩu">Hiện</button>
+  </div>
+  <button type="submit">Đăng nhập</button>
+</form>`, `
+const login=document.querySelector("form"), status=document.querySelector("#status"), button=login.querySelector('[type="submit"]');
+const password=document.querySelector("#password"), toggle=document.querySelector(".toggle");
+toggle.onclick=()=>{
+  const showing=password.type==="password";
+  password.type=showing?"text":"password";
+  toggle.textContent=showing?"Ẩn":"Hiện";
+  toggle.setAttribute("aria-label",showing?"Ẩn mật khẩu":"Hiện mật khẩu");
+};
 const errors={invalid_login:"Sai thông tin đăng nhập hoặc tài khoản đã bị khóa.",beta_required:"Tài khoản này chưa được duyệt dùng Bot Cloud beta.",device_limit:"Tài khoản đã đạt giới hạn thiết bị đăng nhập.",rate_limited:"Bạn đã thử nhiều lần. Vui lòng thử lại sau.",cloud_preparing:"Máy Cloud đang được chuẩn bị. Vui lòng thử lại sau.",cloud_unavailable:"Máy Cloud chưa phản hồi. Vui lòng thử lại sau."};
 login.onsubmit=async event=>{
   event.preventDefault();
   if(button.disabled)return;
   button.disabled=true;
+  delete status.dataset.error;
   status.textContent="Đang đăng nhập…";
   try {
     let browser=localStorage.getItem("limix-cloud-browser");
@@ -96,8 +156,8 @@ login.onsubmit=async event=>{
     form.method="post";form.action=data.destination;
     field.type="hidden";field.name="credential";field.value=data.credential;
     form.append(field);document.body.append(form);form.submit();
-  }catch(error){status.textContent=errors[error.message]||"Không thể đăng nhập. Vui lòng thử lại.";button.disabled=false}
-};`);
+  }catch(error){status.dataset.error="";status.textContent=errors[error.message]||"Không thể đăng nhập. Vui lòng thử lại.";button.disabled=false}
+};`, true);
 }
 
 export async function portalRoute(request: Request, env: Env) {
@@ -110,7 +170,7 @@ export async function portalRoute(request: Request, env: Env) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") throw new HTTPError(415, "unsupported_media_type");
   const credential = (await request.formData()).get("credential");
   if (typeof credential !== "string" || !credentialPattern.test(credential)) throw new HTTPError(400, "invalid_request");
-  return page("Đang mở Bot Cloud…", '<a hidden href="https://bot.limixmedia.com">Đăng nhập lại</a>', `
+  return page("Đang mở Bot Cloud…", '<a class="retry" hidden href="https://bot.limixmedia.com">Đăng nhập lại</a>', `
 (async()=>{
   try {
     const result=await fetch("/api/auth/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:${JSON.stringify(credential)},label:"Limix Bot Cloud",browser:true,cookie:true,attemptId:crypto.randomUUID()})});
