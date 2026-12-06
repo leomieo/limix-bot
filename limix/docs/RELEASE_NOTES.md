@@ -1,3 +1,17 @@
+Limix Bot 0.3.170
+
+## Tiếng Việt
+
+- Trong Plugin → Công cụ dòng lệnh, tìm CLI, kiểm thử, duyệt và gán một phiên bản cho bot. Có thể chuyển lại bản đã duyệt trước đó.
+- Thêm bot mẫu CLI Tool Builder để tạo công cụ xử lý văn bản và gửi duyệt. Bot được cấp quyền có thể tạo và đính kèm tài liệu ODT bằng Writer.
+- Để chạy CLI, máy chủ cần Docker ở chế độ Linux containers và image Python đúng digest. Xem hướng dẫn tại docs/verification/cli-anything.md.
+
+## English
+
+- Discover, test, review and assign versioned command-line tools under Plugins. Owners can restore a previously approved version.
+- Use the CLI Tool Builder template to create text-processing tools for review. Authorized bots can generate and attach Writer ODT documents.
+- CLI execution requires Docker with Linux containers and the pinned Python image. See docs/verification/cli-anything.md for setup.
+
 Limix Bot 0.3.169
 
 ## Tiếng Việt
