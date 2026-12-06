@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useStore } from "@/state/store";
@@ -20,6 +21,8 @@ const button = "rounded-lg bg-control px-3 py-1.5 text-sm text-ink disabled:opac
 
 const errorMessages: Record<string, string> = {
   "forbidden: this session lacks the admin scope": "Chỉ quản trị viên mới có thể quản lý kho plugin.",
+  CLI_EVALUATION_FAILED: "Báo cáo Hurdle hiện tại chưa đạt.",
+  CLI_BUILD_FAILED: "Kiểm thử CLI thất bại. Kiểm tra Docker, ảnh Python đã ghim, mã nguồn và kết quả mong đợi.",
   "Could not sync the plugin catalog": "Chưa đồng bộ được kho plugin. Hãy kiểm tra kết nối và thử lại.",
   "Plugin download or integrity check failed": "Tải gói hoặc kiểm tra tính toàn vẹn thất bại. Hãy đồng bộ kho rồi thử lại.",
   "Refresh the catalog and review this version": "Hãy đồng bộ kho và xem lại phiên bản này.",
@@ -46,7 +49,8 @@ export function SidebarPluginButton({ iconOnly = false }: { iconOnly?: boolean }
   );
 }
 
-type Surface = "catalog" | "review" | "mcp" | "studio";
+const CliTools = lazy(() => import("./CliTools"));
+type Surface = "catalog" | "review" | "mcp" | "studio" | "cli";
 type Row = { info: PluginIndexEntry; installed?: InstalledPlugin; catalog?: PluginIndexEntry };
 
 function rowsOf(view: View): Row[] {
@@ -66,6 +70,7 @@ function ManifestDetails({ manifest }: { manifest: HybridPluginManifest }) {
   const groupNames = { skills:line("Kỹ năng","Skills"), resources:line("Tài nguyên","Resources"), guardrails:line("Quy tắc","Guardrails"), frameworks:"Frameworks" };
   return <div className="space-y-2 break-words text-sm">
     <p>{line("Định danh","ID")} · {manifest.id} · {line("Giấy phép","License")} · {manifest.license}</p>
+    {manifest.id.startsWith("cli.") && <p>{line("Quyền của CLI: chỉ đọc đầu vào JSON, chạy trong Docker với người dùng thường, không mạng và không thư mục máy chủ.", "CLI permissions: JSON input, unprivileged Docker, no network or host folders.")}</p>}
     {manifest.source && <p className="break-all">MCP · {manifest.source.server} · {manifest.source.uri} · {manifest.source.revision}</p>}
     {manifest.components.tools.length > 0 && <p>{line("Công cụ tham chiếu","Referenced tools")} · {manifest.components.tools.join(", ")}</p>}
     {manifest.components.mcpServers.length > 0 && <p>MCP · {manifest.components.mcpServers.join(", ")}</p>}
@@ -124,7 +129,7 @@ export function PluginLibrary() {
   const pending = view?.pending ?? [];
   const sections: [Surface,string][] = [
     ["catalog",line("Danh sách","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
-    ["mcp",line("Khám phá MCP","Discover MCP")],["studio","Plugin Studio"]
+    ["mcp",line("Khám phá MCP","Discover MCP")],["studio","Plugin Studio"], ["cli", line("CLI-Anything / Công cụ dòng lệnh", "CLI-Anything / Command-line tools")]
   ];
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
@@ -138,6 +143,7 @@ export function PluginLibrary() {
     </div>
     {error && <p role="alert" className="text-danger">{lang === "vi" ? errorMessages[error] ?? pluginError(error) : error}</p>}
     {busy && <p role="status">{line("Đang xử lý…", "Working…")}</p>}
+    {surface === "cli" && <Suspense fallback={<p>{line("Đang tải…", "Loading…")}</p>}><CliTools bots={view?.bots ?? []} installed={view?.installed ?? []} busy={busy} build={async contract => { if (await act({action:"build-cli",contract})) setSurface("review"); }}/></Suspense>}
     {surface === "studio" && <HybridPluginStudio bots={view?.bots ?? []} busy={busy} stage={async manifest => { if (await act({action:"import",manifest})) setSurface("review"); }} />}
     {surface === "mcp" && <HybridMcpSkills stage={async (server,skill) => {
       if (await act({ action:"stage",server,uri:skill.uri,revision:skill.revision }, endpoint + "/mcp")) setSurface("review");
@@ -155,6 +161,7 @@ export function PluginLibrary() {
         <details><summary>{line("Xem thành phần và xét duyệt","Inspect components and review")}</summary>
           <div className="mt-2 space-y-2">
             <ManifestDetails manifest={p.manifest}/>
+            {p.cliQuality && <p>{line("Kiểm thử trong sandbox","Sandbox evaluation")} · {p.cliQuality.score}/100 · {p.cliQuality.passedCases} {line("ca đạt","passing cases")} · {p.cliQuality.elapsedMs} ms · {new Date(p.cliQuality.testedAt).toLocaleString()}</p>}
             <HurdleReview pending={p} busy={busy} attach={report=>act({action:"attach-evaluation",id:p.id,sha256:p.sha256,report})}/>
             {p.warnings.map(warning => <p className="text-sm" key={warning}>{warning}</p>)}
             <p className="text-sm">{line("Sau khi duyệt, chọn bot hoặc nhóm trong kho để bật phiên bản này.","After approval, enable this version for a bot or team in the catalog.")}</p>

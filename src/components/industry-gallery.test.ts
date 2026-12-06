@@ -41,9 +41,11 @@ describe("industry bot gallery", () => {
     expect(offline).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length);
     const local = offline.find((bot) => bot.id === "industry-customer-care")!;
     const remote = { ...local, id: "external", name: "External" };
-    const online = templateCards([{ ...local, name: "Network copy" }, remote]);
+    const builder = offline.find(card=>card.id === "cli-tool-builder")!;
+    const online = templateCards([{ ...local, name: "Network copy" }, { ...builder,name:"External builder" }, remote]);
+    expect(online.filter(card=>card.id === builder.id)).toEqual([builder]);
     expect(online.filter((card) => card.id === local.id)).toEqual([local]);
     expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });
-    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 1);
+    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 2);
   });
 });

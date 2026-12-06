@@ -282,6 +282,7 @@ export async function launchVerificationServer(
   /** Programmatic web UI qualification against the fixture's static server. */
   staticDir?: string,
   packagedServer?: string,
+  cliDockerBinary?: string,
 ): Promise<VerificationServer> {
   if (boatFixtureApi) {
     if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(boatFixtureApi)) {
@@ -353,6 +354,7 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
+  if (cliDockerBinary) childEnv.LIMIX_CLI_DOCKER = cliDockerBinary;
   if (workingFolders) {
     childEnv.LIMIX_GOOGLE_DRIVE_ROOT = join(fixtureDir, "google-drive");
     childEnv.LIMIX_CLOUD_DRIVE_ROOT = join(fixtureDir, "cloud-drive");

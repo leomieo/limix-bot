@@ -75,7 +75,7 @@ import { commandReceipt } from "./commands.ts";
 import { buildTurnDigest, coverageForDriver, digestPromptLine, renderDigest, toolEvidence } from "./digest.ts";
 import { appendDecision, bindDecisionRetention, decisionRetentionDays, flushDecisionLog, pruneDecisions, withDecisionActor, type DecisionActor, type DecisionVia } from "./decision-log.ts";
 import { folderToFollow, inMyFolderCwd, validateBotCwd } from "./bot-cwd.ts";
-import { ATTACHMENTS_DIR, attachmentExists, deleteAttachment, keptAttachmentNames, offerAttachmentClear, saveAudio, saveImage } from "./attachments.ts";
+import { ATTACHMENTS_DIR, attachmentExists, deleteAttachment, keptAttachmentNames, offerAttachmentClear, saveAudio, saveFile, saveImage } from "./attachments.ts";
 import {
   messageAttachmentName,
   messageFileRoots,
@@ -619,11 +619,14 @@ import { createPluginStudio } from "./routes/plugin-studio.ts";
 import { createPluginMcpRoutes, readPluginComponent } from "./routes/plugin-mcp.ts";
 import { customMcpServers as pluginServerSpecs } from "./config.ts";
 import { withMcpSignIn } from "./mcp-oauth.ts";
+import { matchOfflineCli } from "./cli-hub-index.ts";
+import { reviewedCliDigest, evaluateCli } from "./cli-quality.ts";
+import { invocationSchema, contractSchema, runSandbox } from "./cli-sandbox.ts";
 import { createPluginHub } from "./plugin-hub.ts";
 import { createKnowledgeHost, type KnowledgeActor } from "./knowledge/host.ts";
 import { KnowledgeError } from "./knowledge/schema.ts";
 import { knowledgeFailure, knowledgeRoutes } from "./routes/knowledge.ts";
-import { limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
+import { bundledPicks, limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
 import { createAppSuggestions } from "./host/app-suggestions.ts"; import { createAppFindRoute, createAppSuggestionRoutes } from "./routes/app-suggestions.ts"; import { appPickAvailable } from "./decider/app-picks.ts"; import { managedConnectorUnavailableReason } from "../shared/connector-availability.ts"; import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { claudeCodeSkillInputs } from "./setup-import.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts";
@@ -1675,6 +1678,7 @@ type InternalCapability = {
   workspaceReadMounted?: boolean;
   skillAuthoring: boolean;
   pluginReads?: number;
+  cliRuns?: Map<string, {result:string} | {artifact:string;bytes:number;sha256:string} | "running">;
   pluginOrigin?: string;
   createdBots: number;
   createdRooms?: number;
@@ -1911,6 +1915,7 @@ function agentsIntegration(
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending() || Boolean(DESKTOP_MANAGED && bot?.workingFolders?.some(folder => folder.account)), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
+  Object.assign(host, { cliBuilder: Boolean(bot && bundledPicks(bot.id).has("cli-tool-builder")), cliTransform: Boolean(bot && pluginHub.hasCli(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId) && !outsideDrivenThread(threadId)) });
   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host: { ...host, knowledge: Boolean(bot && knowledge.enabled(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId)) } },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn, ...(workspaceRead ? { workspaceReadMounted: true } : {}) }), `http://127.0.0.1:${PORT}`) };
@@ -13998,6 +14003,96 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
         try { return json(res, 200, await knowledge.run(internalSender.id, action, input, identify, callSignal)); }
         catch (error) { const failure = knowledgeFailure(error); return json(res, failure.status, failure.body); }
+      }
+      if (method === "POST" && path === "/api/internal/cli-discover") {
+        const input = await readInternalBody();
+        const query = typeof input.query === "string" ? input.query.trim() : "";
+        if (query.length < 2 || query.length > 120) return json(res,400,{error:"CLI_INVALID_INPUT"});
+        const thread = internalCapability.threadId;
+        if ((!bundledPicks(internalSender.id).has("cli-tool-builder") && !pluginHub.hasCli(internalSender))
+            || !internalCapabilityIsActive(internalCapability) || cloudGuestDriven(thread) || botApiThread(thread) || outsideDrivenThread(thread)
+            || proactive.fence.confines(thread) || !allowsTool(internalSender.toolScope,{kind:"mcp",server:"agents",name:"cli_discover"},input)
+            || (CLOUD_PERSONAL && cloudHomeOwnTurnRefusal(cloudLendingTurn(internalCapability)) !== null)) return json(res,403,{error:"CLI_ACCESS_DENIED"});
+        if ((internalCapability.pluginReads ?? 0) >= 32) return json(res,429,{error:"CLI_TURN_LIMIT"});
+        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
+        return json(res,200,{assigned:pluginHub.cliPins(internalSender,query),candidates:matchOfflineCli(query)});
+      }
+      if (method === "POST" && path === "/api/internal/cli-submit") {
+        const parsed = contractSchema.safeParse(await readInternalBody());
+        if (!parsed.success) return json(res,400,{error:"CLI_INVALID_INPUT"});
+        const allowed = () => {
+          const bot = store.bot(internalSender.id);
+          const thread = internalCapability.threadId;
+          return bot && skillAuthoringEnabled(cfg) && internalCapability.skillAuthoring && bundledPicks(bot.id).has("cli-tool-builder")
+            && internalCapabilityIsActive(internalCapability) && !cloudGuestDriven(thread) && !botApiThread(thread) && !outsideDrivenThread(thread)
+            && !proactive.fence.confines(thread) && turnOrigin(internalCapability).kind === "user" && !store.groupByThread(thread)
+            && (!CLOUD_PERSONAL || cloudHomeOwnTurnRefusal(cloudLendingTurn(internalCapability)) === null)
+            && allowsTool(bot.toolScope,{kind:"mcp",server:"agents",name:"cli_submit"},parsed.data);
+        };
+        if (!allowed()) return json(res,403,{error:"CLI_ACCESS_DENIED"});
+        if ((internalCapability.pluginReads ?? 0) >= 4) return json(res,429,{error:"CLI_TURN_LIMIT"});
+        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
+        try {
+          const tested = await evaluateCli(parsed.data,callSignal);
+          if (!allowed()) return json(res,403,{error:"CLI_ACCESS_DENIED"});
+          return json(res,200,pluginHub.stageCli(tested,internalSender.id));
+        } catch { return json(res,422,{error:"CLI_BUILD_FAILED"}); }
+      }
+      if (method === "POST" && path === "/api/internal/cli-transform") {
+        const parsed = invocationSchema.safeParse(await readInternalBody());
+        if (!parsed.success) return json(res, 400, {error: "CLI_INVALID_INPUT"});
+        const input = parsed.data;
+        const {threadId} = internalCapability;
+        const authorized = () => {
+          const bot = store.bot(internalSender.id);
+          if (!bot || !internalCapabilityIsActive(internalCapability) || cloudGuestDriven(threadId) || botApiThread(threadId)
+              || proactive.fence.confines(threadId) || outsideDrivenThread(threadId)
+              || !allowsTool(bot.toolScope, {kind:"mcp", server:"agents", name:"cli_transform"}, input)
+              || (CLOUD_PERSONAL && cloudHomeOwnTurnRefusal(cloudLendingTurn(internalCapability)) !== null)) return null;
+          return pluginHub.readComponent(bot, [], input.plugin_id, input.sha256, "resources", "cli-contract");
+        };
+        const source = authorized();
+        if (!source) return json(res, 403, {error:"CLI_ACCESS_DENIED"});
+        const runs = internalCapability.cliRuns ??= new Map();
+        const requestKey = createHash("sha256").update(JSON.stringify([input.sha256,input.text])).digest("hex");
+        const previous = runs.get(requestKey);
+        if (previous === "running") return json(res,409,{error:"CLI_ALREADY_RUNNING"});
+        if (previous) return json(res,200,previous);
+        if ((internalCapability.pluginReads ?? 0) >= 12) return json(res, 429, {error:"CLI_TURN_LIMIT"});
+        internalCapability.pluginReads = (internalCapability.pluginReads ?? 0) + 1;
+        runs.set(requestKey,"running");
+        let success = false;
+        try {
+          const contract = contractSchema.parse(JSON.parse(source));
+          if (reviewedCliDigest(contract) !== input.sha256) return json(res,409,{error:"CLI_REVISION_CHANGED"});
+          const result = await runSandbox(contract, input.text, callSignal);
+          if (authorized() !== source) return json(res, 403, {error:"CLI_ACCESS_DENIED"});
+          if ("odt" in result) {
+            const conversation = connectorThread(internalSender.id, threadId);
+            if (!conversation) return json(res, 403, {error:"CLI_ACCESS_DENIED"});
+            const bytes = Buffer.from(result.odt, "base64");
+            const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
+              save: async () => {
+                const file = await saveFile((async function* () { yield bytes; })(), "document.odt", "application/vnd.oasis.opendocument.text");
+                return {attachment:{kind:"file" as const, path:file.path, mime:file.mime, name:file.name}, bytes:file.bytes};
+              },
+              stillLive: () => authorized() === source,
+              publish: saved => { store.appendMessage(threadId,{role:"bot",kind:"text",text:"",attachments:[saved.attachment],
+                ...(conversation.group ? {from:{botId:internalSender.id,name:internalSender.name,color:internalSender.color}} : {})}); },
+              discard: saved => deleteAttachment(saved.attachment.path),
+            });
+            if (outcome.status !== "attached") return json(res, 409, {error:"CLI_ATTACHMENT_UNAVAILABLE"});
+            success = true;
+            const receipt = {artifact:"document.odt", bytes:bytes.length, sha256:createHash("sha256").update(bytes).digest("hex")};
+            runs.set(requestKey,receipt);
+            return json(res, 200, receipt);
+          }
+          if (!("result" in result)) throw Error("CLI_INVALID_OUTPUT");
+          runs.set(requestKey,result);
+          success = true;
+          return json(res, 200, result);
+        } catch { return json(res, 422, {error:"CLI_SANDBOX_FAILED"}); }
+        finally { if (!success) runs.delete(requestKey); pluginHub.recordCli(input.plugin_id, input.sha256, internalSender.id, success); }
       }
       if (method === "POST" && path === "/api/internal/plugin-read") {
         const input = await readInternalBody();

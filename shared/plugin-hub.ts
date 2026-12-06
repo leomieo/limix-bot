@@ -93,8 +93,10 @@ export interface PendingPlugin extends PluginIndexEntry {
   manifest: HybridPluginManifest;
   catalogSha256?: string;
   warnings: string[];
+  cliQuality?: CliQuality;
   evaluation?: HurdleEvaluation;
 }
+export interface CliQuality { testedAt:string; passedCases:number; elapsedMs:number; threshold:number; score:number; sha256:string }
 export interface HurdleEvaluation {
   schemaVersion: 2 | 3;
   id: string;
@@ -109,6 +111,7 @@ export interface InstalledPlugin extends PluginIndexEntry {
   manifest?: HybridPluginManifest;
   catalogSha256?: string;
   evaluation?: HurdleEvaluation;
+  cliQuality?: CliQuality;
   allowHostExecution?: boolean;
 }
 export interface PluginLibrary {
@@ -117,7 +120,7 @@ export interface PluginLibrary {
   pending: PendingPlugin[];
   history?: PluginHistoryEntry[];
 }
-export const pluginEvents = ["import", "approve", "reject", "install", "remove", "assign", "assign-pins", "invalidate", "attach-evaluation", "set-host-execution"] as const;
+export const pluginEvents = ["cli-success", "cli-failure", "import", "approve", "reject", "install", "remove", "assign", "assign-pins", "invalidate", "attach-evaluation", "set-host-execution"] as const;
 export interface PluginHistoryEntry {
   at: string;
   action: typeof pluginEvents[number];

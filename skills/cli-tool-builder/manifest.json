@@ -1,0 +1,15 @@
+{
+  "id": "cli-tool-builder",
+  "name": "CLI Tool Builder",
+  "version": "1.0.0",
+  "description": "Design, test and submit reviewed command-line tools.",
+  "defaultEnabled": false,
+  "triggerTerms": [
+    "cli",
+    "command-line",
+    "tool builder",
+    "công cụ dòng lệnh",
+    "tạo công cụ"
+  ],
+  "requiredCapabilities": []
+}

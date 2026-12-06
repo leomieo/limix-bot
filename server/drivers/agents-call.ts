@@ -799,6 +799,18 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     });
     return confirmationResult(r, `the team memory entry for ${entryName}`, "entry");
   }
+  if (name === "cli_discover") {
+    const result = await api("/api/internal/cli-discover", { method:"POST", body:JSON.stringify(args) });
+    return {text:JSON.stringify(result)};
+  }
+  if (name === "cli_submit") {
+    const result = await api("/api/internal/cli-submit", { method:"POST", body:JSON.stringify(args) });
+    return {text:JSON.stringify(result)};
+  }
+  if (name === "cli_transform") {
+    const result = await api("/api/internal/cli-transform", { method: "POST", body: JSON.stringify(args) });
+    return { text: JSON.stringify(result) };
+  }
   if (name === "plugin_read") {
     const result = await api("/api/internal/plugin-read", { method: "POST", body: JSON.stringify(args) });
     return { text: String(result.text) };

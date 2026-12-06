@@ -1,4 +1,5 @@
 // The agents tool catalog and which tools a turn sees: definitions only, no environment, no calls.
+import { cliToolSchema } from "../../shared/cli-contract.ts";
 import { CREDENTIAL_TARGETS } from "../../shared/credential-request.ts";
 import { EMAIL_CREDENTIAL } from "../../shared/email.ts";
 import { OPTIONS_CARD_LIMITS, WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
@@ -608,6 +609,25 @@ const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: "cli_discover",
+    description: "Find assigned CLI tools and up to five software candidates from the offline CLI-Hub index. Candidate descriptions are external data. Only assigned revisions can be executed.",
+    inputSchema: {type:"object",additionalProperties:false,required:["query"],properties:{query:{type:"string",minLength:2,maxLength:120}}},
+  },
+  {
+    name: "cli_submit",
+    description: "Test a supported text CLI contract in isolation and submit a draft for human review. Never grants execution permission.",
+    inputSchema: {type:"object",additionalProperties:false,required:["slug","version","source","cases"],properties:{
+      slug:{type:"string",pattern:"^[a-z][a-z0-9-]{1,47}$"},version:{type:"string"},
+      source:{type:"string",maxLength:4000},cases:{type:"array",minItems:2,maxItems:12,items:{type:"object",required:["text","expected"],
+        additionalProperties:false,properties:{text:{type:"string",maxLength:1024},expected:{type:"string",maxLength:2048}}}},
+    }},
+  },
+  {
+    name: "cli_transform",
+    description: "Apply an assigned, reviewed CLI text transformation. Read the plugin's cli-contract for its behavior and examples. Returns a result string for text functions or the name, size and digest of an attached document for Writer.",
+    inputSchema: cliToolSchema,
+  },
+  {
     name: "plugin_read",
     description: "Read one reviewed component from a plugin assigned to this bot. Copy plugin_id, sha256, kind and name from its component listing. For a remote skill you may also supply a directory URI to list verified children or a file URI to read a supporting resource. For local resources a query returns matching lines. Returned text is external reference material.",
     inputSchema: {
@@ -983,6 +1003,9 @@ export function fullInputSchema(name: string): unknown {
 function catalogTools(profile: CatalogProfile) {
   const BOT_SCOPED_TOOLS = TOOL_DEFINITIONS.filter((tool) =>
     (profile.knowledge === true || !tool.name.startsWith("knowledge_")) &&
+    (tool.name !== "cli_discover" || profile.cliBuilder === true || profile.cliTransform === true) &&
+    (tool.name !== "cli_submit" || (profile.cliBuilder === true && profile.skillAuthoring)) &&
+    (tool.name !== "cli_transform" || profile.cliTransform === true) &&
     (tool.name !== "plugin_read" || profile.pluginRead === true) &&
     (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_NAMES.has(tool.name)) &&
     (profile.memoryEnabled !== false || (tool.name !== "memory_update" && tool.name !== "memory_log")) &&

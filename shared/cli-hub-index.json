@@ -1,0 +1,634 @@
+[
+  {
+    "name": "jumpserver",
+    "display_name": "JumpServer",
+    "version": "0.1.0",
+    "description": "Bastion host management — manage assets, users, permissions, sessions, accounts, and audit logs via JumpServer REST API",
+    "category": "devops",
+    "requires": "JumpServer v3.0+ instance"
+  },
+  {
+    "name": "openrefine",
+    "display_name": "OpenRefine",
+    "version": "1.0.1",
+    "description": "Agent-native CLI for OpenRefine import, operation-history cleaning, row inspection, export, and session undo/redo through the real local HTTP API.",
+    "category": "database",
+    "requires": "OpenRefine 3.10.x or newer running as a local web server"
+  },
+  {
+    "name": "cc-switch",
+    "display_name": "CC Switch",
+    "version": "1.0.0",
+    "description": "Manage AI coding tool configurations - inspect providers, skills, MCP servers, usage stats, and proxy settings",
+    "category": "devops",
+    "requires": "CC Switch installed with active database"
+  },
+  {
+    "name": "wiremock",
+    "display_name": "WireMock",
+    "version": "0.1.0",
+    "description": "HTTP mock server management — create stubs, inspect requests, record traffic, and manage scenarios via WireMock REST API",
+    "category": "testing",
+    "requires": "WireMock server running (java -jar wiremock-standalone.jar)"
+  },
+  {
+    "name": "nslogger",
+    "display_name": "NSLogger",
+    "version": "0.1.0",
+    "description": "Capture, parse, filter, export, and mirror NSLogger iOS/macOS logs from the CLI",
+    "category": "devops",
+    "requires": "macOS for native Bonjour live capture; Python 3.10+"
+  },
+  {
+    "name": "anygen",
+    "display_name": "AnyGen",
+    "version": "1.0.0",
+    "description": "Generate docs, slides, websites and more via AnyGen cloud API",
+    "category": "generation",
+    "requires": "ANYGEN_API_KEY"
+  },
+  {
+    "name": "adguardhome",
+    "display_name": "AdGuardHome",
+    "version": "1.0.1",
+    "description": "DNS ad-blocking and network infrastructure management via AdGuardHome REST API",
+    "category": "network",
+    "requires": "AdGuardHome instance running"
+  },
+  {
+    "name": "audacity",
+    "display_name": "Audacity",
+    "version": "1.0.0",
+    "description": "Audio editing and processing via sox",
+    "category": "audio",
+    "requires": "sox (apt install sox)"
+  },
+  {
+    "name": "wavetone",
+    "display_name": "WaveTone",
+    "version": "1.0.0",
+    "description": "Prepare WaveTone 2.61 audio transcription manifests, probe audio files, and launch the real Windows WaveTone executable",
+    "category": "audio",
+    "requires": "WaveTone 2.61 extracted on Windows; set WAVETONE_EXE or WAVETONE_HOME"
+  },
+  {
+    "name": "blender",
+    "display_name": "Blender",
+    "version": "1.0.0",
+    "description": "3D modeling, animation, and rendering via blender --background --python",
+    "category": "3d",
+    "requires": "blender >= 4.2"
+  },
+  {
+    "name": "browser",
+    "display_name": "Browser",
+    "version": "1.0.0",
+    "description": "Browser automation via DOMShell MCP server. Maps Chrome's Accessibility Tree to a virtual filesystem for agent-native navigation.",
+    "category": "web",
+    "requires": "Node.js, npx, Chrome + DOMShell extension"
+  },
+  {
+    "name": "web-yu-pri",
+    "display_name": "Web Yu-pri",
+    "version": "0.1.0",
+    "description": "Japan Post Web Yu-pri browser workflow automation for login, inspection, screenshots, dry-run planning, and contents-form filling",
+    "category": "web",
+    "requires": "Japan Post Web Yu-pri account, Playwright, Microsoft Edge/Chrome or Playwright Chromium"
+  },
+  {
+    "name": "comfyui",
+    "display_name": "ComfyUI",
+    "version": "1.0.0",
+    "description": "AI image generation workflow management via ComfyUI REST API",
+    "category": "ai",
+    "requires": "ComfyUI running at http://localhost:8188"
+  },
+  {
+    "name": "drawio",
+    "display_name": "Draw.io",
+    "version": "1.0.0",
+    "description": "Diagram creation and export via draw.io CLI",
+    "category": "diagrams",
+    "requires": "draw.io desktop app"
+  },
+  {
+    "name": "eez-studio",
+    "display_name": "EEZ Studio",
+    "version": "0.1.0",
+    "description": "EEZ Studio project, LVGL UI, and SCPI command automation via native .eez-project JSON and real EEZ Studio backend hooks",
+    "category": "automation",
+    "requires": "EEZ Studio source checkout built with npm run build; Docker for full LVGL simulator builds"
+  },
+  {
+    "name": "eth2-quickstart",
+    "display_name": "ETH2 QuickStart",
+    "version": "1.0.0",
+    "description": "Hardened Ethereum node deployment and operations via the eth2-quickstart automation scripts",
+    "category": "devops",
+    "requires": "local eth2-quickstart checkout with scripts/eth2qs.sh; Linux host required for real install workflows"
+  },
+  {
+    "name": "firefly-iii",
+    "display_name": "Firefly III",
+    "version": "1.0.0",
+    "description": "Personal finance management via the Firefly III REST API",
+    "category": "finance",
+    "requires": "Firefly III instance and personal access token"
+  },
+  {
+    "name": "gimp",
+    "display_name": "GIMP",
+    "version": "1.0.0",
+    "description": "Raster image processing via gimp -i -b (batch mode)",
+    "category": "image",
+    "requires": "gimp (apt install gimp)"
+  },
+  {
+    "name": "inkscape",
+    "display_name": "Inkscape",
+    "version": "1.0.1",
+    "description": "SVG vector graphics with export via inkscape --export-filename",
+    "category": "image",
+    "requires": "inkscape (apt install inkscape)"
+  },
+  {
+    "name": "kdenlive",
+    "display_name": "Kdenlive",
+    "version": "1.0.0",
+    "description": "Video editing and rendering via melt",
+    "category": "video",
+    "requires": "melt (apt install melt)"
+  },
+  {
+    "name": "krita",
+    "display_name": "Krita",
+    "version": "1.0.0",
+    "description": "Digital painting and raster image editing via Krita CLI export pipeline",
+    "category": "image",
+    "requires": "krita (krita.org)"
+  },
+  {
+    "name": "calibre",
+    "display_name": "Calibre",
+    "version": "1.0.0",
+    "description": "E-book library management — list, search, metadata editing, format conversion via calibredb, ebook-convert, ebook-meta",
+    "category": "office",
+    "requires": "Calibre (apt install calibre, brew install --cask calibre)"
+  },
+  {
+    "name": "libreoffice",
+    "display_name": "LibreOffice",
+    "version": "1.0.1",
+    "description": "Create and manipulate ODF documents, export to PDF/DOCX/XLSX/PPTX via headless mode",
+    "category": "office",
+    "requires": "libreoffice"
+  },
+  {
+    "name": "lldb",
+    "display_name": "LLDB",
+    "version": "1.0.0",
+    "description": "Stateful native debugging via LLDB with JSON CLI workflows and a stdio Debug Adapter Protocol server",
+    "category": "debugging",
+    "requires": "LLDB installation with Python bindings available (for example LLVM.LLVM on Windows)"
+  },
+  {
+    "name": "zotero",
+    "display_name": "Zotero",
+    "version": "0.4.1",
+    "description": "CLI & MCP server for Zotero 7/8 — 52 MCP tools + 70+ CLI commands for search, import, PDF, BibTeX, notes, and more",
+    "category": "office",
+    "requires": "Zotero 7/8 desktop app (running), Python 3.10+"
+  },
+  {
+    "name": "mubu",
+    "display_name": "Mubu",
+    "version": "0.1.1",
+    "description": "Knowledge management and outlining via local Mubu desktop data",
+    "category": "office",
+    "requires": "Mubu desktop app"
+  },
+  {
+    "name": "mermaid",
+    "display_name": "Mermaid",
+    "version": "1.0.0",
+    "description": "Mermaid Live Editor state files and renderer URLs",
+    "category": "diagrams",
+    "requires": ""
+  },
+  {
+    "name": "notebooklm",
+    "display_name": "NotebookLM",
+    "version": "0.1.0",
+    "description": "Experimental NotebookLM harness scaffold wrapping the installed notebooklm CLI for notebook, source, chat, artifact, download, and sharing workflows",
+    "category": "ai",
+    "requires": "notebooklm CLI from notebooklm-py + valid local NotebookLM login session"
+  },
+  {
+    "name": "ollama",
+    "display_name": "Ollama",
+    "version": "1.0.1",
+    "description": "Local LLM inference and model management via Ollama REST API",
+    "category": "ai",
+    "requires": "Ollama running at http://localhost:11434"
+  },
+  {
+    "name": "openwebui",
+    "display_name": "OpenWebUI",
+    "version": "1.0.0",
+    "description": "Operate a running OpenWebUI backend through an agent-friendly CLI",
+    "category": "ai",
+    "requires": "OpenWebUI instance running"
+  },
+  {
+    "name": "obs-studio",
+    "display_name": "OBS Studio",
+    "version": "1.0.0",
+    "description": "Create and manage streaming/recording scenes via command line",
+    "category": "streaming",
+    "requires": "obs-studio"
+  },
+  {
+    "name": "shotcut",
+    "display_name": "Shotcut",
+    "version": "1.0.0",
+    "description": "Video editing and rendering via melt/ffmpeg",
+    "category": "video",
+    "requires": "melt (apt install melt), ffmpeg (apt install ffmpeg)"
+  },
+  {
+    "name": "openscreen",
+    "display_name": "Openscreen",
+    "version": "1.0.0",
+    "description": "Screen recording editor — zoom, speed ramps, trim, crop, annotations, backgrounds, and polished exports via ffmpeg",
+    "category": "video",
+    "requires": "ffmpeg (apt install ffmpeg)"
+  },
+  {
+    "name": "zoom",
+    "display_name": "Zoom",
+    "version": "1.0.1",
+    "description": "Meeting management via Zoom REST API (OAuth2)",
+    "category": "communication",
+    "requires": "Zoom account + OAuth app credentials"
+  },
+  {
+    "name": "novita",
+    "display_name": "Novita",
+    "version": "1.0.0",
+    "description": "Access AI models via Novita's OpenAI-compatible API (DeepSeek, GLM, MiniMax)",
+    "category": "ai",
+    "requires": "NOVITA_API_KEY"
+  },
+  {
+    "name": "seaclip",
+    "display_name": "SeaClip",
+    "version": "1.0.0",
+    "description": "Kanban board, 6-agent AI pipeline, and issue management via SeaClip-Lite FastAPI + SQLite",
+    "category": "project-management",
+    "requires": "SeaClip-Lite running at localhost:5200"
+  },
+  {
+    "name": "pm2",
+    "display_name": "PM2",
+    "version": "1.0.0",
+    "description": "Node.js process management — list, start, stop, restart, logs, and metrics via PM2 CLI",
+    "category": "devops",
+    "requires": "PM2 (npm install -g pm2)"
+  },
+  {
+    "name": "qgis",
+    "display_name": "QGIS",
+    "version": "1.0.0",
+    "description": "Geospatial project authoring, layout export, and processing via PyQGIS and qgis_process",
+    "category": "scientific",
+    "requires": "QGIS with qgis_process on PATH, PyQGIS importable"
+  },
+  {
+    "name": "chromadb",
+    "display_name": "ChromaDB",
+    "version": "1.0.0",
+    "description": "Vector database operations — collections, documents, semantic search via ChromaDB HTTP API",
+    "category": "database",
+    "requires": "ChromaDB server running at localhost:8000"
+  },
+  {
+    "name": "musescore",
+    "display_name": "MuseScore",
+    "version": "1.0.0",
+    "description": "CLI for music notation — transpose, export PDF/audio/MIDI, extract parts, manage instruments",
+    "category": "music",
+    "requires": "MuseScore 4 (musescore.org)"
+  },
+  {
+    "name": "sketch",
+    "display_name": "Sketch",
+    "version": "1.0.0",
+    "description": "Generate Sketch design files (.sketch) from JSON design specifications via sketch-constructor",
+    "category": "design",
+    "requires": "Node.js >= 16.0.0"
+  },
+  {
+    "name": "freecad",
+    "display_name": "FreeCAD",
+    "version": "1.1.0",
+    "description": "Parametric 3D CAD modeling via FreeCAD CLI (258 commands: Part, Sketcher, PartDesign, Assembly, Mesh, TechDraw, Draft, FEM, CAM, and more)",
+    "category": "3d",
+    "requires": "FreeCAD >= 1.1 (freecad.org)"
+  },
+  {
+    "name": "iterm2",
+    "display_name": "iTerm2",
+    "version": "1.0.0",
+    "description": "Control a running iTerm2 instance — manage windows, tabs, split panes, send text, read output, run tmux -CC, broadcast keystrokes, and configure preferences.",
+    "category": "devops",
+    "requires": "iTerm2.app (macOS only)"
+  },
+  {
+    "name": "slay_the_spire_ii",
+    "display_name": "Slay the Spire 2",
+    "version": "1.0.0",
+    "description": "Control the real Slay the Spire 2 game via local STS2_Bridge HTTP API",
+    "category": "game",
+    "requires": "Slay the Spire 2 (Steam) with STS2_Bridge mod enabled"
+  },
+  {
+    "name": "rms",
+    "display_name": "Teltonika RMS",
+    "version": "1.0.0",
+    "description": "Device management and monitoring via Teltonika RMS REST API",
+    "category": "network",
+    "requires": "RMS_API_TOKEN"
+  },
+  {
+    "name": "renderdoc",
+    "display_name": "RenderDoc",
+    "version": "0.1.0",
+    "description": "GPU frame capture analysis: pipeline state, shader export, texture inspection, draw call browsing",
+    "category": "graphics",
+    "requires": "renderdoc (Python bindings from RenderDoc installation)"
+  },
+  {
+    "name": "unrealinsights",
+    "display_name": "Unreal Insights",
+    "version": "0.1.0",
+    "description": "Windows-first Unreal trace capture, background session control, engine-matched UnrealInsights builds, and headless Timing Insights export workflows",
+    "category": "debugging",
+    "requires": "Windows + Unreal Engine source or installed build with UnrealEditor and Unreal trace support"
+  },
+  {
+    "name": "ueatelier",
+    "display_name": "UEAtelier",
+    "version": "0.23.1",
+    "description": "Unreal Editor 5.6/5.7 MCP self-extension workbench - editor automation, build diagnostics, Task Atlas workflows, PIE smoke verification, scaffold pipeline",
+    "category": "gamedev",
+    "requires": "Unreal Engine 5.6 or 5.7 with the UEAtelier plugin extracted into <YourProject>/"
+  },
+  {
+    "name": "nsight-graphics",
+    "display_name": "Nsight Graphics CLI",
+    "version": "0.2.0",
+    "description": "Windows-first Nsight Graphics CLI for Graphics/OpenGL capture, GPU Trace summary, Generate C++ Capture, and ngfx-replay analysis",
+    "category": "graphics",
+    "requires": "NVIDIA Nsight Graphics installation with ngfx.exe plus optional split capture/replay tools"
+  },
+  {
+    "name": "videocaptioner",
+    "display_name": "VideoCaptioner",
+    "version": "1.0.0",
+    "description": "AI-powered video captioning — transcribe speech, optimize/translate subtitles, burn styled subtitles into video",
+    "category": "video",
+    "requires": "videocaptioner (pip install videocaptioner), ffmpeg"
+  },
+  {
+    "name": "intelwatch",
+    "display_name": "Intelwatch",
+    "version": "1.0.0",
+    "description": "Competitive intelligence, M&A due diligence, and OSINT directly from your terminal.",
+    "category": "osint",
+    "requires": "Node.js >=18"
+  },
+  {
+    "name": "clibrowser",
+    "display_name": "clibrowser",
+    "version": "0.1.0",
+    "description": "Zero-dependency CLI browser for AI agents with search, extraction, forms, RSS, crawling, auth, and WebMCP support",
+    "category": "web",
+    "requires": "Rust toolchain (cargo) for source install, or manual binary download from GitHub Releases"
+  },
+  {
+    "name": "cloudcompare",
+    "display_name": "CloudCompare",
+    "version": "1.0.0",
+    "description": "3D point cloud and mesh processing: load/save, color ops, normal estimation, Delaunay meshing, noise filtering, ICP registration, connected component segmentation",
+    "category": "graphics",
+    "requires": "cloudcompare (CloudCompare application installed, e.g. via Flatpak or package manager)"
+  },
+  {
+    "name": "exa",
+    "display_name": "Exa",
+    "version": "1.0.0",
+    "description": "AI-powered web search and content extraction via the Exa API",
+    "category": "search",
+    "requires": "EXA_API_KEY (free tier at exa.ai)"
+  },
+  {
+    "name": "godot",
+    "display_name": "Godot Engine",
+    "version": "1.0.0",
+    "description": "Game engine project management, scene editing, export and GDScript execution via Godot 4 headless mode",
+    "category": "gamedev",
+    "requires": "Godot 4.x (godotengine.org)"
+  },
+  {
+    "name": "sbox",
+    "display_name": "s&box",
+    "version": "1.0.0",
+    "description": "Game engine project management for s&box (Source 2): scenes, prefabs, materials, sounds, codegen, asset graph, project validation",
+    "category": "gamedev",
+    "requires": "s&box installed via Steam (sbox.game)"
+  },
+  {
+    "name": "dify-workflow",
+    "display_name": "Dify Workflow",
+    "version": "0.1.0",
+    "description": "CLI-Anything wrapper for the Dify workflow DSL editor covering create, inspect, validate, edit, export, and layout operations",
+    "category": "ai",
+    "requires": "Upstream dify-workflow CLI installed from https://github.com/Akabane71/dify-workflow-cli"
+  },
+  {
+    "name": "n8n",
+    "display_name": "n8n",
+    "version": "2.4.7",
+    "description": "Workflow automation via n8n REST API — 55+ commands",
+    "category": "automation",
+    "requires": "n8n >= 1.0.0"
+  },
+  {
+    "name": "cloudanalyzer",
+    "display_name": "CloudAnalyzer",
+    "version": "1.0.0",
+    "description": "Point cloud and trajectory QA: Chamfer/AUC/F1, ATE/RPE/drift, ground segmentation metrics, config-driven quality gates, baseline evolution — harness wraps the CloudAnalyzer Python API",
+    "category": "graphics",
+    "requires": "Python 3.10+; cloudanalyzer (`pip install cloudanalyzer`), Open3D for full IO/viewer paths"
+  },
+  {
+    "name": "obsidian",
+    "display_name": "Obsidian",
+    "version": "1.1.0",
+    "description": "Knowledge management and note-taking — manage notes, search vault, execute commands via Obsidian Local REST API",
+    "category": "knowledge",
+    "requires": "Obsidian desktop app with Local REST API plugin enabled"
+  },
+  {
+    "name": "joplin",
+    "display_name": "Joplin",
+    "version": "1.0.0",
+    "description": "Note-taking and to-do automation — manage notebooks, notes, to-dos, tags, attachments, search, sync, and import/export via the Joplin terminal CLI",
+    "category": "knowledge",
+    "requires": "Joplin terminal CLI installed and available in PATH as `joplin` (npm install -g joplin)"
+  },
+  {
+    "name": "unimol_tools",
+    "display_name": "Uni-Mol Tools",
+    "version": "1.0.0",
+    "description": "Molecular property prediction — train and predict with 5 task types (classification, regression, multiclass, multilabel) for drug discovery",
+    "category": "science",
+    "requires": "PyTorch 1.12+, Uni-Mol Tools backend"
+  },
+  {
+    "name": "safari",
+    "display_name": "Safari",
+    "version": "1.0.0",
+    "description": "Native macOS Safari browser automation via safari-mcp — 84 tools for navigation, DOM, forms, network capture, and screenshots",
+    "category": "web",
+    "requires": "macOS, Safari, safari-mcp (npm install -g safari-mcp)"
+  },
+  {
+    "name": "macrocli",
+    "display_name": "MacroCLI",
+    "version": "1.0.0",
+    "description": "Layered macro runtime that converts GUI workflows into parameterized, agent-callable macros — record once, run anywhere via CLI with backend routing across native APIs, file transforms, accessibility controls, and visual template matching",
+    "category": "automation",
+    "requires": ""
+  },
+  {
+    "name": "ve-twini",
+    "display_name": "VE Twini",
+    "version": "1.0.0",
+    "description": "Unified Twitter/X CLI bridging bird (GraphQL API) and opencli (browser automation)",
+    "category": "communication",
+    "requires": "Python 3.10+, bird (Twitter API), opencli"
+  },
+  {
+    "name": "quietshrink",
+    "display_name": "QuietShrink",
+    "version": "1.0.0",
+    "description": "Compress macOS screen recordings on Apple Silicon — 70-90% smaller files at visually lossless quality, hardware-encoded, computer stays silent",
+    "category": "video",
+    "requires": "ffmpeg with hevc_videotoolbox + the quietshrink bash CLI (curl -fsSL https://raw.githubusercontent.com/achiya-automation/quietshrink/main/install.sh | bash)"
+  },
+  {
+    "name": "stata",
+    "display_name": "Stata",
+    "version": "0.1.0",
+    "description": "Run Stata do-files, batch jobs, and reproducible econometric projects from the terminal with JSON output, log parsing, project scaffolding, and security guard",
+    "category": "science",
+    "requires": "Licensed Stata installation (StataMP/SE/BE 15+), Python 3.10+"
+  },
+  {
+    "name": "inkstitch",
+    "display_name": "Ink/Stitch",
+    "version": "0.1.1",
+    "description": "Machine-embroidery digitization — set stitch params, validate, preview, and export to DST/PES/JEF/VP3 via Ink/Stitch",
+    "category": "design",
+    "requires": "Ink/Stitch extension installed (https://inkstitch.org/docs/install/)"
+  },
+  {
+    "name": "hacker-feeds-cli",
+    "display_name": "Hacker Feeds CLI",
+    "version": "1.0.0",
+    "description": "CLI for GitHub Trending, Hacker News, Reddit, Product Hunt, DEV.to, Lobsters, EchoJS, and V2EX feeds",
+    "category": "search",
+    "requires": "Python 3.10+, Node.js (hf CLI)"
+  },
+  {
+    "name": "mailchimp",
+    "display_name": "Mailchimp",
+    "version": "0.1.0",
+    "description": "Mailchimp Marketing API v3.0 — manage audiences, campaigns, reports, automations, ecommerce, templates, and more from an agent-native CLI",
+    "category": "web",
+    "requires": "MAILCHIMP_API_KEY"
+  },
+  {
+    "name": "3mf",
+    "display_name": "3MF",
+    "version": "1.0.0",
+    "description": "Mesh geometry editor for 3D printing files — detect and resize cylindrical holes, repair meshes, compare 3MF files",
+    "category": "graphics",
+    "requires": "Python 3.10+; numpy, scipy, trimesh"
+  },
+  {
+    "name": "minimax",
+    "display_name": "MiniMax",
+    "version": "1.1.0",
+    "description": "Chat and TTS via MiniMax AI API — MiniMax-M3 and MiniMax-M2.7 chat models and speech-2.x TTS",
+    "category": "ai",
+    "requires": "MINIMAX_API_KEY"
+  },
+  {
+    "name": "siyuan",
+    "display_name": "SiYuan CLI",
+    "version": "1.0.0",
+    "description": "Knowledge management and note-taking via SiYuan HTTP API — manage notebooks, documents, blocks, and search content from the command line",
+    "category": "knowledge-management",
+    "requires": "SiYuan running with HTTP API enabled (default http://127.0.0.1:6806)"
+  },
+  {
+    "name": "live2d",
+    "display_name": "Live2D Cubism",
+    "version": "0.3.0",
+    "description": "Inspect, validate, edit, lint, diff, batch-manage, and deploy Live2D Cubism models (.model3.json, .moc3, .motion3.json, .exp3.json) from the command line — 42 commands covering the full model lifecycle",
+    "category": "graphics",
+    "requires": "Python 3.10+"
+  },
+  {
+    "name": "tigris",
+    "display_name": "Tigris",
+    "version": "1.0.0",
+    "description": "Object storage management — buckets, objects, presigned URLs, snapshots, IAM, scoped access keys. Wraps the official `tigris` CLI (S3-compatible, globally distributed, no egress fees)",
+    "category": "storage",
+    "requires": "Tigris CLI on PATH (`npm install -g @tigrisdata/cli` or `brew install tigrisdata/tap/tigris`) + `tigris login`"
+  },
+  {
+    "name": "tinyfish",
+    "display_name": "TinyFish Web Agent",
+    "version": "0.1.1",
+    "description": "All four TinyFish products from the terminal: web search, clean page extraction, natural-language browser automation, and remote CDP browser sessions — via the REST APIs.",
+    "category": "web",
+    "requires": "TinyFish API key (free at https://agent.tinyfish.ai/api-keys)"
+  },
+  {
+    "name": "meerk40t",
+    "display_name": "MeerK40t",
+    "version": "1.3.0",
+    "description": "Laser cutting/engraving via the real MeerK40t kernel — elements, operations, SVG/G-code export with placement guard, and real GRBL hardware control (detect, preflight check, jog, frame) with machine profiles and --json output",
+    "category": "3d",
+    "requires": "MeerK40t (installed automatically)"
+  },
+  {
+    "name": "palmier",
+    "display_name": "Palmier Pro",
+    "version": "0.1.0",
+    "description": "Agent-native CLI harness for the Palmier Pro local MCP video editor — drive timeline editing, media, captions, and AI generation from the command line",
+    "category": "video",
+    "requires": "Palmier Pro desktop app running its local MCP server at 127.0.0.1:19789, Python 3.10+"
+  },
+  {
+    "name": "magnific",
+    "display_name": "Magnific",
+    "version": "0.1.0",
+    "description": "Agent-native CLI harness for Magnific's remote MCP media-generation server — generate and upscale images and video via mcpc OAuth without loading the full MCP schema each turn",
+    "category": "ai",
+    "requires": "Node.js + npm (for the mcpc transport), Python 3.10+, Magnific account (OAuth)"
+  }
+]

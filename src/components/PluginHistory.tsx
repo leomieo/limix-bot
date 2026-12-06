@@ -5,6 +5,7 @@ import type { PluginHistoryEntry } from "../../shared/plugin-hub";
 export function PluginHistory({ history }: { history: PluginHistoryEntry[] }) {
   if (!history.length) return null;
   const labels: Record<PluginHistoryEntry["action"], string> = {
+    "cli-success": l("Đã chạy CLI", "CLI completed"), "cli-failure": l("CLI thất bại", "CLI failed"),
     import: l("Chờ duyệt", "Pending review"), install: l("Đã cài", "Installed"), approve: l("Đã duyệt", "Approved"),
     reject: l("Từ chối", "Rejected"), remove: l("Đã gỡ", "Removed"), invalidate: l("Thu hồi nội dung đã đổi", "Changed content revoked"),
     assign: l("Đổi gán", "Assignment changed"), "assign-pins": l("Gắn từ Bot Mẫu", "Assigned from BotSpec"),

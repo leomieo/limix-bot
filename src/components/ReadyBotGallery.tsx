@@ -16,7 +16,7 @@ const APP_LABELS: Record<string, string> = {
 };
 
 const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
-  everyday: "readyBots.category.everyday", work: "readyBots.category.work", writing: "readyBots.category.writing",
+  development: "readyBots.category.development", everyday: "readyBots.category.everyday", work: "readyBots.category.work", writing: "readyBots.category.writing",
   design: "readyBots.category.design", sales: "readyBots.category.sales", personal: "readyBots.category.personal",
 };
 

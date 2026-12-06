@@ -17,7 +17,7 @@ export interface AgentsConversation {
   /** Only bots or automation drive it (`botDrivenConversation`): no turn in it is a person's own message to pick a computer for. */
   botDriven?: boolean;
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too. */
-  host: { pluginRead?: boolean; knowledge?: boolean; skillAuthoring: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; x: boolean; research: boolean; imageGeneration: boolean; meetings?: boolean };
+  host: { cliBuilder?: boolean; cliTransform?: boolean; pluginRead?: boolean; knowledge?: boolean; skillAuthoring: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; x: boolean; research: boolean; imageGeneration: boolean; meetings?: boolean };
 }
 
 /** What one turn may do. Its bearer carries this to the harness, which checks it on every call. */
@@ -41,6 +41,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     OMB_THREAD_ID: conversation.threadId,
     OMB_COMMS_TOKEN: bearer(turn),
     OMB_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
+    ...(host.cliBuilder ? { LIMIX_CLI_BUILDER: "1" } : {}),
+    ...(host.cliTransform ? { LIMIX_CLI_TRANSFORM: "1" } : {}),
     ...(host.pluginRead ? { OMB_PLUGIN_READ: "1" } : {}),
     ...(host.knowledge ? { LIMIX_KNOWLEDGE: "1" } : {}),
     OMB_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),

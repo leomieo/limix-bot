@@ -33,7 +33,7 @@ const APP_LABELS: Record<string, string> = {
 };
 
 const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
-  everyday: "readyBots.category.everyday", work: "readyBots.category.work", writing: "readyBots.category.writing",
+  development: "readyBots.category.development", everyday: "readyBots.category.everyday", work: "readyBots.category.work", writing: "readyBots.category.writing",
   design: "readyBots.category.design", sales: "readyBots.category.sales", personal: "readyBots.category.personal",
 };
 
@@ -60,7 +60,7 @@ function builtInCard(bot: ReadyBot): Card {
 
 export function templateCards(bots: Omit<Card, "builtIn">[]): Card[] {
   const general = bots.length
-    ? [builtInCard(readyBot("video-workflow")!), ...bots.filter((bot) => bot.id !== "video-workflow" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]
+    ? [builtInCard(readyBot("video-workflow")!), builtInCard(readyBot("cli-tool-builder")!), ...bots.filter((bot) => bot.id !== "cli-tool-builder" && bot.id !== "video-workflow" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]
     : READY_BOTS.map(builtInCard);
   return [...INDUSTRY_BOTS.map(builtInCard), ...general];
 }
@@ -139,7 +139,7 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
       }
       return;
     }
-    if (card.builtIn) { setAdding({ id: card.id }); onDialog(true); return; }
+    if (card.builtIn) { setAdding({ id: card.id, ...(card.id === "cli-tool-builder" ? {skills:["cli-tool-builder"]} : {}) }); onDialog(true); return; }
     setBusy(card.id);
     try {
       const { bot } = await api<{ bot: ReadyBot }>(`/api/limix/bots/${card.id}`);

@@ -1,0 +1,3 @@
+interface:
+  display_name: "CLI Tool Builder"
+  short_description: "Design and verify command-line tools for approved software operations"
