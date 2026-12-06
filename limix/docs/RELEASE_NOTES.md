@@ -1,3 +1,15 @@
+Limix Bot 0.3.168
+
+## Tiếng Việt
+
+- Mở rộng từng thư mục làm việc để xem và đối chiếu toàn bộ đường dẫn.
+- Limix Bot Cloud tự thử lại khi kết nối bị gián đoạn trong lúc đăng nhập và hiển thị nút đăng nhập lại nếu cần.
+
+## English
+
+- Expand individual working folders to see and compare their full paths.
+- Limix Bot Cloud retries interrupted sign-in connections and offers a sign-in link when needed.
+
 Limix Bot 0.3.167
 
 ## Tiếng Việt

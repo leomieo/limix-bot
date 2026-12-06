@@ -276,12 +276,28 @@ export async function portalRoute(request: Request, env: Env) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") throw new HTTPError(415, "unsupported_media_type");
   const credential = (await request.formData()).get("credential");
   if (typeof credential !== "string" || !credentialPattern.test(credential)) throw new HTTPError(400, "invalid_request");
-  return page("Đang mở Bot Cloud…", '<a class="retry" hidden href="https://bot.limixmedia.com">Đăng nhập lại</a>', `
+  return page("Đang mở Bot Cloud…", '<a id="restart-login" class="retry" hidden href="https://bot.limixmedia.com/">Đăng nhập lại</a>', `
 (async()=>{
-  try {
-    const result=await fetch("/api/auth/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:${JSON.stringify(credential)},label:"Limix Bot Cloud",browser:true,cookie:true,attemptId:crypto.randomUUID()})});
-    if(!result.ok)throw new Error();
-    location.replace("/");
-  }catch{document.querySelector("#status").textContent="Phiên đăng nhập đã hết hạn hoặc máy Cloud chưa phản hồi.";document.querySelector("a").hidden=false}
+  const status=document.querySelector("#status");
+  const restart=document.querySelector("#restart-login");
+  const body=JSON.stringify({code:${JSON.stringify(credential)},label:"Limix Bot Cloud",browser:true,cookie:true,attemptId:crypto.randomUUID()});
+  let response;
+  for(const delay of [0,600,1500]){
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+    try{
+      response=await fetch("/api/auth/pair",{method:"POST",headers:{"content-type":"application/json"},body,signal:AbortSignal.timeout(12000)});
+      if(response.status<500)break;
+    }catch{response=undefined}
+  }
+  if(response?.ok){location.replace("/");return}
+  document.querySelector("h1").textContent="Chưa mở được Bot Cloud";
+  status.dataset.error="";
+  switch(response?.status){
+    case 401: status.textContent="Phiên chuyển tiếp đã hết hạn hoặc đã được sử dụng. Hãy đăng nhập lại.";break;
+    case 403: status.textContent="Cloud từ chối phiên đăng nhập này. Hãy đăng nhập lại từ trang Bot Cloud.";break;
+    case 429: status.textContent="Có quá nhiều lượt đăng nhập. Hãy đợi một lát rồi thử lại.";break;
+    default: status.textContent="Máy Cloud chưa phản hồi. Vui lòng thử đăng nhập lại.";break;
+  }
+  restart.hidden=false;
 })();`);
 }
