@@ -1,5 +1,4 @@
 import { agentEndpointAddress, discoverAgentEndpointModels, hasExplicitModel, isGatewayEndpoint } from "../agent-endpoint-models.ts";
-import { configureFcc, fccEndpointSchema, forgetFccKeys, managedFccModel } from "../fcc-endpoint.ts";
 import { codexEndpointSchema, codexEndpointUpdateSchema, newCodexEndpoint, updateCodexEndpoint, withCodexEndpointInfo, isCodexEndpoint } from "../codex-endpoints.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
 import { modelManifest } from "../model-manifest/manifest.ts";
@@ -209,29 +208,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         if ("error" in added) return json(res, 400, { error: added.error });
         await persistProviderInstance(added.instanceId, instances);
         return json(res, 201, { instanceId: added.instanceId, instances: await describeInstances() });
-      } finally { providerConfigBusy.set(false); }
-    }
-
-    if (method === "POST" && path === "/api/instances/fcc-endpoint") {
-      if (!cloudHomeConfigured() || !ownerOrAdmin(auth)) return json(res, 403, { error: "Only Cloud administrators can configure FCC." });
-      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
-      const input = fccEndpointSchema.safeParse(await readBody(req, 16384));
-      if (!input.success) return json(res, 400, { error: "Enter a name, provider API key and a model starting with nvidia_nim/, openrouter/ or groq/." });
-      if (providerConfigBusy.get()) return json(res, 409, { error: "Provider settings are already being updated." });
-      providerConfigBusy.set(true);
-      try {
-        const managed = await configureFcc(input.data);
-        const driver = input.data.engine === "codex" ? "codex" : "claudeAgent";
-        const existing = Object.entries(persistableInstanceConfigs(cfg)).find(([, entry]) =>
-          entry.driver === driver && entry.displayName === input.data.displayName && managedFccModel(entry) === input.data.model);
-        if (existing) return json(res, 200, { instanceId: existing[0], instances: await describeInstances() });
-        const create = input.data.engine === "codex" ? newCodexEndpoint : newClaudeEndpoint;
-        const { instanceId, instances } = create(cfg, managed.fields);
-        try { await persistProviderInstance(instanceId, instances); }
-        catch (error) { if (!cfg.instances?.[instanceId]) managed.restore(); throw error; }
-        return json(res, 201, { instanceId, instances: await describeInstances() });
-      } catch (error) {
-        return json(res, 400, { error: error instanceof Error ? error.message : "FCC setup failed." });
       } finally { providerConfigBusy.set(false); }
     }
 
@@ -598,10 +574,8 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
             }
           }
         }
-        const removedFcc = managedFccModel(instances[instanceId]);
         delete instances[instanceId];
         await persistProviderInstance(instanceId, instances);
-        if (removedFcc) forgetFccKeys(instances);
         // An added Antigravity account's Google sign-in lives in Limix Bot's data folder too: removing the account deletes it.
         if (addedAntigravity) await removeAntigravityProfile(instanceId);
         return json(res, 200, { instances: await describeInstances() });

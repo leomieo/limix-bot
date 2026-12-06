@@ -9,7 +9,6 @@ scripts/git-hooks/* text eol=lf
 deploy/podman/*.sh text eol=lf
 # install.sh is piped to sh on a customer's server, and the AppArmor profile is loaded as it is.
 deploy/install.sh text eol=lf
-deploy/managed-beta/start-home-fcc.sh text eol=lf
 deploy/update.sh text eol=lf
 connector/**/*.sh text eol=lf
 connector/profiles/* text eol=lf

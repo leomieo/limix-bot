@@ -1,3 +1,13 @@
+Limix Bot 0.3.171
+
+## Tiếng Việt
+
+- Gỡ kết nối FCC khỏi cài đặt AI trên máy tính và Cloud. Khi khởi động, Limix Bot dọn cấu hình kết nối cũ được nhận diện và khóa gateway đã lưu.
+
+## English
+
+- Remove FCC from desktop and Cloud AI settings and clean up recognized legacy connections and stored gateway credentials on startup.
+
 Limix Bot 0.3.170
 
 ## Tiếng Việt
