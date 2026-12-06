@@ -3,6 +3,7 @@ import { Wrench } from "lucide-react";
 
 import { Card } from "./SettingsPrimitives";
 import { LimixToolsDialog, limixTools } from "./LimixToolsDialog";
+import { useStore } from "@/state/store";
 import { lx } from "@/lib/limix-text";
 
 /** Settings > Skills: the skills that ship with Limix Bot (skills/<id>). Core ones are on for every bot; the others are
@@ -46,17 +47,18 @@ export function LimixBundledSkills() {
 
 /** Settings > Skills, first card: the programs skills need (Docker, Node, ffmpeg, Java…), installed with one click. */
 export function LimixToolsCard() {
+  const cloud = useStore().state.config?.cloudHome === true;
   const [open, setOpen] = useState(false);
   return (
-    <Card title={lx("Công cụ cho kỹ năng", "Tools for skills")} subtitle={lx("Chương trình mà các kỹ năng cần để chạy: Docker, Node.js, ffmpeg, Java, JADX, Ghidra, Agent-Reach… Thiếu gì thì bấm cài.", "Programs the skills need to run: Docker, Node.js, ffmpeg, Java, JADX, Ghidra, Agent-Reach… Install whatever is missing.")}>
-      {limixTools() ? (
+    <Card title={lx("Công cụ cho kỹ năng", "Tools for skills")} subtitle={cloud ? lx("Kiểm tra và cài công cụ cho các bot trong tài khoản Cloud.", "Check and install tools for the bots in your Cloud account.") : lx("Chương trình mà các kỹ năng cần để chạy: Docker, Node.js, ffmpeg, Java, JADX, Ghidra, Agent-Reach… Thiếu gì thì bấm cài.", "Programs the skills need to run: Docker, Node.js, ffmpeg, Java, JADX, Ghidra, Agent-Reach… Install whatever is missing.")}>
+      {cloud || limixTools() ? (
         <button type="button" onClick={() => setOpen(true)} className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-hairline/60 bg-raised px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover">
           <Wrench size={14} />{lx("Xem và cài công cụ còn thiếu", "See and install missing tools")}
         </button>
       ) : (
         <p className="text-[13px] text-ink-secondary">{lx("Mở mục này trong ứng dụng Limix Bot trên máy tính.", "Open this in the Limix Bot desktop app.")}</p>
       )}
-      {open && <LimixToolsDialog onClose={() => setOpen(false)} />}
+      {open && <LimixToolsDialog cloud={cloud} onClose={() => setOpen(false)} />}
     </Card>
   );
 }

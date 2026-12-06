@@ -9,7 +9,9 @@ import { setNativeSkillEnabled } from "../native-skill-choices.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { fetchSkillFromSource } from "../skill-fetch.ts";
 import { readLocalSkills } from "../limix-skill-folder.ts";
-import { scanSkillRequirements } from "../limix-skill-requirements.ts";
+import { cloudHomeConfigured } from "../cloud-home.ts";
+import { ownerOrAdmin } from "../request-auth.ts";
+import { installCloudSkillTools, scanSkillRequirements } from "../limix-skill-requirements.ts";
 import { loadBundledSkills } from "../skill-library.ts";
 import { handleLimixHub } from "../limix-skill-hub.ts";
 import { handleLimixSkillStore, LIMIX_CORE_SKILLS, limixSkillText, limixBundledListings, limixBundledSwitch } from "../limix-skill-store.ts";
@@ -32,8 +34,19 @@ export interface BotSkillsRouteDeps {
 
 export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
   const { store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing } = deps;
-  return async ({ req, res, url, path, method, json, readBody }) => {
+  return async ({ req, res, url, path, method, json, readBody, auth }) => {
     let m: RegExpMatchArray | null = null;
+    if (path === "/api/limix/cloud-skill-tools" && (method === "GET" || method === "POST")) {
+      if (!cloudHomeConfigured()) return json(res, 404, { error: "Cloud home required" });
+      if (auth.kind !== "session" || !ownerOrAdmin(auth)) return json(res, 403, { error: "Cloud administrator required" });
+      if (method === "POST") {
+        const input = z.object({ ids: z.array(z.enum(["defuddle", "knap", "obsidian-headless"])).min(1).max(200) }).strict().safeParse(await readBody(req));
+        if (!input.success) return json(res, 400, { error: "Unknown Cloud skill tool" });
+        try { installCloudSkillTools(input.data.ids); }
+        catch { return json(res, 409, { error: "Cloud tool could not be installed. Check the Cloud image and tool directory." }); }
+      }
+      return json(res, 200, { supported: true, items: [], skillScan: await scanSkillRequirements(store.bots, cfg.mcpServers, [], true) });
+    }
     if (method === "GET" && path === "/api/limix/skill-requirements") {
       return json(res, 200, await scanSkillRequirements(store.bots, cfg.mcpServers));
     }

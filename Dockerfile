@@ -130,7 +130,12 @@ ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/openmausbot-browser/chrome \
 WORKDIR /app
 COPY --from=build /src/server-package.json ./package.json
 
+FROM node:24-bookworm-slim AS cloud-skill-tools
+RUN npm install --prefix /opt/limix-skill-tools --ignore-scripts --no-audit --no-fund defuddle@0.19.13 knap@0.6.0 obsidian-headless@0.0.14 \
+  && for tool in defuddle knap ob; do /opt/limix-skill-tools/node_modules/.bin/$tool --help >/dev/null || exit 1; done
+
 FROM runtime AS cloud-home
+COPY --from=cloud-skill-tools /opt/limix-skill-tools /opt/limix-skill-tools
 # Tools bots reach for in their shell on a My Cloud: Python, pdftotext and
 # unzip (about 28 MB unpacked), and the bot box (server/bot-box): bubblewrap
 # runs every bot turn in its own namespaces, socat bridges a box's loopback

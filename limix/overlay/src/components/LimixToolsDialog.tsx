@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Loader2, ScanSearch, X } from "lucide-react";
+import { api } from "@/state/api";
 import { lx } from "@/lib/limix-text";
 
 /** "Công cụ cho kỹ năng": what this computer still lacks for the default skills, the private computer and the
@@ -31,9 +32,14 @@ function videoToolPurpose(name: string) {
 
 export const limixTools = (): Bridge | undefined => (window as unknown as { ogb?: { limixTools?: Bridge } }).ogb?.limixTools;
 
+const cloudToolState = () => api<ToolsState>("/api/limix/cloud-skill-tools");
+const installCloudTools = (ids: string[]) => api<ToolsState>("/api/limix/cloud-skill-tools", { method: "POST", body: JSON.stringify({ ids: [...new Set(ids)] }) });
+const cloudBridge: Bridge = { state: cloudToolState, install: installCloudTools, installRequirements: installCloudTools, shouldAsk: async () => false, markAsked: async () => {} };
+
 const button = "inline-flex items-center gap-1.5 rounded-lg border border-hairline/60 bg-raised px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50";
 
-export function LimixToolsDialog({ onClose, asking = false, directory, bundleIssue }: { onClose: () => void; asking?: boolean; directory?: string; bundleIssue?: string | null }) {
+export function LimixToolsDialog({ onClose, asking = false, directory, bundleIssue, cloud = false }: { cloud?: boolean; onClose: () => void; asking?: boolean; directory?: string; bundleIssue?: string | null }) {
+  const tools = cloud ? cloudBridge : limixTools();
   const [tab, setTab] = useState<"tools" | "requirements">("tools");
   const [filter, setFilter] = useState<"all" | "missing" | "found" | "review">("all");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -61,12 +67,12 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
 
   const refresh = useCallback(async () => {
     try {
-      const next = await limixTools()?.state();
+      const next = await tools?.state();
       if (next) setState(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
-  }, []);
+  }, [tools]);
 
   const [submitting, setSubmitting] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -74,7 +80,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
     setScanning(true);
     setError(null);
     try {
-      const bridge = limixTools();
+      const bridge = tools;
       const next = await (bridge?.scan ? bridge.scan() : bridge?.state());
       if (next) setState(next);
     } catch (cause) {
@@ -82,12 +88,12 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
     } finally {
       setScanning(false);
     }
-  }, []);
+  }, [tools]);
 
   useEffect(() => {
     void scan();
-    if (asking) void limixTools()?.markAsked().catch(() => undefined);
-  }, [scan, asking]);
+    if (asking) void tools?.markAsked().catch(() => undefined);
+  }, [scan, asking, tools]);
 
   const busy = submitting || Boolean(state?.items.some((item) => item.job?.status === "working") || state?.skillScan?.requirements?.some((item) => item.job?.status === "working"));
   useEffect(() => {
@@ -105,7 +111,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
   const install = async (ids: string[]) => {
     setError(null);
     try {
-      const next = await limixTools()?.install(ids);
+      const next = await tools?.install(ids);
       if (next) setState(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -142,7 +148,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
     setSubmitting(true);
     setError(null);
     try {
-      const bridge = limixTools();
+      const bridge = tools;
       if (!bridge?.installRequirements) throw new Error(lx("Hãy cập nhật Limix Bot để cài gói kỹ năng.", "Update Limix Bot to install skill packages."));
       if (selected.baseIds.length) await bridge.install(selected.baseIds);
       const next = await bridge.installRequirements(selected.rows.map((row) => row.id!), selected.project);
@@ -152,7 +158,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
     finally { setSubmitting(false); }
   };
 
-  const body = !limixTools() ? (
+  const body = !tools ? (
     <p className="text-[13px] text-ink-secondary">{lx("Mở mục này trong ứng dụng Limix Bot trên máy tính.", "Open this in the Limix Bot desktop app.")}</p>
   ) : !state ? (
     <Loader2 size={15} className="animate-spin text-ink-secondary" />
@@ -218,7 +224,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
       </div>
       {state.skillScan && <section role="tabpanel" id="limix-tools-requirements-panel" aria-labelledby="limix-tools-requirements-tab" hidden={activeTab !== "requirements"} className="min-w-0" aria-label={lx("Yêu cầu của kỹ năng đã cài", "Installed skill requirements")}>
         <h3 className="text-[14px] font-medium text-ink">{lx("Yêu cầu của kỹ năng đã cài", "Installed skill requirements")}</h3>
-        {missingPackages.length > 0 && limixTools()?.installRequirements && <button type="button" className={`${button} mt-3`} disabled={busy || scanning || !state.supported} onClick={() => void prepareInstall(missingPackages, directory ? [] : missing.map((item) => item.id))}><Download size={14} />{lx("Cài tất cả còn thiếu", "Install all missing requirements")}</button>}
+        {missingPackages.length > 0 && tools?.installRequirements && <button type="button" className={`${button} mt-3`} disabled={busy || scanning || !state.supported} onClick={() => void prepareInstall(missingPackages, directory ? [] : missing.map((item) => item.id))}><Download size={14} />{lx("Cài tất cả còn thiếu", "Install all missing requirements")}</button>}
         {state.skillScan.error ? <p role="alert" className="mt-2 text-[12px] text-danger">{lx("Chưa đọc được yêu cầu kỹ năng: ", "Could not read skill requirements: ")}{state.skillScan.error}</p> : <>
           <p className="mt-1 text-[12px] text-ink-secondary">{lx(`Đã đọc ${state.skillScan.skillCount ?? 0} kỹ năng. Kết quả kiểm tra trên máy chạy Limix Bot; môi trường Docker và cloud cần kiểm tra riêng.`, `Read ${state.skillScan.skillCount ?? 0} skills. Checks apply to the computer running Limix Bot; Docker and cloud environments need separate checks.`)}</p>
           <p className="mt-1 text-[12px] text-ink-tertiary">{lx("Gồm yêu cầu khai báo và công cụ được nhắc trong hướng dẫn. Xem nguồn để phân biệt yêu cầu bắt buộc và ví dụ; ràng buộc phiên bản chưa xác minh sẽ hiện Cần kiểm tra.", "Includes declared requirements and tools mentioned in instructions. Inspect the source to distinguish prerequisites from examples; unverified version constraints are marked Needs review.")}</p>
@@ -239,7 +245,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
                 {req.name === "hypit" && <a className="ms-2 underline" href="https://github.com/hypit-ai/hypit/blob/main/skills/hypit/references/environment/distribution.md" target="_blank" rel="noreferrer">{lx("Hướng dẫn cài Hypit", "Hypit setup guide")}</a>}
               </div>}
               {req.status === "review" && <p className="mt-1 text-ink-tertiary">{lx("Chưa xác minh tự động: có thể là hướng dẫn, yêu cầu cấu hình hoặc giới hạn phiên bản. Xem nguồn bên dưới.", "Not automatically verified: this may be setup guidance, configuration or a version constraint. See the source below.")}</p>}
-              {req.job?.status === "working" ? <p className="mt-1 flex items-center gap-1 text-ink-secondary"><Loader2 size={12} className="animate-spin" />{req.job.step ?? lx("Đang cài", "Installing")}</p> : req.installable && req.id && req.status === "missing" && limixTools()?.installRequirements ? <button type="button" className={`${button} mt-2`} disabled={busy || scanning || !state.supported} onClick={() => void prepareInstall([req])}><Download size={12} />{req.job?.status === "error" ? lx("Thử lại", "Retry") : lx("Cài", "Install")}</button> : null}
+              {req.job?.status === "working" ? <p className="mt-1 flex items-center gap-1 text-ink-secondary"><Loader2 size={12} className="animate-spin" />{req.job.step ?? lx("Đang cài", "Installing")}</p> : req.installable && req.id && req.status === "missing" && tools?.installRequirements ? <button type="button" className={`${button} mt-2`} disabled={busy || scanning || !state.supported} onClick={() => void prepareInstall([req])}><Download size={12} />{req.job?.status === "error" ? lx("Thử lại", "Retry") : lx("Cài", "Install")}</button> : null}
               {directory && req.status === "missing" && !req.installable && <p className="mt-1 text-ink-secondary">{lx("Cần thiết lập theo nguồn yêu cầu bên dưới.", "Set this up using the requirement source below.")}</p>}
               {req.job?.status === "error" && <p role="alert" className="mt-1 text-danger">{req.job.message}</p>}
               {req.job?.status === "done" && <p className="mt-1 break-all text-ink-secondary">{lx("Đã chạy cài đặt tại ", "Installation completed in ")}{req.job.project}</p>}
@@ -258,7 +264,7 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
         </>}
       </section>}
       <p className="text-[12px] text-ink-tertiary">
-        {lx("Công cụ được tải từ trang chính thức của từng dự án, kiểm tra mã an toàn, rồi đặt trong thư mục riêng của Limix Bot. Bạn có thể đóng cửa sổ này, việc cài vẫn tiếp tục.", "Tools are downloaded from each project's official site, checked with a hash, and kept in Limix Bot's own folder. You can close this window; installing carries on.")}
+        {cloud ? lx("Công cụ được cài trong tài khoản Cloud và dùng chung cho các bot của bạn.", "Installed tools are shared by the bots in your Cloud account.") : lx("Công cụ được tải từ trang chính thức của từng dự án, kiểm tra mã an toàn, rồi đặt trong thư mục riêng của Limix Bot. Bạn có thể đóng cửa sổ này, việc cài vẫn tiếp tục.", "Tools are downloaded from each project's official site, checked with a hash, and kept in Limix Bot's own folder. You can close this window; installing carries on.")}
       </p>
     </div>
   );
@@ -273,10 +279,10 @@ export function LimixToolsDialog({ onClose, asking = false, directory, bundleIss
         </div>
         <div className="shrink-0 space-y-3 border-b border-hairline/40 px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">{lx("Ứng dụng quét các kỹ năng có sẵn và những kỹ năng bạn đã tải. Chọn một thẻ để xem công cụ cơ bản hoặc công cụ cần cho từng kỹ năng.", "Only bundled and downloaded skills are scanned. Base tools and skill requirements are shown separately.")}</p>
+            <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">{cloud ? lx("Quét các kỹ năng trên Cloud và chọn công cụ cần cài.", "Scan your Cloud skills and select tools to install.") : lx("Ứng dụng quét các kỹ năng có sẵn và những kỹ năng bạn đã tải. Chọn một thẻ để xem công cụ cơ bản hoặc công cụ cần cho từng kỹ năng.", "Only bundled and downloaded skills are scanned. Base tools and skill requirements are shown separately.")}</p>
             <button type="button" className={`${button} shrink-0`} disabled={scanning || busy} onClick={() => void scan()}>{scanning ? <Loader2 size={14} className="animate-spin" /> : <ScanSearch size={14} />}{lx("Quét máy", "Scan this computer")}</button>
           </div>
-          <div hidden={Boolean(directory)} role="tablist" aria-label={lx("Nhóm công cụ", "Tool categories")} className={directory ? "hidden" : "grid grid-cols-2 gap-2"}>
+          <div hidden={Boolean(directory) || cloud} role="tablist" aria-label={lx("Nhóm công cụ", "Tool categories")} className={directory || cloud ? "hidden" : "grid grid-cols-2 gap-2"}>
             <button id="limix-tools-base-tab" role="tab" aria-selected={activeTab === "tools"} aria-controls="limix-tools-base-panel" type="button" className={`${button} justify-center aria-selected:border-ink/40 aria-selected:bg-control aria-selected:font-semibold`} onClick={() => switchTab("tools")}>{lx("Công cụ cơ bản", "Base tools")} <span className="text-ink-tertiary">{state?.items.length ?? 0}</span></button>
             <button id="limix-tools-requirements-tab" role="tab" aria-selected={activeTab === "requirements"} aria-controls="limix-tools-requirements-panel" type="button" className={`${button} justify-center aria-selected:border-ink/40 aria-selected:bg-control aria-selected:font-semibold`} onClick={() => switchTab("requirements")}>{lx("Công cụ theo kỹ năng", "Skill requirements")} <span className="text-ink-tertiary">{packages.length}</span></button>
           </div>

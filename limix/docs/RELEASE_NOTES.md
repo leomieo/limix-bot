@@ -1,3 +1,15 @@
+Limix Bot 0.3.169
+
+## Tiếng Việt
+
+- Trên Cloud, mở Kỹ năng → Công cụ để kiểm tra yêu cầu và cài Defuddle, Knap hoặc Obsidian Headless cho các bot của tài khoản.
+- Sửa cảnh báo thiếu gói Python do ví dụ minh họa trong tài liệu Superpowers.
+
+## English
+
+- In Cloud, open Skills → Tools to inspect requirements and install Defuddle, Knap or Obsidian Headless for your bots.
+- Fixed a missing Python package warning caused by a documentation example in Superpowers.
+
 Limix Bot 0.3.168
 
 ## Tiếng Việt

@@ -5,6 +5,9 @@ import { basename, dirname, join, resolve, relative, isAbsolute, delimiter } fro
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { parseDocument } from "yaml";
+import { mkdirSync, symlinkSync, existsSync } from "node:fs";
+import { npmEnginesPrefix } from "./engine-roots.ts";
+import { resetPathCache } from "./env-path.ts";
 import { DATA_DIR } from "./config.ts";
 import { loadBundledSkills, loadUserSkills, listLibrarySkills, librarySkillDirectory, skillsLibraryRoot } from "./skill-library.ts";
 import { readImportedSkills, IMPORTED_SKILLS_DIR } from "./imported-skills.ts";
@@ -155,7 +158,26 @@ export function findSkillPythonPackage(name: string, roots: string[]): { version
   return null;
 }
 
-export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" | "name" | "cwd" | "computer">[], mcpServers: Record<string, unknown> = {}, projects: string[] = []) {
+const cloudPackages = new Map([["defuddle", "defuddle"], ["knap", "knap"], ["obsidian-headless", "ob"]]);
+const cloudToolRoot = "/opt/limix-skill-tools";
+
+export function installCloudSkillTools(ids: string[], dataDir = DATA_DIR, root = cloudToolRoot) {
+  if (!ids.length || ids.some(id => !cloudPackages.has(id))) throw new Error("Unknown Cloud skill tool");
+  const bin = join(npmEnginesPrefix(dataDir), "bin");
+  mkdirSync(bin, { recursive: true });
+  for (const id of new Set(ids)) {
+    const name = cloudPackages.get(id)!;
+    const target = realpathSync(join(root, "node_modules", ".bin", name));
+    const destination = join(bin, name);
+    try { symlinkSync(target, destination); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || realpathSync(destination) !== target) throw error;
+    }
+  }
+  resetPathCache();
+}
+
+export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" | "name" | "cwd" | "computer">[], mcpServers: Record<string, unknown> = {}, projects: string[] = [], cloudTools = false) {
   const sources = new Map<string, Source>();
   const warnings: string[] = [];
   const add = (name: string, directory: string, projects: string[] = []) => {
@@ -174,6 +196,8 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
   }
   const home = homedir();
   const dirs = `${process.env.OMB_EXTRA_PATH ?? ""}${delimiter}${process.env.PATH ?? ""}`.split(delimiter).filter(Boolean);
+  const cloudBin = join(npmEnginesPrefix(DATA_DIR), "bin");
+  if (cloudTools) dirs.unshift(cloudBin);
   if (process.platform === "win32") {
     try {
       const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')"], { windowsHide: true, timeout: 8000 });
@@ -198,6 +222,7 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
           const rel = relative(source.directory, realpathSync(file));
           if (isAbsolute(rel) || rel.startsWith("..")) continue;
           if (statSync(file).size > 256 * 1024) { warnings.push(`Document too large: ${source.name}/${entry.name}`); continue; }
+          if (rel.split(/[\\/]/).join("/") === "skills/writing-skills/references/anthropic-best-practices.md" && basename(source.directory) === "superpowers") continue;
           documents.push({ file: entry.name, path: file, text: readFileSync(file, "utf8") });
         }
       } catch { warnings.push(`Could not read documents: ${source.name}`); }
@@ -265,5 +290,15 @@ export async function scanSkillRequirements(bots: readonly Pick<BotRecord, "id" 
       for (const row of pythonRows) { row.version = versions[row.name]; row.where = python; row.status = row.version ? row.required ? "review" : "found" : "missing"; }
     } catch { warnings.push("Could not inspect Python package metadata"); }
   }
-  return { scope: "host" as const, scannedAt: new Date().toISOString(), skillCount: sources.size, requirements, warnings };
+  const rows = requirements.map(row => {
+    if (!cloudTools || row.required || (row.kind !== "bin" && row.kind !== "npm")) return row;
+    for (const [id, command] of cloudPackages) {
+      if (row.name !== (row.kind === "npm" ? id : command)) continue;
+      const available = existsSync(join(cloudToolRoot, "node_modules", ".bin", command));
+      const installed = available && existsSync(join(cloudBin, command));
+      return { ...row, id, installable: available, installScope: "tool" as const, status: installed ? "found" as const : row.status };
+    }
+    return row;
+  });
+  return { scope: "host" as const, scannedAt: new Date().toISOString(), skillCount: sources.size, requirements: rows, warnings };
 }

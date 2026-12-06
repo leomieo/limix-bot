@@ -1,0 +1,22 @@
+{
+  "server/routes/bot-skills.ts": [
+    {
+      "before": "import { scanSkillRequirements }",
+      "after": "import { cloudHomeConfigured } from \"../cloud-home.ts\";\nimport { ownerOrAdmin } from \"../request-auth.ts\";\nimport { installCloudSkillTools, scanSkillRequirements }"
+    },
+    {
+      "before": "return async ({ req, res, url, path, method, json, readBody })",
+      "after": "return async ({ req, res, url, path, method, json, readBody, auth })"
+    },
+    {
+      "before": "    if (method === \"GET\" && path === \"/api/limix/skill-requirements\")",
+      "after": "    if (path === \"/api/limix/cloud-skill-tools\" && (method === \"GET\" || method === \"POST\")) {\n      if (!cloudHomeConfigured()) return json(res, 404, { error: \"Cloud home required\" });\n      if (auth.kind !== \"session\" || !ownerOrAdmin(auth)) return json(res, 403, { error: \"Cloud administrator required\" });\n      if (method === \"POST\") {\n        const input = z.object({ ids: z.array(z.enum([\"defuddle\", \"knap\", \"obsidian-headless\"])).min(1).max(200) }).strict().safeParse(await readBody(req));\n        if (!input.success) return json(res, 400, { error: \"Unknown Cloud skill tool\" });\n        try { installCloudSkillTools(input.data.ids); }\n        catch { return json(res, 409, { error: \"Cloud tool could not be installed. Check the Cloud image and tool directory.\" }); }\n      }\n      return json(res, 200, { supported: true, items: [], skillScan: await scanSkillRequirements(store.bots, cfg.mcpServers, [], true) });\n    }\n    if (method === \"GET\" && path === \"/api/limix/skill-requirements\")"
+    }
+  ],
+  "Dockerfile": [
+    {
+      "before": "FROM runtime AS cloud-home",
+      "after": "FROM node:24-bookworm-slim AS cloud-skill-tools\nRUN npm install --prefix /opt/limix-skill-tools --ignore-scripts --no-audit --no-fund defuddle@0.19.13 knap@0.6.0 obsidian-headless@0.0.14 \\\n  && for tool in defuddle knap ob; do /opt/limix-skill-tools/node_modules/.bin/$tool --help >/dev/null || exit 1; done\n\nFROM runtime AS cloud-home\nCOPY --from=cloud-skill-tools /opt/limix-skill-tools /opt/limix-skill-tools"
+    }
+  ]
+}
