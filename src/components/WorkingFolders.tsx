@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, Plus, X } from "lucide-react";
+import { ChevronRight, FolderOpen, Plus, X } from "lucide-react";
 
 import { cloudFilesBridge } from "@/lib/cloud-files";
 import { lx } from "@/lib/limix-text";
@@ -124,13 +124,19 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
   return (
     <div className="mt-3 space-y-2 text-[13px]">
       {folders.length > 0 && <ul className="space-y-1" aria-label={lx("Thư mục làm việc bổ sung", "Additional working folders")}>
-        {folders.map(folder => <li className="flex items-center gap-2 rounded-lg bg-inset px-2 py-1.5" key={JSON.stringify([folder.source, folder.account, folder.path])}>
-          <div className="min-w-0 flex-1">
-            <p className="text-ink-secondary">{sourceName(folder.source)}</p>
-            <p className="truncate font-mono" title={folder.path}>{folder.path}</p>
-          </div>
-          <button type="button" disabled={locked} className="ui-button" aria-label={lx(`Gỡ ${folder.path}`, `Remove ${folder.path}`)}
-            onClick={() => void save(folders.filter(item => item !== folder))}><X size={14} /></button>
+        {folders.map(folder => <li className="flex items-start gap-2 rounded-lg bg-inset px-2 py-1.5" key={JSON.stringify([folder.source, folder.account, folder.path])}>
+          <details className="group min-w-0 flex-1">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded focus-visible:outline-focus">
+              <ChevronRight size={14} className="shrink-0 text-ink-secondary group-open:rotate-90" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block text-ink-secondary">{sourceName(folder.source)}</span>
+                <span className="block truncate font-mono group-open:hidden" title={folder.path}>{folder.path}</span>
+              </span>
+            </summary>
+            <p className="mt-1 select-text whitespace-pre-wrap font-mono [overflow-wrap:anywhere]">{folder.path}</p>
+          </details>
+          <button type="button" disabled={locked} className="ui-button shrink-0" aria-label={lx(`Gỡ ${folder.path}`, `Remove ${folder.path}`)}
+            onClick={() => void save(folders.filter(item => item !== folder))}><X size={14} aria-hidden="true" /></button>
         </li>)}
       </ul>}
       <button type="button" aria-expanded={open} className="ui-button inline-flex items-center gap-1.5" disabled={locked} onClick={() => {
