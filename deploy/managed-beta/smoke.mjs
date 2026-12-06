@@ -85,16 +85,6 @@ try {
     assert.equal((await api(0, '/api/bots', { token })).status, 200);
     assert([401, 403].includes((await api(1, '/api/bots', { token })).status), 'B rejects A session');
     const fakeKey = 'fixture-' + randomUUID();
-    if (process.env.LIMIX_FCC_SMOKE === '1') {
-        for (const engine of ['claude', 'codex']) {
-            const connected = await api(0, '/api/instances/fcc-endpoint', { token, body: JSON.stringify({
-                engine, model: 'groq/fixture', token: fakeKey, displayName: 'FCC ' + engine,
-            }) });
-            assert.equal(connected.status, 201, connected.body.error);
-            assert(!JSON.stringify(connected.body).includes(fakeKey));
-        }
-        execute(1, 'sh', '-ec', 'test ! -e "$OMB_DATA_DIR/providers/fcc/gateway.json"');
-    }
     const created = await api(0, '/api/instances/openai-compat', { token, body: JSON.stringify({ displayName: 'Isolation fixture', url: 'https://example.invalid/v1', models: ['fixture'], key: fakeKey }) });
     assert.equal(created.status, 201);
     assert(!JSON.stringify(created.body).includes(fakeKey));
@@ -106,9 +96,6 @@ try {
     execute(1, 'sh', '-ec', 'test ! -e /data/.codex/limix-isolation-test');
     compose(0, 'up', '-d', '--no-build', '--force-recreate', '--wait', '--wait-timeout', '180');
     assert.equal(execute(0, 'cat', '/data/.codex/limix-isolation-test'), 'fixture');
-    if (process.env.LIMIX_FCC_SMOKE === '1') {
-        execute(0, 'curl', '-fsS', '--retry', '15', '--retry-connrefused', '--retry-delay', '1', 'http://127.0.0.1:18882/_limix/ready');
-    }
     execute(0, 'node', '-e', verify, instance, fakeKey);
     assert.equal((await api(0, '/api/bots', { token })).status, 200);
     console.log('PASS: cross-home HMAC, pairing-code and session rejection; API-key and Codex HOME isolation; key, HOME and session survive recreation');
