@@ -17,6 +17,7 @@ import { takeImportName } from "../shared/import-name.ts";
 import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../shared/package-format.ts";
 import type { BotVisibility, ModelSelection } from "../shared/wire.ts";
 import { industryBotSettings } from "../shared/industry-templates.ts";
+import { creativeSettings } from "../shared/creative-templates.ts";
 import { enableIndustryCare } from "./industry-care.ts";
 
 export const NO_BOTS_MESSAGE = "This package has no bots. Add it from your organization's shelf, or update Limix Bot.";
@@ -91,6 +92,8 @@ export interface PackageImportOptions {
   visibility?: BotVisibility;
   /** Set only for an explicitly selected, server-generated industry package. */
   builtInIndustry?: boolean;
+  /** Passed only for the exact Creative Stack package supplied by the server. */
+  setupCreativeTeam?(members: ReadonlyMap<string, BotRecord>): void;
   codingWorkflow?: boolean;
   org?: OrgImportContext;
 }
@@ -297,13 +300,15 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     const playbookByKey = new Map((pkg?.playbooks ?? []).map((playbook) => [playbook.key, playbook]));
     const skillByName = new Map((pkg?.skills?.entries ?? []).map((skill) => [skill.name, skill]));
     for (const { member, agent } of members) {
+      const builtInSettings = options.setupCreativeTeam ? creativeSettings(member.key) :
+        options.builtInIndustry ? industryBotSettings() : undefined;
       // importedMemberProfile is the authority boundary: persona fields only.
       const created = store.createBot(
         {
           ...importedMemberProfile(member, takenNames),
           modelSelection: selection,
           section,
-          ...(options.builtInIndustry ? { toolScope: industryBotSettings().toolScope } : {}),
+          ...(builtInSettings ? { toolScope: builtInSettings.toolScope } : {}),
           ...(options.visibility ? { visibility: options.visibility } : {}),
         },
         { seedMessages: false },
@@ -339,7 +344,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       store.patchBot(created.id, {
         composio: false,
         connectorTools: {},
-        ...(options.builtInIndustry ? industryBotSettings() : {}),
+        ...builtInSettings,
         // The publisher's choice, with no card: recording only keeps evidence in this workspace.
         ...(agent?.recordBrowserSteps === true ? { recordBrowserSteps: true } : {}),
         ...(playbooks.length ? { playbooks } : {}),
@@ -487,6 +492,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     const referenced = new Set((pkg?.agents ?? []).flatMap((agent) => agent.skills ?? []));
     const bots = importedBots.map((bot) => store.bot(bot.id)!);
+    options.setupCreativeTeam?.(new Map([...botIds].map(([key, id]) => [key, store.bot(id)!])));
     for (const bot of bots) deps.broadcast?.({ kind: "bot", bot });
     if (group) deps.broadcast?.({ kind: "group", group });
     return {

@@ -2,7 +2,9 @@
 
 ## Sử dụng trong Limix Bot
 
-1. Mở **Bản mẫu → Khám phá → Bộ công nghệ sáng tạo bằng AI** từ Limix Bot bằng tài khoản quản trị máy chủ. Nhóm này nằm trong danh sách Bot Mẫu, dùng được khi kho mẫu từ xa không tải được.
+Để tạo cả nhóm, mở **Bản mẫu → Bản mẫu Nhóm → Bộ công nghệ sáng tạo bằng AI** và chọn **Dùng mẫu → Thêm nhóm**. Limix Bot tạo một nhóm riêng, bảy bot và một phòng chat chung. UI Designer trả lời mặc định trong phòng. Bạn cũng có thể gọi trực tiếp từng chuyên gia. Nhóm cần AI mặc định hỗ trợ giới hạn công cụ.
+
+1. Để tạo một bot riêng, mở **Bản mẫu → Khám phá → Bộ công nghệ sáng tạo bằng AI** bằng tài khoản quản trị máy chủ. Các mẫu có sẵn khi kho mẫu từ xa không tải được.
 2. Chọn **Xem thêm** để xem nhiệm vụ, định dạng xuất, công nghệ và phụ thuộc. Chọn **Dùng mẫu**, chọn model hỗ trợ bộ công cụ giới hạn, chẳng hạn Claude Code 2.1.257 trở lên chạy ở chế độ tách cấu hình, rồi chọn **Tạo bot**.
 3. Gửi một brief với đầu ra cụ thể. Ví dụ “Tạo landing page cho nhà sách, tông xanh lá nhạt, có ba mục. Xuất HTML và đo độ tương phản chữ.” Kết quả tải về từ tệp đính kèm trong chat, giữ bản cũ khi tạo bản mới.
 4. Video Creator và 3D Animator cần máy chủ có FFmpeg chạy được bộ mã hóa `libx264` để xuất MP4. Nếu dùng trình cài đặt FFmpeg riêng trên máy chủ, quản trị viên có thể đặt `LIMIX_CREATIVE_FFMPEG` thành đường dẫn tuyệt đối đến binary `ffmpeg` hoặc `ffmpeg.exe` và khởi động lại dịch vụ. Thử lại bằng **Xem thêm**. Khi thiếu encoder, yêu cầu tệp JSON có thể chỉnh sửa hoặc SRT với Video Creator.

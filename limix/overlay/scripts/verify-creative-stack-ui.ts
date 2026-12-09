@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeTempDir } from "../server/testing/cleanup.ts";
 import { renderCreative } from "../server/creative-artifacts.ts";
+import { fetchTeamCatalog } from "../server/team-library.ts";
 import { CREATIVE_BOTS, CREATIVE_GROUP } from "../shared/creative-templates.ts";
 import { launchVerificationServer } from "./control-omb.ts";
 import { openHeadlessChrome } from "./testing/headless-chrome.ts";
@@ -24,11 +25,14 @@ async function verify() {
     };
     const landing = await renderCreative({ operation: "website", title: "Nhà sách Sài Gòn",
       caption: "Tìm sách hay cho tháng này", items: ["Bộ sưu tập", "Liên hệ"], language: "vi" }, new AbortController().signal);
+    const teams = await fetchTeamCatalog(async () => new Response(null, { status: 503 }));
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/threads-preview.tsx", route: "/__creative.html", title: "Limix Creative Stack isolated verification", logLevel: "warn",
       extraRoutes: [
         { path: "/api/limix/bots", method: "GET", handler: (_req, res) => offlineCatalog(res) },
-        { path: "/api/team-library/teams", method: "GET", handler: (_req, res) => offlineCatalog(res) },
+        { path: "/api/team-library/catalog", method: "GET", handler: (_req, res) => {
+          res.setHeader("content-type", "application/json"); res.end(JSON.stringify(teams));
+        } },
         { path: "/landing", method: "GET", handler: (_req, res) => { res.setHeader("content-type", "text/html; charset=utf-8"); res.end(landing.data); } },
       ],
     });
@@ -62,7 +66,27 @@ async function verify() {
     await page.until("[...document.querySelectorAll('input')].some(input => input.value === 'Limix Web Builder')", 15_000);
     await click(visibleButton("Tạo bot"));
     await page.until(`(async () => (await (await fetch('/api/bots?messages=0')).json()).bots.some(bot => bot.name === 'Limix Web Builder'))()`, 15_000);
+    await page.until("!document.querySelector('[role=dialog]') && document.querySelector('main')?.textContent?.includes('Limix Web Builder')", 15_000);
     console.log(JSON.stringify({ logPath: fixture.info.logPath, gallery: 7, created: "Limix Web Builder" }));
+
+    await click(visibleButton("Tạo mới hoặc chia sẻ"));
+    await click(visibleButton("Bản mẫu", '[role="menuitem"]'));
+    await click(visibleButton("Bản mẫu Nhóm", '[role="tab"]'));
+    const team = `document.querySelector('[data-team-template="${CREATIVE_GROUP.id}"]')`;
+    await page.until(team, 20_000).catch(async error => {
+      console.error(await page!.evaluate("document.body.innerText.slice(-1600)"));
+      throw error;
+    });
+    assert.equal(await page.evaluate(`${team}.querySelector('h3')?.textContent`), CREATIVE_GROUP.vi);
+    if (process.env.LIMIX_CREATIVE_TEAM_SCREENSHOT) writeFileSync(process.env.LIMIX_CREATIVE_TEAM_SCREENSHOT, await page.capture());
+    await click(`${team}.querySelector('button:last-child')`);
+    await click(visibleButton("Thêm nhóm"));
+    await page.until(`(async () => {
+      const result = await (await fetch('/api/bots?messages=0')).json();
+      return result.groups.some(one => one.name === ${JSON.stringify(CREATIVE_GROUP.vi)} && one.memberIds.length === 7);
+    })()`, 20_000);
+    await page.until(`document.querySelector('main')?.textContent?.includes(${JSON.stringify(CREATIVE_GROUP.vi)})`, 15_000);
+    console.log(JSON.stringify({ team: CREATIVE_GROUP.vi, members: 7 }));
 
     for (const width of [320, 1280]) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });

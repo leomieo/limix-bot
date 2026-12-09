@@ -13,6 +13,7 @@ import {
   parseTeamCatalog,
 } from "./team-library.ts";
 import { industryTeamCatalog } from "./industry-teams.ts";
+import { CREATIVE_BOTS, CREATIVE_GROUP } from "../shared/creative-templates.ts";
 import { INDUSTRY_PROFILES } from "../shared/industry-profiles.ts";
 
 const manifest = {
@@ -62,7 +63,8 @@ describe("team library", () => {
     const offline = vi.fn(async () => response({}, 503)) as unknown as typeof fetch;
     const bundled = await fetchTeamCatalog(offline);
     expect(bundled.communityAvailable).toBe(false);
-    expect(bundled.teams).toHaveLength(10);
+    expect(bundled.teams).toHaveLength(INDUSTRY_PROFILES.length + 1);
+    expect(bundled.teams[0]).toMatchObject({ slug: CREATIVE_GROUP.id, members: CREATIVE_BOTS.length, builtIn: true });
     for (const profile of INDUSTRY_PROFILES) {
       const slug = `industry-${profile.slug}`;
       const entry = bundled.teams.find((item) => item.slug === slug);
@@ -178,7 +180,7 @@ describe("the team library as a Chief of Staff reads it", () => {
 
   it("lists every ready-made team with its summary and roles, marks the team's own lead, and keeps a team whose file is missing", async () => {
     const all = await libraryTeamRoles(fetcher);
-    const teams = all.slice(industryTeamCatalog.length);
+    const teams = all.slice(industryTeamCatalog.length + 1);
     expect(teams.slice(0, 4)).toEqual([
       { name: "Engineering Team", summary: "Plan and ship software.", roles: [{ name: "Ada", title: "Tech Lead", does: "Coordinates the work" }] },
       { name: "Signal Desk", summary: "Find and explain the signal.", roles: [
@@ -200,7 +202,8 @@ describe("the team library as a Chief of Staff reads it", () => {
 
   it("retains the built-in roles when the remote catalog can't be read", async () => {
     const teams = await libraryTeamRoles(async () => response({}, 503));
-    expect(teams.map((team) => team.name)).toEqual(industryTeamCatalog.map((team) => team.name));
-    expect(teams.every((team) => team.roles.length === 4)).toBe(true);
+    expect(teams.map((team) => team.name)).toEqual([CREATIVE_GROUP.en, ...industryTeamCatalog.map((team) => team.name)]);
+    expect(teams[0]?.roles.map(({ name }) => name)).toEqual(CREATIVE_BOTS.map(({ name }) => name));
+    expect(teams.slice(1).every((team) => team.roles.length === 4)).toBe(true);
   });
 });

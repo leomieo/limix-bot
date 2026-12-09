@@ -22,6 +22,7 @@ import { LimixResizeHandles } from "./LimixResizeHandles";
 import { ShareTeamDialog } from "./ShareTeamDialog";
 import { OrgLibraryTab } from "./TeamLibraryPanelOrg";
 import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup";
+import { CREATIVE_GROUP } from "../../shared/creative-templates";
 import { takeImportName } from "../../shared/import-name";
 const COMMUNITY_TEAMS_REPOSITORY = "https://github.com/leomieo/limix-bot-teams";
 
@@ -574,7 +575,10 @@ export function TeamLibraryPanel({
                 <p className="max-w-2xl text-[14px] leading-relaxed text-ink-secondary">{pending.description}</p>
                 {pending.routines > 0 && <p className="mt-5 text-[13px] text-ink-secondary">{t("teamImport.routinesPaused", { count: pending.routines })}</p>}
               </> : <TeamImportDetails pending={pending} importedNames={importedNames} org={pendingOrg !== null} />}
-              {pending.builtInTeam && <p className="mt-3 text-[13px] text-ink-secondary">{catalog?.teams.find(team => team.slug === pending.builtInTeam)?.skills.map(industrySkillLabel).join(" · ")}<br />{lx("Mỗi thành viên có kỹ năng CSKH, công cụ phân loại yêu cầu và tra danh mục công khai riêng. Kết nối kênh và nạp dữ liệu của doanh nghiệp sau khi tạo.", "Each member gets the customer-care skill, ticket triage and its own public catalog lookup. Set up your business data and channels after creation.")}</p>}
+              {pending.builtInTeam === CREATIVE_GROUP.id ? <p className="mt-3 text-[13px] text-ink-secondary">{lx(
+                "Mỗi bot có bộ công cụ sáng tạo theo vai trò. Nhóm dùng AI mặc định hỗ trợ giới hạn công cụ. Bạn có thể kết nối thêm công cụ cho từng bot sau khi tạo.",
+                "Each bot gets the creative tools for its role. The team uses the default AI when it supports tool restrictions. Connect additional tools to individual bots after adding the team.",
+              )}</p> : pending.builtInTeam?.startsWith("industry-") && <p className="mt-3 text-[13px] text-ink-secondary">{catalog?.teams.find(team => team.slug === pending.builtInTeam)?.skills.map(industrySkillLabel).join(" · ")}<br />{lx("Mỗi thành viên có kỹ năng CSKH, công cụ phân loại yêu cầu và tra danh mục công khai riêng. Kết nối kênh và nạp dữ liệu của doanh nghiệp sau khi tạo.", "Each member gets the customer-care skill, ticket triage and its own public catalog lookup. Set up your business data and channels after creation.")}</p>}
               {error && <div role="alert" className="mt-4 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
             </div>
 
@@ -770,7 +774,7 @@ export function TeamLibraryPanel({
                       {visibleTeams.map((entry, index) => {
                         const copy = catalogCopy(entry);
                         return (
-                        <article key={entry.slug} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-hairline/35 px-1 py-4">
+                        <article key={entry.slug} data-team-template={entry.slug} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-hairline/35 px-1 py-4">
                           <TeamGlyph index={index} />
                           <div className="min-w-0 flex-1">
                             <h3 className="[overflow-wrap:anywhere] text-[14px] font-medium text-ink">{copy.name}</h3>

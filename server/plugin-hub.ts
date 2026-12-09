@@ -281,9 +281,14 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
   };
   const approved = (id: string, sha256: string) => state.installed.find(p => p.id === id && p.sha256 === sha256)?.manifest;
   function configureBuiltins(bot: Bot, revisions: readonly ReturnType<typeof reviewManifest>[], enabled: boolean, actor: string) {
+    configureBuiltinAssignments([{ bot, revisions }], enabled, actor);
+  }
+  function configureBuiltinAssignments(
+    assignments: ReadonlyArray<{ bot: Bot; revisions: readonly ReturnType<typeof reviewManifest>[] }>, enabled: boolean, actor: string,
+  ) {
     let { installed, pending } = state;
     const events: PluginHistoryEntry[] = [];
-    for (const revision of revisions) {
+    for (const { bot, revisions } of assignments) for (const revision of revisions) {
       const current = installed.find(row => row.id === revision.id && row.sha256 === revision.sha256);
       if ((!current && !enabled) || current?.bots[bot.id] === enabled) continue;
       const { warnings: _warnings, ...pack } = revision;
@@ -324,7 +329,7 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
     configureBuiltin(bot: Bot, revision: ReturnType<typeof reviewManifest>, enabled: boolean, actor: string) {
       configureBuiltins(bot, [revision], enabled, actor);
     },
-    configureBuiltins,
+    configureBuiltins, configureBuiltinAssignments,
     getApproved(id: string, sha256: string) {
       const m = approved(id, sha256);
       return m && !m.source ? m : null;

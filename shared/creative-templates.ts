@@ -7,6 +7,16 @@ export const CREATIVE_GROUP = {
   en: "AI Creative Stack",
 } as const;
 
+export function creativeTeamLabel(locale = "en") {
+  return locale === "vi" ? {
+    name: CREATIVE_GROUP.vi, category: "Sáng tạo nội dung",
+    summary: "Bảy bot chuyên môn cùng một phòng chat để làm giao diện, website, video, 3D, sơ đồ, đồ họa và kiểm định.",
+  } : {
+    name: CREATIVE_GROUP.en, category: "Creative production",
+    summary: "Seven specialists and a shared room for design, websites, video, 3D, diagrams, graphics and review.",
+  };
+}
+
 export const CREATIVE_PLUGIN_IDS = [
   "creative-design-intelligence",
   "creative-ui-development",

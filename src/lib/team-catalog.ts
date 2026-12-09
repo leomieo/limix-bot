@@ -2,6 +2,7 @@
 // summaries come in English; the built-in teams show in the app's language.
 import { industryLabel, industryTeamLabel, industryWords, roleLabel } from "../../shared/industry-display";
 import { INDUSTRY_PROFILES } from "../../shared/industry-profiles";
+import { CREATIVE_GROUP, creativeTeamLabel } from "../../shared/creative-templates";
 import { activeLocale, t } from "./i18n";
 import type { LocaleKey } from "@/locales";
 
@@ -38,6 +39,7 @@ const CATALOG_COPY: Record<string, string> = {
 };
 
 export function catalogCopy(entry: TeamCatalogEntry): TeamCatalogEntry {
+  if (entry.builtIn && entry.slug === CREATIVE_GROUP.id) return { ...entry, ...creativeTeamLabel(activeLocale()) };
   const profile = entry.builtIn && INDUSTRY_PROFILES.find(p => `industry-${p.slug}` === entry.slug);
   if (profile) return { ...entry, ...industryTeamLabel(profile, activeLocale()) };
   const id = CATALOG_COPY[entry.name.trim().toLowerCase()];

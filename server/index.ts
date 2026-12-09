@@ -606,7 +606,7 @@ import { createHostedSlackRoutes } from "./routes/hosted-slack.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
 import { createBotMemoryRoutes } from "./routes/bot-memory.ts";
 import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
-import { CREATIVE_OPERATIONS, CREATIVE_PLUGIN_FOR_OPERATION } from "../shared/creative-templates.ts";
+import { CREATIVE_OPERATIONS, CREATIVE_PLUGIN_FOR_OPERATION, creativeRole } from "../shared/creative-templates.ts";
 import { creativeRevision } from "./creative-plugins.ts";
 import { creativeInput } from "./creative-contract.ts";
 import { readCreativeMedia } from "./creative-media.ts";
@@ -12430,15 +12430,17 @@ ROUTES.push(createThreadRoutes({
   attachmentInUse: (name) => threadsReferencing(name).length > 0 || store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`),
   keptAttachments: CLOUD_TEAM ? undefined : keptAttachments,
 })); offerAttachmentClear(!CLOUD_TEAM);
+function creativeModelCompatible(selection: ModelSelection): boolean {
+  const engine = registry.get(selection.instanceId);
+  if (!engine) return true;
+  const scope = TOOL_SCOPE_SUPPORT[engine.driverKind as keyof typeof TOOL_SCOPE_SUPPORT];
+  return (scope === "native-and-mcp" || scope === "mcp-with-native-off") && engine.adapter.capabilities.agentsMcp === true;
+}
+
 ROUTES.push(createBotCreateRoutes({
   store, cfg, presetStore, orgInstallStatuses,
   setupCreative: (bot, operations) => pluginHub.configureBuiltins(bot, operations.map(creativeRevision), true, "creative-template"),
-  creativeModelCompatible: (selection) => {
-    const engine = registry.get(selection.instanceId);
-    if (!engine) return true;
-    const scope = TOOL_SCOPE_SUPPORT[engine.driverKind as keyof typeof TOOL_SCOPE_SUPPORT];
-    return (scope === "native-and-mcp" || scope === "mcp-with-native-off") && engine.adapter.capabilities.agentsMcp === true;
-  },
+  creativeModelCompatible,
   hostedWorkspace: HOSTED_WORKSPACE, hostedFullAccessRefusal: HOSTED_FULL_ACCESS_REFUSAL, desktopManaged: DESKTOP_MANAGED,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS, paused: (botId) => starterAwake.isPaused(botId), cloudOwnerKey: CLOUD_OWNER_KEY,
   hostedModels, cloudRoutineAuthors,
@@ -12671,6 +12673,16 @@ ROUTES.push(createTeamRoutes({
   publicGroupState,
   groupWithThread,
   defaultSelection,
+  creativeTeamSelection: async () => {
+    const selection = await defaultSelection();
+    return selection.model && registry.get(selection.instanceId) && creativeModelCompatible(selection) ? selection : null;
+  },
+  setupCreativeTeam: members => {
+    const assignments = [...members].map(([key, bot]) => ({
+      bot, revisions: creativeRole(key)!.operations.map(creativeRevision),
+    }));
+    pluginHub.configureBuiltinAssignments(assignments, true, "creative-team");
+  },
   defaultsPresetFor,
   packageImportDeps,
   starterNotes, threadShown, botShown: (auth) => (botId) => visibleTo(viewerFor(auth)).bot(botId), routineShown: (auth) => (routine) => routineVisible(routine, visibleTo(viewerFor(auth))),

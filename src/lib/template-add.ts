@@ -1,5 +1,6 @@
 import { activeLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
+import { CREATIVE_GROUP } from "../../shared/creative-templates";
 import { api, type Action, type Bot, type Group } from "@/state/store";
 
 export interface AddedTemplate {
@@ -20,6 +21,7 @@ export async function addTemplate(manifest: unknown, dispatch: (action: Action) 
   for (const group of response.groups ?? []) dispatch({ type: "groupPatched", group });
   for (const routine of response.routines ?? []) dispatch({ type: "routinePatched", routine });
   const first = response.bots.find((bot) => !bot.hidden);
-  if (first) dispatch({ type: "select", id: first.id });
+  const selected = builtInTeam === CREATIVE_GROUP.id ? response.groups?.[0]?.id ?? first?.id : first?.id;
+  if (selected) dispatch({ type: "select", id: selected });
   return { ...response, ...(first ? { first } : {}) };
 }

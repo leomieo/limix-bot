@@ -3,6 +3,7 @@ import { isBotPackage, parseBotPackage, parsePackageDocument, upgradeV1, type Pa
 import { PACKAGE_V1_VERSION } from "../shared/package-format.ts";
 import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
 import { industryTeam, industryTeamCatalog } from "./industry-teams.ts";
+import { creativeTeam, creativeTeamCatalog } from "./creative-team.ts";
 
 export const TEAM_LIBRARY_REPOSITORY = "https://github.com/leomieo/limix-bot-teams";
 export const TEAM_LIBRARY_RAW_ROOT = "https://raw.githubusercontent.com/leomieo/limix-bot-teams/main";
@@ -160,15 +161,21 @@ async function communityCatalog(fetcher: Fetcher): Promise<TeamCatalog> {
   return parseTeamCatalog(await fetchJson(TEAM_LIBRARY_CATALOG_URL, MAX_CATALOG_BYTES, fetcher));
 }
 
+const builtInTeamCatalog = [creativeTeamCatalog, ...industryTeamCatalog];
+
+export function builtInTeam(slug: string, locale = "en") {
+  return creativeTeam(slug, locale) ?? industryTeam(slug, locale);
+}
+
 export async function fetchTeamCatalog(fetcher: Fetcher = fetch): Promise<TeamCatalog> {
   const local: TeamCatalog = {
-    format: "openmaus.catalog", version: 1, repositoryUrl: TEAM_LIBRARY_REPOSITORY, teams: industryTeamCatalog,
+    format: "openmaus.catalog", version: 1, repositoryUrl: TEAM_LIBRARY_REPOSITORY, teams: builtInTeamCatalog,
   };
   try {
     const remote = await communityCatalog(fetcher);
     for (const team of remote.teams) if (team.slug === "engineering") team.skills.push("Superpowers");
-    const reserved = new Set(industryTeamCatalog.map((team) => team.slug));
-    return { ...local, teams: [...industryTeamCatalog, ...remote.teams.filter((team) => !reserved.has(team.slug))] };
+    const reserved = new Set(builtInTeamCatalog.map((team) => team.slug));
+    return { ...local, teams: [...builtInTeamCatalog, ...remote.teams.filter((team) => !reserved.has(team.slug))] };
   } catch {
     return { ...local, communityAvailable: false };
   }
@@ -191,7 +198,7 @@ async function fetchShareable(url: string, fetcher: Fetcher): Promise<ParsedShar
 
 export async function fetchLibraryTeam(slug: string, fetcher: Fetcher = fetch): Promise<ParsedShareableTeam> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error("That team name is invalid");
-  const local = industryTeam(slug);
+  const local = builtInTeam(slug);
   if (local) return local;
   const catalog = await communityCatalog(fetcher);
   const entry = catalog.teams.find((team) => team.slug === slug);
@@ -228,7 +235,7 @@ export async function libraryTeamRoles(fetcher: Fetcher = fetch): Promise<Librar
   return Promise.all(catalog.teams.slice(0, MAX_CHIEF_TEAMS).map(async (entry) => ({
     name: entry.name,
     summary: entry.summary,
-    roles: entry.builtIn ? libraryRoles(industryTeam(entry.slug)!) :
+    roles: entry.builtIn ? libraryRoles(builtInTeam(entry.slug)!) :
       await fetchShareable(`${TEAM_LIBRARY_RAW_ROOT}/${entry.package ?? entry.manifest}`, fetcher).then(libraryRoles, () => []),
   })));
 }

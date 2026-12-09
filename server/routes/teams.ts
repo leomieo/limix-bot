@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup.ts";
+import { CREATIVE_GROUP } from "../../shared/creative-templates.ts";
 import type { BotVisibility, WireBot, WireGroup } from "../../shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
@@ -22,6 +23,7 @@ import {
   importPackageDocument,
   importTeamManifest,
   type PackageImportDeps,
+  type PackageImportOptions,
   type PackageImportResult,
 } from "../package-import.ts";
 import { readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from "../presets.ts";
@@ -31,8 +33,7 @@ import type { Routine, RoutineManager } from "../routines.ts";
 import { readSectionContext } from "../section-context.ts";
 import { sectionKey, type BotRecord, type GroupRecord, type Store } from "../store.ts";
 import { createTeamBackup, importTeamBackup } from "../team-backup.ts";
-import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
-import { industryTeam } from "../industry-teams.ts";
+import { builtInTeam, fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { userErrorFields } from "../user-errors.ts";
@@ -50,6 +51,8 @@ export interface TeamRouteDeps {
   publicGroupState(record: GroupRecord): WireGroup;
   groupWithThread(group: GroupRecord): WireGroup;
   defaultSelection(): Promise<ModelSelection>;
+  creativeTeamSelection(): Promise<ModelSelection | null>;
+  setupCreativeTeam: NonNullable<PackageImportOptions["setupCreativeTeam"]>;
   defaultsPresetFor(body: Record<string, unknown>, includeNotes: boolean): { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
   packageImportDeps(selection: ModelSelection): PackageImportDeps;
   starterNotes(botId: string): Array<{ path: string; text: string }>;
@@ -217,7 +220,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
     m = path.match(/^\/api\/team-library\/teams\/([a-z0-9][a-z0-9-]*)$/);
     if (m && method === "GET") {
       try {
-        return json(res, 200, industryTeam(m[1], url.searchParams.get("locale") ?? "en") ?? await fetchLibraryTeam(m[1]));
+        return json(res, 200, builtInTeam(m[1], url.searchParams.get("locale") ?? "en") ?? await fetchLibraryTeam(m[1]));
       } catch (error) {
         const status = (error as { status?: number }).status === 404 ? 404 : 502;
         return json(res, status, { error: error instanceof Error ? error.message : "The team could not be loaded" });
@@ -338,7 +341,8 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       }
       const body = await readBody(req, MAX_TEAM_BACKUP_BYTES);
       const builtInSlug = url.searchParams.get("builtInTeam");
-      const localTeam = builtInSlug === null ? undefined : industryTeam(builtInSlug, url.searchParams.get("locale") ?? "en");
+      const localTeam = builtInSlug === null ? undefined : builtInTeam(builtInSlug, url.searchParams.get("locale") ?? "en");
+      const creative = builtInSlug === CREATIVE_GROUP.id;
       const engineering = builtInSlug === "engineering";
       const checkedTemplate = engineering ? await fetchLibraryTeam("engineering") : localTeam;
       if (builtInSlug !== null && (!checkedTemplate || importMode !== "add" || !isDeepStrictEqual(body, checkedTemplate))) {
@@ -368,7 +372,14 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Invalid bot package" });
       }
-      const deps = packageImportDeps(await defaultSelection());
+      const selection = creative ? await deps.creativeTeamSelection() : await defaultSelection();
+      if (!selection) {
+        const vi = url.searchParams.get("locale") === "vi";
+        return json(res, 409, { error: vi
+          ? "Hãy kết nối một AI hỗ trợ giới hạn công cụ cho nhóm Creative Stack trong Cài đặt AI."
+          : "Connect an AI in AI Settings that supports scoped tools for Creative Stack." });
+      }
+      const importDeps = packageImportDeps(selection);
       const options = {
         codingWorkflow: engineering,
         mode: importMode as "add" | "project",
@@ -379,8 +390,10 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       let imported: PackageImportResult;
       try {
         const result = packageDocument
-          ? importPackageDocument(packageDocument, { ...options, trust: "file", ...(localTeam ? { builtInIndustry: true } : {}) }, deps)
-          : importTeamManifest(manifest!, options, deps);
+          ? importPackageDocument(packageDocument, { ...options, trust: "file",
+            ...(creative ? { setupCreativeTeam: deps.setupCreativeTeam } : localTeam ? { builtInIndustry: true } : {}),
+          }, importDeps)
+          : importTeamManifest(manifest!, options, importDeps);
         if (result.alreadyAdded) return json(res, 200, result);
         imported = result;
       } catch (error) {

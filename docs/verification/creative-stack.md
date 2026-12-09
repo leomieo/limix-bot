@@ -23,6 +23,8 @@ node --experimental-strip-types scripts/verify-creative-stack-ui.ts
 
 Test dùng renderer thật với Chrome headless và profile tạm. Mở **Bản mẫu**, tìm nhóm tiếng Việt, kiểm tra đủ bảy thẻ và trạng thái chưa cài FFmpeg, rồi tạo Web Builder bằng dialog thật. Preview HTML do renderer sáng tạo tạo được đo ở 320 và 1280 px. Kiểm tra trang không tràn ngang và phím Tab tới liên kết đầu tiên. Hai lệnh tiếp theo kiểm tra gallery kể cả khi không có Chrome và cấu trúc của cả bảy Hybrid Skills.
 
+Chrome cũng mở **Bản mẫu Nhóm**, thêm Creative Stack và xác nhận phòng chat mở với đủ bảy thành viên. `server/creative-team.e2e.test.ts` kiểm tra bản xem trước bị sửa bị từ chối, quyền plugin được gán theo vai trò, và UI Designer gửi một tệp hệ thiết kế thật từ phòng chat.
+
 ```powershell
 node node_modules/vitest/vitest.mjs run src/components/industry-gallery.test.ts src/lib/create-configured-bot.test.ts src/lib/ready-bots.test.ts
 Get-ChildItem skills -Directory -Filter 'creative-*' | ForEach-Object {
