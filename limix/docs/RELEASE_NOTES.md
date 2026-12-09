@@ -1,3 +1,17 @@
+Limix Bot 0.3.174
+
+## Tiếng Việt
+
+- Mở Bản mẫu → Bản mẫu Nhóm → Bộ công nghệ sáng tạo bằng AI. Chọn Dùng mẫu → Thêm nhóm để tạo bảy bot và một phòng chat chung.
+- Mỗi bot dùng bộ công cụ được cấp theo vai trò. Limix UI Designer trả lời mặc định trong phòng. Nhóm dùng AI mặc định hỗ trợ giới hạn công cụ.
+- Bộ cài desktop chưa có chữ ký phát hành. Bản macOS chưa được notarize.
+
+## English
+
+- Open Templates → Team templates → AI Creative Stack. Choose Use template → Add team to create seven bots and a shared chat room.
+- Each bot receives the tools for its role. Limix UI Designer answers by default in the room. The team uses a default AI that supports tool restrictions.
+- Desktop installers are unsigned. The macOS builds are not notarized.
+
 Limix Bot 0.3.173
 
 ## Tiếng Việt
