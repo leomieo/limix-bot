@@ -1,3 +1,21 @@
+Limix Bot 0.3.173
+
+## Tiếng Việt
+
+- Thêm bảy mẫu Creative Stack trong Bản mẫu để tạo giao diện, website, video, cảnh 3D, sơ đồ, đồ họa và báo cáo kiểm tra. Tải sản phẩm trực tiếp từ chat.
+- Ghép lời thoại và nhạc nền WAV hoặc MP3 vào video xem trước khi máy chủ có FFmpeg. Xuất PNG nền trong suốt khi máy chủ có môi trường tách nền đã cấu hình.
+- Quản trị viên có thể bật kết nối chỉ đọc cho Figma và Blender theo từng bot. Blender đã qua kiểm thử MCP thật. Figma đã qua kiểm thử mô phỏng và cần kết nối có quyền đọc file để xác minh trên dịch vụ thật.
+- Mẫu Creative yêu cầu trình chạy hỗ trợ giới hạn công cụ native. Lượt kiểm thử GPT‑6.1 Sol dùng quyền riêng trong môi trường cách ly.
+- Bộ cài desktop chưa có chữ ký phát hành. Bản macOS chưa được notarize.
+
+## English
+
+- Templates now includes seven Creative Stack bots for interfaces, websites, videos, 3D scenes, diagrams, graphics and quality reports. Download the results from chat.
+- Mix WAV or MP3 voice and music tracks into preview videos when FFmpeg is installed on the host. Export transparent PNGs with a configured background removal runtime.
+- Administrators can enable read-only Figma and Blender connections per bot. Blender passed a live MCP test. Figma passed simulated tests and needs an authorized file to verify the live connection.
+- Creative templates require a driver that can restrict native tools. The GPT‑6.1 Sol test used separate permissions in an isolated environment.
+- Desktop installers are unsigned. The macOS builds are not notarized.
+
 Limix Bot 0.3.172
 
 ## Tiếng Việt
