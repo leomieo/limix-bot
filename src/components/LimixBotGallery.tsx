@@ -7,6 +7,7 @@ import { MausAvatar } from "./Avatar";
 import { NewBotDialog } from "./lazy-screens";
 import { READY_BOT_CATEGORIES, READY_BOTS, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from "@/lib/ready-bots";
 import { INDUSTRY_BOTS, INDUSTRY_CARE_SKILL, industrySkillsForTemplate, industryTemplate } from "../../shared/industry-templates";
+import { SCULTA_BOT, SCULTA_SKILL } from "../../shared/sculta-template";
 import { INDUSTRY_PROFILES } from "../../shared/industry-profiles";
 import { cn } from "@/lib/cn";
 import { industrySkillLabel } from "@/lib/team-catalog";
@@ -60,7 +61,7 @@ function builtInCard(bot: ReadyBot): Card {
 
 export function templateCards(bots: Omit<Card, "builtIn">[]): Card[] {
   const general = bots.length
-    ? [builtInCard(readyBot("video-workflow")!), builtInCard(readyBot("cli-tool-builder")!), ...bots.filter((bot) => bot.id !== "cli-tool-builder" && bot.id !== "video-workflow" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]
+    ? [builtInCard(SCULTA_BOT), builtInCard(readyBot("video-workflow")!), builtInCard(readyBot("cli-tool-builder")!), ...bots.filter((bot) => bot.id !== SCULTA_BOT.id && bot.id !== "cli-tool-builder" && bot.id !== "video-workflow" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]
     : READY_BOTS.map(builtInCard);
   return [...INDUSTRY_BOTS.map(builtInCard), ...general];
 }
@@ -131,7 +132,10 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
     setError("");
     // A paired device may not read the host's New bot defaults that the review is filled from.
     if (window.ogb?.remoteClient?.active) {
-      if (industryTemplate(card.id)) {
+      if (card.id === SCULTA_BOT.id) {
+        onDialog(false);
+        setError(lx("Mở bản mẫu trên máy chủ Limix Bot để chọn engine và workspace.", "Open this template on the Limix Bot host to choose its engine and workspace."));
+      } else if (industryTemplate(card.id)) {
         onDialog(false);
         setError(lx("Hãy mở mẫu này trên máy chủ Limix Bot để cài bộ công cụ CSKH.", "Open this template on the Limix Bot host to install its customer care tools."));
       } else {
@@ -221,7 +225,7 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
         { label: lx("Bot này làm gì", "What it does"), body: details.bot?.description ?? details.card.description },
         { label: lx("Cách bot làm việc", "How it works"), body: details.bot?.soul ?? "" },
         { label: lx("Bạn có thể hỏi", "Things to ask"), body: details.bot?.tryAsking ?? [details.card.try] },
-        { label: lx("Kỹ năng đi kèm", "Skills included"), body: industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },
+        { label: lx("Kỹ năng đi kèm", "Skills included"), body: details.card.id === SCULTA_BOT.id ? [SCULTA_SKILL] : industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },
         { label: lx("Kênh chăm sóc khách hàng", "Customer service channels"), body: industryTemplate(details.card.id)
           ? lx("Sau khi tạo bot, mở Cài đặt của bot để kết nối Zalo, Facebook Page, Messenger hoặc Telegram.", "After creating the bot, open its settings to connect Zalo, a Facebook Page, Messenger or Telegram.") : "" },
         { label: lx("Ứng dụng nên kết nối", "Apps it works with"), body: (details.bot?.apps ?? details.card.apps).map((app) => APP_LABELS[app] ?? app) },

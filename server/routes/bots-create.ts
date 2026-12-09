@@ -4,6 +4,9 @@ import type { WireBot } from "../../shared/wire.ts";
 import { industryBotSettings, industryTemplate } from "../../shared/industry-templates.ts";
 import { VIDEO_WORKFLOW } from "../../shared/ready-bots.ts";
 import { enableCodingWorkflow, limixBundledSwitch } from "../limix-skill-store.ts";
+import { SCULTA_BOT, scultaSettings } from "../../shared/sculta-template.ts";
+import { parseScultaOptions } from "../../shared/sculta-options.ts";
+import { enableSculta, scultaInstalled } from "../sculta-tools.ts";
 import { enableIndustryCare } from "../industry-care.ts";
 import { freshLook } from "../bot-look.ts";
 import { parseUploadedLibraryBot, type LibraryBot } from "../limix-bot-library.ts";
@@ -91,6 +94,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
     storedAvatarExists, defaultSelection, checkedModelSelection, cloudOwnerSession, wireBot,
   } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {
+    if (method === "GET" && path === "/api/limix/sculta/status") return json(res, 200, {installed: scultaInstalled()});
     const routines = deps.routines();
     if (method === "POST" && path === "/api/bots") {
       let body = await readBody(req);
@@ -109,6 +113,12 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       body = rest;
       const industry = typeof body.industryTemplate === "string" ? industryTemplate(body.industryTemplate, typeof body.templateLocale === "string" ? body.templateLocale : "en") : undefined;
       if (body.industryTemplate !== undefined && !industry) return json(res, 400, { error: "Unknown built-in industry template" });
+      const creative = body.creativeTemplate === SCULTA_BOT.id ? SCULTA_BOT : undefined;
+      const scultaOptions = parseScultaOptions(body.scultaOptions);
+      if (body.creativeTemplate !== undefined && (!creative || industry || body.codingTemplate !== undefined ||
+        body.videoTemplate !== undefined || body.preset !== undefined || body.botTemplate !== undefined)) return json(res, 400, { error: "Choose one bot template" });
+      if (!scultaOptions || (!creative && body.scultaOptions !== undefined)) return json(res, 400, { error: "Invalid Sculta options" });
+      if (creative && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a 3D template requires the admin scope" });
       const coding = isCodingTemplate(body.codingTemplate);
       if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: "Invalid coding template" });
       if (coding && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a coding template requires admin access" });
@@ -134,7 +144,12 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (industry && auth.kind === "session" && !auth.scopes.includes("admin")) {
         return json(res, 403, { error: "Installing an industry template requires the admin scope" });
       }
-      const template = resolveBotCreationDefaults(cfg.newBotDefaults, industry ? {
+      const template = resolveBotCreationDefaults(cfg.newBotDefaults, creative ? {
+        ...body, useDefaults: false, settings: {
+          name: creative.name, title: creative.title, description: creative.description, soul: creative.soul,
+          ...creative.look, ...scultaSettings(),
+        },
+      } : industry ? {
         ...body, useDefaults: false, settings: {
           name: industry.name, title: industry.title, description: industry.description, soul: industry.soul,
           ...industry.look, ...industryBotSettings(),
@@ -296,6 +311,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         }
         if (video && limixBundledSwitch(bot.id, VIDEO_WORKFLOW.id, true)?.status !== 200) throw new Error("Could not install the video workflow skill");
         if (coding) enableCodingWorkflow(bot.id);
+        if (creative) enableSculta(bot.id, scultaOptions);
         if (industry) enableIndustryCare(bot.id, industry.id);
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);

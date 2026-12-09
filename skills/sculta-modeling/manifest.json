@@ -1,0 +1,16 @@
+{
+  "id": "sculta-modeling",
+  "name": "Limix 3D Creator",
+  "version": "1.0.0",
+  "description": "Tạo mô hình 3D, kiểm tra hình học và xuất tệp với Sculta.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "3D",
+    "mô hình",
+    "bánh răng",
+    "Sculta",
+    "kết xuất",
+    "thiết kế tham số"
+  ],
+  "requiredCapabilities": []
+}

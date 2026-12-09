@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { api, BotEditorStore, useStore, type Bot } from "@/state/store";
 import { BotCreationDraft, EMPTY_BOT_DEFAULTS } from "@/lib/bot-creation-draft";
+import { SCULTA_BOT } from "../../shared/sculta-template";
+import { ScultaOptions } from "./ScultaOptions";
 import { createConfiguredBot, preparedBotTemplate } from "@/lib/create-configured-bot";
 import { BOT_ROLES, roleProfilePatch } from "@/lib/bot-roles";
 import { readyBot, readyBotTemplate, type ReadyBot } from "@/lib/ready-bots";
@@ -78,7 +80,7 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId, re
   const [chosenOwner, setChosenOwner] = useState<string | null>(null);
   const ownerOrAdmin = useOwnerOrAdmin();
   const showThreads = useShowThreads();
-  const sections = useAdvancedMode() ? SECTIONS : SECTIONS.filter((section) => section !== "Model");
+  const sections = useAdvancedMode() || draft.role === SCULTA_BOT.id ? SECTIONS : SECTIONS.filter((section) => section !== "Model");
   const choosesVisibility = !defaultsMode && typeof window !== "undefined" && !window.ogb && ownerOrAdmin === true;
   const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -208,6 +210,7 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId, re
             <BotEditorStore value={scopedStore}><BotEditorContext.Provider value={{ request: draft.request, draft: true, uploadAvatar: draft.uploadAvatar }}>
               <DraftSection active={active} draft={draft} defaultsMode={defaultsMode}
                 owner={team && !defaultsMode ? { value: reportsToFor(chosenOwner, bot.section, parent.state.bots, team), choose: setChosenOwner } : undefined} />
+              {draft.role === SCULTA_BOT.id && active === "Identity" && <ScultaOptions value={draft.sculta} change={value => { draft.sculta = value; draft.changed(); }} />}
             </BotEditorContext.Provider></BotEditorStore>
           </fieldset>}
         </div>

@@ -240,6 +240,7 @@ import {
 } from "./mcp-registry.ts";
 import { FACTORY, factoryMount } from "./limix-factory.ts";
 import { industryGuestFacts, isIndustryCareBot, operatorIndustryScope, withIndustryCareMcp } from "./industry-care.ts";
+import { withScultaMcp } from "./sculta-tools.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts"; import { mcpToolProblem } from "./mcp-failure.ts";
 import { bindWorkspaceRead, sameWorkspacePath, workspaceReadRootCurrent, workspaceReadRpc, WORKSPACE_READ, WORKSPACE_READ_PATH } from "./workspace-read.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
@@ -8114,7 +8115,7 @@ async function beginTurn(
       // User MCP servers' tools are never pre-allowed: every call rides the normal permission flow.
       if (instance.adapter.capabilities.customMcp === true && !proactive.fence.confines(threadId) && !botApiThread(threadId)) {
         const custom = await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, dispatchClaimId));
-        attachCustomMcp(integrations, withIndustryCareMcp(bot, { ...custom, ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: dispatchClaimId }), ...managedPolicy.filterMcp(factory) }, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });
+        attachCustomMcp(integrations, withScultaMcp(bot, withIndustryCareMcp(bot, { ...custom, ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: dispatchClaimId }), ...managedPolicy.filterMcp(factory) }, servers => managedPolicy.filterMcp(servers), botBox.enabled()), servers => managedPolicy.filterMcp(servers), botBox.enabled(), personLine && !userMessage.relayed && !guestConfined ? userMessage.text : undefined), cfg, { botId: bot.id, threadId });
         if (Object.keys(custom).length) Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));
       }
       if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) throw new DirectTurnSetupCancelled("turn stopped while its tools were prepared"); const worksInWorkspace = supportsWorkspaceFiles(instance.driverKind);
@@ -10096,7 +10097,7 @@ async function runClaimedGroupMemberTurn(
   }
   if (instance.adapter.capabilities.customMcp === true) {
     const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };
-    attachCustomMcp(integrations, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });
+    attachCustomMcp(integrations, withScultaMcp(bot, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });
     Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));
   }
   // An interrupt during connected-app setup must still stop the queued room operation before it starts a process.

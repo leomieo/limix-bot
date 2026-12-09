@@ -562,6 +562,9 @@ describe("private document intake", () => {
   it("recognises supported documents by declared mime or filename", () => {
     expect(documentMime({ name: "notes.bin", type: "text/markdown; charset=utf-8" })).toBe("text/markdown");
     expect(documentMime({ name: "REPORT.PDF", type: "" })).toBe("application/pdf");
+    expect(documentMime({ name: "MESH.OBJ", type: "text/plain" })).toBe("model/obj");
+    expect(documentMime({ name: "mesh.glb", type: "application/octet-stream" })).toBe("model/gltf-binary");
+    expect(documentMime({ name: "mesh.stl", type: "" })).toBe("model/stl");
     expect(documentMime({ name: "archive.zip", type: "application/zip" })).toBeNull();
   });
 

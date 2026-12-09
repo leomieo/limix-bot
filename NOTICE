@@ -117,3 +117,6 @@ TheOwlOps, used under the MIT License (third_party/channelhub/LICENSE). The
 adapted parts were rewritten in our own code; no ChannelHub file is included.
 Zalo sign-in and messaging use zca-js, https://github.com/RFS-ADRENO/zca-js,
 used under the MIT License.
+
+The interactive 3D preview uses Three.js, copyright 2010–2026 three.js authors,
+under the MIT License (public/three-LICENSE.txt).

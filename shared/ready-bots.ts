@@ -1,5 +1,6 @@
 import type { BotRoutineTemplate, NewBotDefaults } from "./new-bot-defaults.ts";
 import type { TemplateMascotLook } from "./template-mascot.ts";
+import { SCULTA_BOT, scultaSettings } from "./sculta-template.ts";
 import { industryBotSettings, industryTemplate } from "./industry-templates.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal" | "development";
@@ -40,6 +41,7 @@ export const VIDEO_WORKFLOW: ReadyBot = {
 };
 
 export const READY_BOTS: ReadyBot[] = [
+  SCULTA_BOT,
   VIDEO_WORKFLOW,
   {
     id: "assistant",
@@ -353,8 +355,8 @@ export function readyBot(id: string): ReadyBot | undefined {
 
 export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot, locale = "en"): NewBotDefaults {
   const industry = industryTemplate(bot.id, locale);
-  const template: NewBotDefaults = industry ? {
-    profile: { ...industryBotSettings(), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },
+  const template: NewBotDefaults = industry || bot.id === SCULTA_BOT.id ? {
+    profile: { ...(industry ? industryBotSettings() : scultaSettings()), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },
     skills: [], routines: [], memory: {},
   } : bot.id === VIDEO_WORKFLOW.id || bot.id === "cli-tool-builder" ? {
     profile: { approvalMode: "ask", ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },

@@ -71,6 +71,9 @@ const IMAGE_MIMES: Record<string, string> = {
 
 /** Types kept under their own extension; archives are kept as sent, never unpacked. The claimed mime picks the stored extension; an attacker's filename never does. */
 const FILE_MIMES: Readonly<Record<string, string>> = {
+  "model/gltf-binary": ".glb",
+  "model/stl": ".stl",
+  "model/obj": ".obj",
   "video/mp4": ".mp4",
   "video/webm": ".webm",
   "video/quicktime": ".mov",

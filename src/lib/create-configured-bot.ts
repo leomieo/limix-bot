@@ -5,6 +5,7 @@ import type { BotCreationDraft } from "./bot-creation-draft";
 import { imageAttachmentFromFile } from "./composer-attachments";
 import type { BotVisibility } from "../../shared/wire";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
+import { SCULTA_BOT } from "../../shared/sculta-template";
 import { industryTemplate } from "../../shared/industry-templates";
 import { activeLocale, t } from "@/lib/i18n";
 
@@ -41,6 +42,7 @@ export async function createConfiguredBot(
       useDefaults: false, ...(visibility !== undefined ? { visibility } : {}), ...(reportsTo ? { reportsTo } : {}),
       ...(!preset && isCodingTemplate(draft.role) ? { codingTemplate: draft.role } : {}),
       ...(!preset && draft.role === "video-workflow" ? { videoTemplate: true } : {}),
+      ...(!preset && draft.role === SCULTA_BOT.id ? { creativeTemplate: SCULTA_BOT.id, scultaOptions: draft.sculta } : {}),
       ...(industry ? { industryTemplate: industry.id, templateLocale: activeLocale() } : {}),
       ...(Object.hasOwn(template.profile, "toolScope") ? { settings: { toolScope } } : {}),
       ...(preset ? { preset: preset.id } : {}) }),

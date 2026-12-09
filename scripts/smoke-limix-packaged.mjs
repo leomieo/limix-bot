@@ -7,9 +7,10 @@ import { createServer } from 'node:net';
 const [executableInput, resourcesInput] = process.argv.slice(2);
 if (!executableInput || !resourcesInput) throw new Error('Pass packaged executable and resources paths');
 const executable = resolve(executableInput), resources = resolve(resourcesInput);
-for (const file of ['server/index.js', 'ui/index.html', 'app-update.yml', 'skills/limix-bot-factory/SKILL.md', 'skills/limix-bot-factory/scripts/mcp_server.py', 'skills/limix-bot-factory/scripts/factorylib/stdio.py', 'skills/rea-video/SKILL.md', 'skills/reverse-engineer-anything/SKILL.md', 'skills/reverse-engineer-anything/manifest.json', 'skills/reverse-engineer-anything/references/evidence-workflows.md', 'skills/reverse-engineer-anything/LICENSE', 'limix-runtime/python/bin/python3', 'limix-runtime/uv/uv']) {
+for (const file of ['server/index.js', 'ui/index.html', 'app-update.yml', 'skills/limix-bot-factory/SKILL.md', 'skills/limix-bot-factory/scripts/mcp_server.py', 'skills/limix-bot-factory/scripts/factorylib/stdio.py', 'skills/rea-video/SKILL.md', 'skills/reverse-engineer-anything/SKILL.md', 'skills/reverse-engineer-anything/manifest.json', 'skills/reverse-engineer-anything/references/evidence-workflows.md', 'skills/reverse-engineer-anything/LICENSE', 'skills/sculta-modeling/mcp.mjs', 'skills/sculta-modeling/engine/package-lock.json', 'ui/three-LICENSE.txt', 'limix-runtime/python/bin/python3', 'limix-runtime/uv/uv']) {
   if (!existsSync(join(resources, file))) throw new Error(`Missing packaged resource: ${file}`);
 }
+if (existsSync(join(resources, 'skills/sculta-modeling/engine/node_modules/sculta-3d'))) throw new Error('The separately installed geometry engine is present in the app package');
 const reserve = async () => {
   const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port;

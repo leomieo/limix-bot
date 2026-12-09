@@ -1,0 +1,12 @@
+{
+  "name": "limix-sculta-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "sculta-3d": "0.4.6"
+  },
+  "scripts": {
+    "setup": "node manage.mjs setup",
+    "remove": "node manage.mjs remove"
+  }
+}

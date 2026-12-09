@@ -323,12 +323,14 @@ describe("message-linked files", () => {
   it("refuses traversal and a symlink that resolves outside the allowed root", async () => {
     const secret = join(outside, "secret.md");
     writeFileSync(secret, "not for this conversation");
-    symlinkSync(secret, join(workspace, "escape.md"));
+    const escape = process.platform === "win32" ? "escape/secret.md" : "escape.md";
+    if (process.platform === "win32") symlinkSync(outside, join(workspace, "escape"), "junction");
+    else symlinkSync(secret, join(workspace, escape), "file");
 
     const refusal = { status: 403, code: "outside_workspace" };
     await expect(openMessageFile("../outside/secret.md", [workspace])).rejects.toMatchObject(refusal);
     await expect(openMessageFile(secret, [workspace])).rejects.toMatchObject(refusal);
-    await expect(openMessageFile("escape.md", [workspace])).rejects.toMatchObject(refusal);
+    await expect(openMessageFile(escape, [workspace])).rejects.toMatchObject(refusal);
   });
 
   it("accepts only regular files no larger than the phone download ceiling", async () => {
@@ -406,16 +408,18 @@ describe("message-linked files", () => {
     const refusal = { status: 403, code: "outside_workspace" };
     await expect(listMessageFolder(outside, [workspace])).rejects.toMatchObject(refusal);
     await expect(listMessageFolder("../outside", [workspace])).rejects.toMatchObject(refusal);
-    symlinkSync(outside, join(workspace, "escape"));
+    symlinkSync(outside, join(workspace, "escape"), process.platform === "win32" ? "junction" : "dir");
     await expect(listMessageFolder("escape", [workspace])).rejects.toMatchObject(refusal);
 
     const folder = join(workspace, "posts");
     mkdirSync(folder);
     writeFileSync(join(folder, "kept.md"), "ok");
-    symlinkSync(join(outside, "secret.md"), join(folder, "leak.md"));
+    const escapeEntry = process.platform === "win32" ? "leak" : "leak.md";
+    if (process.platform === "win32") symlinkSync(outside, join(folder, escapeEntry), "junction");
+    else symlinkSync(join(outside, "secret.md"), join(folder, escapeEntry), "file");
     const listing = await listMessageFolder("posts", [workspace]);
     expect(listing.entries.map((entry) => entry.name)).toEqual(["kept.md"]);
-    await expect(openMessageFolderEntry("posts", "leak.md", [workspace]))
+    await expect(openMessageFolderEntry("posts", escapeEntry, [workspace]))
       .rejects.toMatchObject({ status: 404 });
   });
 

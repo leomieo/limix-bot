@@ -1,3 +1,4 @@
+import { scultaDefaults } from "../../shared/sculta-options";
 import type { NewBotDefaults, BotDefaultsProfile, BotRoutineTemplate } from "../../shared/new-bot-defaults";
 import { api, type Bot, type ModelSelection } from "@/state/store";
 import type { BotUpdatePatch } from "@/state/bot-patch-queue";
@@ -16,6 +17,7 @@ const routineTemplate = (routine: Routine): BotRoutineTemplate => ({
 });
 
 export class BotCreationDraft {
+  sculta = { ...scultaDefaults };
   readonly id = `draft-${randomUuid()}`;
   template: NewBotDefaults;
   consent: Pick<BotUpdatePatch, "acknowledgeLocalAuto"> & { acknowledgePeerScope?: boolean } = {};

@@ -60,6 +60,7 @@ import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { hasRoutineExecutionTask, RoutineRunCard } from "./RoutineRunCard";
 import { GoalRunCard } from "./GoalRunCard";
+import { GlbTranscriptProvider } from "./GlbTranscript";
 import { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from "./AttachmentGallery";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { OptionCard } from "./OptionCard";
@@ -373,7 +374,7 @@ export const Transcript = memo(function Transcript({
     return <NewMessagesDivider fading={unreadDividerFading} />;
   };
   return (
-    <>
+    <GlbTranscriptProvider messages={messages}>
       {items.map((item, i) => {
         const previous = items[i - 1];
         const prev = previous && (previous.kind === "run" ? previous.messages.at(-1) : previous.message);
@@ -518,7 +519,7 @@ export const Transcript = memo(function Transcript({
           </div>
         );
       })}
-    </>
+    </GlbTranscriptProvider>
   );
 });
 

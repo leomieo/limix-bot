@@ -158,6 +158,9 @@ export class AttachError extends Error {
 }
 
 const DOCUMENT_MIMES: Readonly<Record<string, string>> = {
+  glb: "model/gltf-binary",
+  stl: "model/stl",
+  obj: "model/obj",
   txt: "text/plain",
   md: "text/markdown",
   markdown: "text/markdown",
@@ -208,9 +211,10 @@ const ACCEPTED_AUDIO_MIMES = new Set([
 ]);
 
 export function documentMime(file: Pick<File, "name" | "type">): string | null {
+  const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+  if (["glb", "stl", "obj"].includes(extension)) return DOCUMENT_MIMES[extension]!;
   const declared = file.type.split(";", 1)[0]!.trim().toLowerCase();
   if (ACCEPTED_DOCUMENT_MIMES.has(declared)) return declared;
-  const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
   return DOCUMENT_MIMES[extension] ?? null;
 }
 

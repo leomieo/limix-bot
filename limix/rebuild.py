@@ -15,7 +15,7 @@ ICONS = {
     "icon.icns": ("build/icon.icns",),
 }
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
-CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything")
+CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d")
 
 
 def apply_layer(source, edits, label):
@@ -62,6 +62,14 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
     def source(rel):
         contents = planned[rel] if rel in planned else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
+
+    modeling = json.loads((root / "limix/patches/sculta-3d.json").read_text(encoding="utf-8"))
+    for rel, edits in modeling.items():
+        current = source(rel)
+        for edit in reversed(edits):
+            if edit["after"] in current:
+                current = current.replace(edit["after"], edit["before"], 1)
+        planned[rel] = current.encode("utf-8")
 
     sidebar = "src/components/SidebarProfileMenu.tsx"
     retired = json.loads((root / "limix/patches/messaging-module.json").read_text(encoding="utf-8"))

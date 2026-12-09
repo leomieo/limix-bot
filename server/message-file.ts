@@ -293,18 +293,10 @@ function safeDisplayName(value: string): string {
 }
 
 /** Only an exact standalone transport tag grants access; prose, examples, code and near-matches never do. */
-export function messageAttachmentName(text: string, requested: string): string | null {
-  let wanted: string;
-  try {
-    wanted = referencedPathIdentity(requested);
-  } catch {
-    return null;
-  }
-
-  const tag = /^<attached-(?:image|file)[\t ]+path="([^"\r\n]*)"(?:[\t ]+name="([^"\r\n]*)")?[\t ]*\/>$/;
-  let found: string | null = null;
+export function messageAttachments(text: string) {
+  const tag = /^<attached-(image|file)[\t ]+path="([^"\r\n]*)"(?:[\t ]+name="([^"\r\n]*)")?[\t ]*\/>$/;
+  const attachments: { kind: string; path: string; name: string }[] = [];
   walkMarkdown(fromMarkdown(text), (node) => {
-    if (found !== null) return;
     if (node.type !== "html" || !node.value || !node.position) return;
     const start = node.position.start.offset;
     const end = node.position.end.offset;
@@ -315,16 +307,24 @@ export function messageAttachmentName(text: string, requested: string): string |
     if (text.slice(lineStart, start).trim() || text.slice(end, lineEnd).trim()) return;
     const match = tag.exec(node.value);
     if (!match) return;
-    try {
-      if (referencedPathIdentity(decodeAttachmentAttribute(match[1]!)) === wanted) {
-        found = safeDisplayName(match[2]
-          ? decodeAttachmentAttribute(match[2])
-          : decodeAttachmentAttribute(match[1]!));
-      }
-    } catch {
-    }
+    const path = decodeAttachmentAttribute(match[2]!);
+    attachments.push({ kind: match[1]!, path, name: safeDisplayName(match[3] ? decodeAttachmentAttribute(match[3]) : path) });
   });
-  return found;
+  return attachments;
+}
+
+export function messageAttachmentName(text: string, requested: string): string | null {
+  try {
+    const wanted = referencedPathIdentity(requested);
+    for (const attachment of messageAttachments(text)) {
+      try {
+        if (referencedPathIdentity(attachment.path) === wanted) return attachment.name;
+      } catch {
+      }
+    }
+  } catch {
+  }
+  return null;
 }
 
 function containedBy(root: string, candidate: string): boolean {

@@ -1,3 +1,17 @@
+Limix Bot 0.3.172
+
+## Tiếng Việt
+
+- Tạo Limix 3D Creator từ Bản mẫu để dựng, kiểm tra và xuất mô hình trong workspace riêng.
+- Xem, xoay, đổi phiên bản và tải GLB ngay trong chat. Đính kèm GLB, STL hoặc OBJ để nhập mesh.
+- Cài engine hình học riêng trên máy chạy bot. Xem hướng dẫn ở docs/verification/sculta-3d.vi.md.
+
+## English
+
+- Create a Limix 3D Creator bot from Templates to build, validate and export models in a private workspace.
+- Open, rotate, switch versions and download GLB in chat. Attach a GLB, STL or OBJ file to import it.
+- Install the geometry engine separately on the bot host. See docs/verification/sculta-3d.vi.md for setup.
+
 Limix Bot 0.3.171
 
 ## Tiếng Việt

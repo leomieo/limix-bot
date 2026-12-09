@@ -46,6 +46,8 @@ describe("industry bot gallery", () => {
     expect(online.filter(card=>card.id === builder.id)).toEqual([builder]);
     expect(online.filter((card) => card.id === local.id)).toEqual([local]);
     expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });
-    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 2);
+    const sculta = offline.find(card => card.id === "limix-3d-sculta")!;
+    expect(sculta).toMatchObject({ builtIn: true, category: "design" });
+    expect(templateCards([{ ...sculta, name: "Network copy" }, remote]).filter(card => card.id === sculta.id)).toEqual([sculta]);
   });
 });

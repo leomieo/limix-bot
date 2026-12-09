@@ -1,0 +1,204 @@
+{
+  "server/routes/bots-create.ts": [
+    {
+      "before": "import { VIDEO_WORKFLOW } from \"../../shared/ready-bots.ts\";\nimport { enableCodingWorkflow, limixBundledSwitch } from \"../limix-skill-store.ts\";\nimport { enableIndustryCare } from \"../industry-care.ts\";\nimport { freshLook } from \"../bot-look.ts\";\n",
+      "after": "import { VIDEO_WORKFLOW } from \"../../shared/ready-bots.ts\";\nimport { enableCodingWorkflow, limixBundledSwitch } from \"../limix-skill-store.ts\";\nimport { SCULTA_BOT, scultaSettings } from \"../../shared/sculta-template.ts\";\nimport { parseScultaOptions } from \"../../shared/sculta-options.ts\";\nimport { enableSculta, scultaInstalled } from \"../sculta-tools.ts\";\nimport { enableIndustryCare } from \"../industry-care.ts\";\nimport { freshLook } from \"../bot-look.ts\";\n"
+    },
+    {
+      "before": "  } = deps;\n  return async ({ req, res, path, method, auth, json, readBody }) => {\n    const routines = deps.routines();\n    if (method === \"POST\" && path === \"/api/bots\") {\n",
+      "after": "  } = deps;\n  return async ({ req, res, path, method, auth, json, readBody }) => {\n    if (method === \"GET\" && path === \"/api/limix/sculta/status\") return json(res, 200, {installed: scultaInstalled()});\n    const routines = deps.routines();\n    if (method === \"POST\" && path === \"/api/bots\") {\n"
+    },
+    {
+      "before": "      const industry = typeof body.industryTemplate === \"string\" ? industryTemplate(body.industryTemplate, typeof body.templateLocale === \"string\" ? body.templateLocale : \"en\") : undefined;\n      if (body.industryTemplate !== undefined && !industry) return json(res, 400, { error: \"Unknown built-in industry template\" });\n      const coding = isCodingTemplate(body.codingTemplate);\n      if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: \"Invalid coding template\" });\n",
+      "after": "      const industry = typeof body.industryTemplate === \"string\" ? industryTemplate(body.industryTemplate, typeof body.templateLocale === \"string\" ? body.templateLocale : \"en\") : undefined;\n      if (body.industryTemplate !== undefined && !industry) return json(res, 400, { error: \"Unknown built-in industry template\" });\n      const creative = body.creativeTemplate === SCULTA_BOT.id ? SCULTA_BOT : undefined;\n      const scultaOptions = parseScultaOptions(body.scultaOptions);\n      if (body.creativeTemplate !== undefined && (!creative || industry || body.codingTemplate !== undefined ||\n        body.videoTemplate !== undefined || body.preset !== undefined || body.botTemplate !== undefined)) return json(res, 400, { error: \"Choose one bot template\" });\n      if (!scultaOptions || (!creative && body.scultaOptions !== undefined)) return json(res, 400, { error: \"Invalid Sculta options\" });\n      if (creative && auth.kind === \"session\" && !auth.scopes.includes(\"admin\")) return json(res, 403, { error: \"Installing a 3D template requires the admin scope\" });\n      const coding = isCodingTemplate(body.codingTemplate);\n      if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: \"Invalid coding template\" });\n"
+    },
+    {
+      "before": "        return json(res, 403, { error: \"Installing an industry template requires the admin scope\" });\n      }\n      const template = resolveBotCreationDefaults(cfg.newBotDefaults, industry ? {\n        ...body, useDefaults: false, settings: {\n          name: industry.name, title: industry.title, description: industry.description, soul: industry.soul,\n",
+      "after": "        return json(res, 403, { error: \"Installing an industry template requires the admin scope\" });\n      }\n      const template = resolveBotCreationDefaults(cfg.newBotDefaults, creative ? {\n        ...body, useDefaults: false, settings: {\n          name: creative.name, title: creative.title, description: creative.description, soul: creative.soul,\n          ...creative.look, ...scultaSettings(),\n        },\n      } : industry ? {\n        ...body, useDefaults: false, settings: {\n          name: industry.name, title: industry.title, description: industry.description, soul: industry.soul,\n"
+    },
+    {
+      "before": "        if (video && limixBundledSwitch(bot.id, VIDEO_WORKFLOW.id, true)?.status !== 200) throw new Error(\"Could not install the video workflow skill\");\n        if (coding) enableCodingWorkflow(bot.id);\n        if (industry) enableIndustryCare(bot.id, industry.id);\n      } catch (error) {\n",
+      "after": "        if (video && limixBundledSwitch(bot.id, VIDEO_WORKFLOW.id, true)?.status !== 200) throw new Error(\"Could not install the video workflow skill\");\n        if (coding) enableCodingWorkflow(bot.id);\n        if (creative) enableSculta(bot.id, scultaOptions);\n        if (industry) enableIndustryCare(bot.id, industry.id);\n      } catch (error) {\n"
+    }
+  ],
+  "src/components/NewBotDialog.tsx": [
+    {
+      "before": "import { createConfiguredBot",
+      "after": "import { SCULTA_BOT } from \"../../shared/sculta-template\";\nimport { ScultaOptions } from \"./ScultaOptions\";\nimport { createConfiguredBot"
+    },
+    {
+      "before": "  const sections = useAdvancedMode() ? SECTIONS",
+      "after": "  const sections = useAdvancedMode() || draft.role === SCULTA_BOT.id ? SECTIONS"
+    },
+    {
+      "before": "            </BotEditorContext.Provider>",
+      "after": "              {draft.role === SCULTA_BOT.id && active === \"Identity\" && <ScultaOptions value={draft.sculta} change={value => { draft.sculta = value; draft.changed(); }} />}\n            </BotEditorContext.Provider>"
+    }
+  ],
+  "src/lib/bot-creation-draft.ts": [
+    {
+      "before": "import type { NewBotDefaults",
+      "after": "import { scultaDefaults } from \"../../shared/sculta-options\";\nimport type { NewBotDefaults"
+    },
+    {
+      "before": "export class BotCreationDraft {\n",
+      "after": "export class BotCreationDraft {\n  sculta = { ...scultaDefaults };\n"
+    }
+  ],
+  "src/locales/vi.json": [
+    {
+      "before": "  \"readyBots.bot.humanizer.title\":",
+      "after": "  \"readyBots.bot.limix-3d-sculta.title\": \"Sáng tạo / Thiết kế 3D\",\n  \"readyBots.bot.limix-3d-sculta.description\": \"Tạo, chỉnh sửa, kiểm tra và kết xuất mô hình 3D bằng Sculta.\",\n  \"readyBots.bot.limix-3d-sculta.try\": \"Tạo khối lập phương cạnh 20 mm, xuất GLB và STL.\",\n  \"readyBots.bot.humanizer.title\":"
+    }
+  ],
+  "src/locales/en.json": [
+    {
+      "before": "  \"readyBots.bot.humanizer.title\":",
+      "after": "  \"readyBots.bot.limix-3d-sculta.title\": \"3D modeling\",\n  \"readyBots.bot.limix-3d-sculta.description\": \"Design, validate, render and export editable 3D models with Sculta.\",\n  \"readyBots.bot.limix-3d-sculta.try\": \"Create a 20 mm cube and export GLB and STL.\",\n  \"readyBots.bot.humanizer.title\":"
+    }
+  ],
+  "server/attachments.ts": [
+    {
+      "before": "\n/** Types kept under their own extension; archives are kept as sent, never unpacked. The claimed mime picks the stored extension; an attacker's filename never does. */\nconst FILE_MIMES: Readonly<Record<string, string>> = {\n  \"video/mp4\": \".mp4\",\n  \"video/webm\": \".webm\",\n  \"video/quicktime\": \".mov\",\n",
+      "after": "\n/** Types kept under their own extension; archives are kept as sent, never unpacked. The claimed mime picks the stored extension; an attacker's filename never does. */\nconst FILE_MIMES: Readonly<Record<string, string>> = {\n  \"model/gltf-binary\": \".glb\",\n  \"model/stl\": \".stl\",\n  \"model/obj\": \".obj\",\n  \"video/mp4\": \".mp4\",\n  \"video/webm\": \".webm\",\n  \"video/quicktime\": \".mov\",\n"
+    }
+  ],
+  "server/message-file.ts": [
+    {
+      "before": "}\n\n/** Only an exact standalone transport tag grants access; prose, examples, code and near-matches never do. */\nexport function messageAttachmentName(text: string, requested: string): string | null {\n  let wanted: string;\n  try {\n    wanted = referencedPathIdentity(requested);\n  } catch {\n    return null;\n  }\n\n  const tag = /^<attached-(?:image|file)[\\t ]+path=\"([^\"\\r\\n]*)\"(?:[\\t ]+name=\"([^\"\\r\\n]*)\")?[\\t ]*\\/>$/;\n  let found: string | null = null;\n  walkMarkdown(fromMarkdown(text), (node) => {\n    if (found !== null) return;\n    if (node.type !== \"html\" || !node.value || !node.position) return;\n    const start = node.position.start.offset;\n    const end = node.position.end.offset;\n",
+      "after": "}\n\n/** Only an exact standalone transport tag grants access; prose, examples, code and near-matches never do. */\nexport function messageAttachments(text: string) {\n  const tag = /^<attached-(image|file)[\\t ]+path=\"([^\"\\r\\n]*)\"(?:[\\t ]+name=\"([^\"\\r\\n]*)\")?[\\t ]*\\/>$/;\n  const attachments: { kind: string; path: string; name: string }[] = [];\n  walkMarkdown(fromMarkdown(text), (node) => {\n    if (node.type !== \"html\" || !node.value || !node.position) return;\n    const start = node.position.start.offset;\n    const end = node.position.end.offset;\n"
+    },
+    {
+      "before": "    if (text.slice(lineStart, start).trim() || text.slice(end, lineEnd).trim()) return;\n    const match = tag.exec(node.value);\n    if (!match) return;\n    try {\n      if (referencedPathIdentity(decodeAttachmentAttribute(match[1]!)) === wanted) {\n        found = safeDisplayName(match[2]\n          ? decodeAttachmentAttribute(match[2])\n          : decodeAttachmentAttribute(match[1]!));\n      }\n    } catch {\n    }\n  });\n  return found;\n}\n\nfunction containedBy(root: string, candidate: string): boolean {\n",
+      "after": "    if (text.slice(lineStart, start).trim() || text.slice(end, lineEnd).trim()) return;\n    const match = tag.exec(node.value);\n    if (!match) return;\n    const path = decodeAttachmentAttribute(match[2]!);\n    attachments.push({ kind: match[1]!, path, name: safeDisplayName(match[3] ? decodeAttachmentAttribute(match[3]) : path) });\n  });\n  return attachments;\n}\n\nexport function messageAttachmentName(text: string, requested: string): string | null {\n  try {\n    const wanted = referencedPathIdentity(requested);\n    for (const attachment of messageAttachments(text)) {\n      try {\n        if (referencedPathIdentity(attachment.path) === wanted) return attachment.name;\n      } catch {\n      }\n    }\n  } catch {\n  }\n  return null;\n}\n\nfunction containedBy(root: string, candidate: string): boolean {\n"
+    }
+  ],
+  "src/components/FilePreviewButton.tsx": [
+    {
+      "before": "import type { MessageAttachmentContext } from \"./AttachmentPreview\";\nimport { HtmlFileButton, isHtmlFile } from \"./HtmlFilePreview\";\nimport { TableFileButton } from \"./TableFilePreview\";\n\nexport function FilePreviewButton({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {\n  if (isHtmlFile(name) || isHtmlFile(path)) return <HtmlFileButton path={path} name={name} message={message} />;\n  return <TableFileButton path={path} name={name} message={message} />;\n}\n",
+      "after": "import { GlbFilePreview } from \"./GlbFilePreview\";\nimport type { MessageAttachmentContext } from \"./AttachmentPreview\";\nimport { HtmlFileButton, isHtmlFile } from \"./HtmlFilePreview\";\nimport { TableFileButton } from \"./TableFilePreview\";\n\nexport function FilePreviewButton({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {\n  if (/\\.glb$/i.test(name) || /\\.glb$/i.test(path)) return <GlbFilePreview path={path} name={name} message={message} />;\n  if (isHtmlFile(name) || isHtmlFile(path)) return <HtmlFileButton path={path} name={name} message={message} />;\n  return <TableFileButton path={path} name={name} message={message} />;\n}\n"
+    }
+  ],
+  "src/lib/composer-attachments.ts": [
+    {
+      "before": "}\n\nconst DOCUMENT_MIMES: Readonly<Record<string, string>> = {\n  txt: \"text/plain\",\n  md: \"text/markdown\",\n  markdown: \"text/markdown\",\n",
+      "after": "}\n\nconst DOCUMENT_MIMES: Readonly<Record<string, string>> = {\n  glb: \"model/gltf-binary\",\n  stl: \"model/stl\",\n  obj: \"model/obj\",\n  txt: \"text/plain\",\n  md: \"text/markdown\",\n  markdown: \"text/markdown\",\n"
+    },
+    {
+      "before": "]);\n\nexport function documentMime(file: Pick<File, \"name\" | \"type\">): string | null {\n  const declared = file.type.split(\";\", 1)[0]!.trim().toLowerCase();\n  if (ACCEPTED_DOCUMENT_MIMES.has(declared)) return declared;\n  const extension = file.name.split(\".\").at(-1)?.toLowerCase() ?? \"\";\n  return DOCUMENT_MIMES[extension] ?? null;\n}\n\n",
+      "after": "]);\n\nexport function documentMime(file: Pick<File, \"name\" | \"type\">): string | null {\n  const extension = file.name.split(\".\").at(-1)?.toLowerCase() ?? \"\";\n  if ([\"glb\", \"stl\", \"obj\"].includes(extension)) return DOCUMENT_MIMES[extension]!;\n  const declared = file.type.split(\";\", 1)[0]!.trim().toLowerCase();\n  if (ACCEPTED_DOCUMENT_MIMES.has(declared)) return declared;\n  return DOCUMENT_MIMES[extension] ?? null;\n}\n\n"
+    }
+  ],
+  "src/lib/composer-attachments.test.ts": [
+    {
+      "before": "  it(\"recognises supported documents by declared mime or filename\", () => {\n    expect(documentMime({ name: \"notes.bin\", type: \"text/markdown; charset=utf-8\" })).toBe(\"text/markdown\");\n    expect(documentMime({ name: \"REPORT.PDF\", type: \"\" })).toBe(\"application/pdf\");\n    expect(documentMime({ name: \"archive.zip\", type: \"application/zip\" })).toBeNull();\n  });\n\n",
+      "after": "  it(\"recognises supported documents by declared mime or filename\", () => {\n    expect(documentMime({ name: \"notes.bin\", type: \"text/markdown; charset=utf-8\" })).toBe(\"text/markdown\");\n    expect(documentMime({ name: \"REPORT.PDF\", type: \"\" })).toBe(\"application/pdf\");\n    expect(documentMime({ name: \"MESH.OBJ\", type: \"text/plain\" })).toBe(\"model/obj\");\n    expect(documentMime({ name: \"mesh.glb\", type: \"application/octet-stream\" })).toBe(\"model/gltf-binary\");\n    expect(documentMime({ name: \"mesh.stl\", type: \"\" })).toBe(\"model/stl\");\n    expect(documentMime({ name: \"archive.zip\", type: \"application/zip\" })).toBeNull();\n  });\n\n"
+    }
+  ],
+  "NOTICE": [
+    {
+      "before": "adapted parts were rewritten in our own code; no ChannelHub file is included.\nZalo sign-in and messaging use zca-js, https://github.com/RFS-ADRENO/zca-js,\nused under the MIT License.\n",
+      "after": "adapted parts were rewritten in our own code; no ChannelHub file is included.\nZalo sign-in and messaging use zca-js, https://github.com/RFS-ADRENO/zca-js,\nused under the MIT License.\n\nThe interactive 3D preview uses Three.js, copyright 2010–2026 three.js authors,\nunder the MIT License (public/three-LICENSE.txt).\n"
+    }
+  ],
+  "src/components/ChatView.tsx": [
+    {
+      "before": "import { SignInRequestCard } from \"./SignInRequestCard\";\nimport { AutomationCaption, RoutineRunRow } from \"./RoutineRunCard\"; import { InboxAnswers, InboxCaption, RelayLabel } from \"./InboxLine\"; import { InboxCardSlot } from \"./inbox/InboxCard\";\nimport { CallRecordRow } from \"./CallRecordRow\";\nimport { AttachmentGallery, collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from \"./AttachmentGallery\";\nimport { ScreenFrame } from \"./ScreenFrame\";\nimport { CompactionChip, DigestChip } from \"./DigestChip\";\n",
+      "after": "import { SignInRequestCard } from \"./SignInRequestCard\";\nimport { AutomationCaption, RoutineRunRow } from \"./RoutineRunCard\"; import { InboxAnswers, InboxCaption, RelayLabel } from \"./InboxLine\"; import { InboxCardSlot } from \"./inbox/InboxCard\";\nimport { CallRecordRow } from \"./CallRecordRow\";\nimport { GlbTranscriptProvider } from \"./GlbTranscript\";\nimport { AttachmentGallery, collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from \"./AttachmentGallery\";\nimport { ScreenFrame } from \"./ScreenFrame\";\nimport { CompactionChip, DigestChip } from \"./DigestChip\";\n"
+    },
+    {
+      "before": "    return <NewMessagesDivider fading={unreadDividerFading} />;\n  };\n  return (\n    <>\n      {items.map((item, i) => {\n        const previous = items[i - 1];\n        const prev = previous && (previous.kind === \"message\" ? previous.message : previous.messages.at(-1));\n",
+      "after": "    return <NewMessagesDivider fading={unreadDividerFading} />;\n  };\n  return (\n    <GlbTranscriptProvider messages={messages}>\n      {items.map((item, i) => {\n        const previous = items[i - 1];\n        const prev = previous && (previous.kind === \"message\" ? previous.message : previous.messages.at(-1));\n"
+    },
+    {
+      "before": "          </div>\n        );\n      })}\n    </>\n  );\n});\n\n",
+      "after": "          </div>\n        );\n      })}\n    </GlbTranscriptProvider>\n  );\n});\n\n"
+    }
+  ],
+  "src/components/GroupView.tsx": [
+    {
+      "before": "import { SignInRequestCard } from \"./SignInRequestCard\";\nimport { hasRoutineExecutionTask, RoutineRunCard } from \"./RoutineRunCard\";\nimport { GoalRunCard } from \"./GoalRunCard\";\nimport { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from \"./AttachmentGallery\";\nimport { VoiceNoteBubble, type VoiceNoteAttachment } from \"./VoiceNoteBubble\";\nimport { OptionCard } from \"./OptionCard\";\n",
+      "after": "import { SignInRequestCard } from \"./SignInRequestCard\";\nimport { hasRoutineExecutionTask, RoutineRunCard } from \"./RoutineRunCard\";\nimport { GoalRunCard } from \"./GoalRunCard\";\nimport { GlbTranscriptProvider } from \"./GlbTranscript\";\nimport { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from \"./AttachmentGallery\";\nimport { VoiceNoteBubble, type VoiceNoteAttachment } from \"./VoiceNoteBubble\";\nimport { OptionCard } from \"./OptionCard\";\n"
+    },
+    {
+      "before": "    return <NewMessagesDivider fading={unreadDividerFading} />;\n  };\n  return (\n    <>\n      {items.map((item, i) => {\n        const previous = items[i - 1];\n        const prev = previous && (previous.kind === \"run\" ? previous.messages.at(-1) : previous.message);\n",
+      "after": "    return <NewMessagesDivider fading={unreadDividerFading} />;\n  };\n  return (\n    <GlbTranscriptProvider messages={messages}>\n      {items.map((item, i) => {\n        const previous = items[i - 1];\n        const prev = previous && (previous.kind === \"run\" ? previous.messages.at(-1) : previous.message);\n"
+    },
+    {
+      "before": "          </div>\n        );\n      })}\n    </>\n  );\n});\n\n",
+      "after": "          </div>\n        );\n      })}\n    </GlbTranscriptProvider>\n  );\n});\n\n"
+    }
+  ],
+  "server/message-file.test.ts": [
+    {
+      "before": "  it(\"refuses traversal and a symlink that resolves outside the allowed root\", async () => {\n    const secret = join(outside, \"secret.md\");\n    writeFileSync(secret, \"not for this conversation\");\n    symlinkSync(secret, join(workspace, \"escape.md\"));\n\n    const refusal = { status: 403, code: \"outside_workspace\" };\n    await expect(openMessageFile(\"../outside/secret.md\", [workspace])).rejects.toMatchObject(refusal);\n    await expect(openMessageFile(secret, [workspace])).rejects.toMatchObject(refusal);\n    await expect(openMessageFile(\"escape.md\", [workspace])).rejects.toMatchObject(refusal);\n  });\n\n  it(\"accepts only regular files no larger than the phone download ceiling\", async () => {\n",
+      "after": "  it(\"refuses traversal and a symlink that resolves outside the allowed root\", async () => {\n    const secret = join(outside, \"secret.md\");\n    writeFileSync(secret, \"not for this conversation\");\n    const escape = process.platform === \"win32\" ? \"escape/secret.md\" : \"escape.md\";\n    if (process.platform === \"win32\") symlinkSync(outside, join(workspace, \"escape\"), \"junction\");\n    else symlinkSync(secret, join(workspace, escape), \"file\");\n\n    const refusal = { status: 403, code: \"outside_workspace\" };\n    await expect(openMessageFile(\"../outside/secret.md\", [workspace])).rejects.toMatchObject(refusal);\n    await expect(openMessageFile(secret, [workspace])).rejects.toMatchObject(refusal);\n    await expect(openMessageFile(escape, [workspace])).rejects.toMatchObject(refusal);\n  });\n\n  it(\"accepts only regular files no larger than the phone download ceiling\", async () => {\n"
+    },
+    {
+      "before": "    const refusal = { status: 403, code: \"outside_workspace\" };\n    await expect(listMessageFolder(outside, [workspace])).rejects.toMatchObject(refusal);\n    await expect(listMessageFolder(\"../outside\", [workspace])).rejects.toMatchObject(refusal);\n    symlinkSync(outside, join(workspace, \"escape\"));\n    await expect(listMessageFolder(\"escape\", [workspace])).rejects.toMatchObject(refusal);\n\n    const folder = join(workspace, \"posts\");\n    mkdirSync(folder);\n    writeFileSync(join(folder, \"kept.md\"), \"ok\");\n    symlinkSync(join(outside, \"secret.md\"), join(folder, \"leak.md\"));\n    const listing = await listMessageFolder(\"posts\", [workspace]);\n    expect(listing.entries.map((entry) => entry.name)).toEqual([\"kept.md\"]);\n    await expect(openMessageFolderEntry(\"posts\", \"leak.md\", [workspace]))\n      .rejects.toMatchObject({ status: 404 });\n  });\n\n",
+      "after": "    const refusal = { status: 403, code: \"outside_workspace\" };\n    await expect(listMessageFolder(outside, [workspace])).rejects.toMatchObject(refusal);\n    await expect(listMessageFolder(\"../outside\", [workspace])).rejects.toMatchObject(refusal);\n    symlinkSync(outside, join(workspace, \"escape\"), process.platform === \"win32\" ? \"junction\" : \"dir\");\n    await expect(listMessageFolder(\"escape\", [workspace])).rejects.toMatchObject(refusal);\n\n    const folder = join(workspace, \"posts\");\n    mkdirSync(folder);\n    writeFileSync(join(folder, \"kept.md\"), \"ok\");\n    const escapeEntry = process.platform === \"win32\" ? \"leak\" : \"leak.md\";\n    if (process.platform === \"win32\") symlinkSync(outside, join(folder, escapeEntry), \"junction\");\n    else symlinkSync(join(outside, \"secret.md\"), join(folder, escapeEntry), \"file\");\n    const listing = await listMessageFolder(\"posts\", [workspace]);\n    expect(listing.entries.map((entry) => entry.name)).toEqual([\"kept.md\"]);\n    await expect(openMessageFolderEntry(\"posts\", escapeEntry, [workspace]))\n      .rejects.toMatchObject({ status: 404 });\n  });\n\n"
+    }
+  ],
+  "src/lib/create-configured-bot.ts": [
+    {
+      "before": "import type { BotVisibility } from \"../../shared/wire\";\nimport { botAvatarUrlFromStoredPath } from \"../../shared/bot-avatar\";\nimport { industryTemplate } from \"../../shared/industry-templates\";\nimport { activeLocale, t } from \"@/lib/i18n\";\n",
+      "after": "import type { BotVisibility } from \"../../shared/wire\";\nimport { botAvatarUrlFromStoredPath } from \"../../shared/bot-avatar\";\nimport { SCULTA_BOT } from \"../../shared/sculta-template\";\nimport { industryTemplate } from \"../../shared/industry-templates\";\nimport { activeLocale, t } from \"@/lib/i18n\";\n"
+    },
+    {
+      "before": "      ...(!preset && isCodingTemplate(draft.role) ? { codingTemplate: draft.role } : {}),\n      ...(!preset && draft.role === \"video-workflow\" ? { videoTemplate: true } : {}),\n      ...(industry ? { industryTemplate: industry.id, templateLocale: activeLocale() } : {}),\n      ...(Object.hasOwn(template.profile, \"toolScope\") ? { settings: { toolScope } } : {}),\n",
+      "after": "      ...(!preset && isCodingTemplate(draft.role) ? { codingTemplate: draft.role } : {}),\n      ...(!preset && draft.role === \"video-workflow\" ? { videoTemplate: true } : {}),\n      ...(!preset && draft.role === SCULTA_BOT.id ? { creativeTemplate: SCULTA_BOT.id, scultaOptions: draft.sculta } : {}),\n      ...(industry ? { industryTemplate: industry.id, templateLocale: activeLocale() } : {}),\n      ...(Object.hasOwn(template.profile, \"toolScope\") ? { settings: { toolScope } } : {}),\n"
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "import { FACTORY, factoryMount } from \"./limix-factory.ts\";\nimport { industryGuestFacts, isIndustryCareBot, operatorIndustryScope, withIndustryCareMcp } from \"./industry-care.ts\";\nimport { attachCustomMcp } from \"./mcp-result-budget.ts\"; import { mcpToolProblem } from \"./mcp-failure.ts\";\nimport { bindWorkspaceRead, sameWorkspacePath, workspaceReadRootCurrent, workspaceReadRpc, WORKSPACE_READ, WORKSPACE_READ_PATH } from \"./workspace-read.ts\";\n",
+      "after": "import { FACTORY, factoryMount } from \"./limix-factory.ts\";\nimport { industryGuestFacts, isIndustryCareBot, operatorIndustryScope, withIndustryCareMcp } from \"./industry-care.ts\";\nimport { withScultaMcp } from \"./sculta-tools.ts\";\nimport { attachCustomMcp } from \"./mcp-result-budget.ts\"; import { mcpToolProblem } from \"./mcp-failure.ts\";\nimport { bindWorkspaceRead, sameWorkspacePath, workspaceReadRootCurrent, workspaceReadRpc, WORKSPACE_READ, WORKSPACE_READ_PATH } from \"./workspace-read.ts\";\n"
+    },
+    {
+      "before": "      if (instance.adapter.capabilities.customMcp === true && !proactive.fence.confines(threadId) && !botApiThread(threadId)) {\n        const custom = await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, dispatchClaimId));\n        attachCustomMcp(integrations, withIndustryCareMcp(bot, { ...custom, ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: dispatchClaimId }), ...managedPolicy.filterMcp(factory) }, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n        if (Object.keys(custom).length) Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n      }\n",
+      "after": "      if (instance.adapter.capabilities.customMcp === true && !proactive.fence.confines(threadId) && !botApiThread(threadId)) {\n        const custom = await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, dispatchClaimId));\n        attachCustomMcp(integrations, withScultaMcp(bot, withIndustryCareMcp(bot, { ...custom, ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: dispatchClaimId }), ...managedPolicy.filterMcp(factory) }, servers => managedPolicy.filterMcp(servers), botBox.enabled()), servers => managedPolicy.filterMcp(servers), botBox.enabled(), personLine && !userMessage.relayed && !guestConfined ? userMessage.text : undefined), cfg, { botId: bot.id, threadId });\n        if (Object.keys(custom).length) Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n      }\n"
+    },
+    {
+      "before": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };\n    attachCustomMcp(integrations, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n    Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n",
+      "after": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };\n    attachCustomMcp(integrations, withScultaMcp(bot, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n    Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n"
+    }
+  ],
+  "shared/ready-bots.ts": [
+    {
+      "before": "import type { BotRoutineTemplate, NewBotDefaults } from \"./new-bot-defaults.ts\";\nimport type { TemplateMascotLook } from \"./template-mascot.ts\";\nimport { industryBotSettings, industryTemplate } from \"./industry-templates.ts\";\n\n",
+      "after": "import type { BotRoutineTemplate, NewBotDefaults } from \"./new-bot-defaults.ts\";\nimport type { TemplateMascotLook } from \"./template-mascot.ts\";\nimport { SCULTA_BOT, scultaSettings } from \"./sculta-template.ts\";\nimport { industryBotSettings, industryTemplate } from \"./industry-templates.ts\";\n\n"
+    },
+    {
+      "before": "\nexport const READY_BOTS: ReadyBot[] = [\n  VIDEO_WORKFLOW,\n  {\n",
+      "after": "\nexport const READY_BOTS: ReadyBot[] = [\n  SCULTA_BOT,\n  VIDEO_WORKFLOW,\n  {\n"
+    },
+    {
+      "before": "export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot, locale = \"en\"): NewBotDefaults {\n  const industry = industryTemplate(bot.id, locale);\n  const template: NewBotDefaults = industry ? {\n    profile: { ...industryBotSettings(), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },\n    skills: [], routines: [], memory: {},\n  } : bot.id === VIDEO_WORKFLOW.id || bot.id === \"cli-tool-builder\" ? {\n",
+      "after": "export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot, locale = \"en\"): NewBotDefaults {\n  const industry = industryTemplate(bot.id, locale);\n  const template: NewBotDefaults = industry || bot.id === SCULTA_BOT.id ? {\n    profile: { ...(industry ? industryBotSettings() : scultaSettings()), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },\n    skills: [], routines: [], memory: {},\n  } : bot.id === VIDEO_WORKFLOW.id || bot.id === \"cli-tool-builder\" ? {\n"
+    }
+  ],
+  "src/components/LimixBotGallery.tsx": [
+    {
+      "before": "import { READY_BOT_CATEGORIES, READY_BOTS, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from \"@/lib/ready-bots\";\nimport { INDUSTRY_BOTS, INDUSTRY_CARE_SKILL, industrySkillsForTemplate, industryTemplate } from \"../../shared/industry-templates\";\nimport { INDUSTRY_PROFILES } from \"../../shared/industry-profiles\";\nimport { cn } from \"@/lib/cn\";\n",
+      "after": "import { READY_BOT_CATEGORIES, READY_BOTS, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from \"@/lib/ready-bots\";\nimport { INDUSTRY_BOTS, INDUSTRY_CARE_SKILL, industrySkillsForTemplate, industryTemplate } from \"../../shared/industry-templates\";\nimport { SCULTA_BOT, SCULTA_SKILL } from \"../../shared/sculta-template\";\nimport { INDUSTRY_PROFILES } from \"../../shared/industry-profiles\";\nimport { cn } from \"@/lib/cn\";\n"
+    },
+    {
+      "before": "export function templateCards(bots: Omit<Card, \"builtIn\">[]): Card[] {\n  const general = bots.length\n    ? [builtInCard(readyBot(\"video-workflow\")!), builtInCard(readyBot(\"cli-tool-builder\")!), ...bots.filter((bot) => bot.id !== \"cli-tool-builder\" && bot.id !== \"video-workflow\" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]\n    : READY_BOTS.map(builtInCard);\n  return [...INDUSTRY_BOTS.map(builtInCard), ...general];\n",
+      "after": "export function templateCards(bots: Omit<Card, \"builtIn\">[]): Card[] {\n  const general = bots.length\n    ? [builtInCard(SCULTA_BOT), builtInCard(readyBot(\"video-workflow\")!), builtInCard(readyBot(\"cli-tool-builder\")!), ...bots.filter((bot) => bot.id !== SCULTA_BOT.id && bot.id !== \"cli-tool-builder\" && bot.id !== \"video-workflow\" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]\n    : READY_BOTS.map(builtInCard);\n  return [...INDUSTRY_BOTS.map(builtInCard), ...general];\n"
+    },
+    {
+      "before": "    // A paired device may not read the host's New bot defaults that the review is filled from.\n    if (window.ogb?.remoteClient?.active) {\n      if (industryTemplate(card.id)) {\n        onDialog(false);\n        setError(lx(\"Hãy mở mẫu này trên máy chủ Limix Bot để cài bộ công cụ CSKH.\", \"Open this template on the Limix Bot host to install its customer care tools.\"));\n",
+      "after": "    // A paired device may not read the host's New bot defaults that the review is filled from.\n    if (window.ogb?.remoteClient?.active) {\n      if (card.id === SCULTA_BOT.id) {\n        onDialog(false);\n        setError(lx(\"Mở bản mẫu trên máy chủ Limix Bot để chọn engine và workspace.\", \"Open this template on the Limix Bot host to choose its engine and workspace.\"));\n      } else if (industryTemplate(card.id)) {\n        onDialog(false);\n        setError(lx(\"Hãy mở mẫu này trên máy chủ Limix Bot để cài bộ công cụ CSKH.\", \"Open this template on the Limix Bot host to install its customer care tools.\"));\n"
+    },
+    {
+      "before": "        { label: lx(\"Cách bot làm việc\", \"How it works\"), body: details.bot?.soul ?? \"\" },\n        { label: lx(\"Bạn có thể hỏi\", \"Things to ask\"), body: details.bot?.tryAsking ?? [details.card.try] },\n        { label: lx(\"Kỹ năng đi kèm\", \"Skills included\"), body: industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },\n        { label: lx(\"Kênh chăm sóc khách hàng\", \"Customer service channels\"), body: industryTemplate(details.card.id)\n          ? lx(\"Sau khi tạo bot, mở Cài đặt của bot để kết nối Zalo, Facebook Page, Messenger hoặc Telegram.\", \"After creating the bot, open its settings to connect Zalo, a Facebook Page, Messenger or Telegram.\") : \"\" },\n",
+      "after": "        { label: lx(\"Cách bot làm việc\", \"How it works\"), body: details.bot?.soul ?? \"\" },\n        { label: lx(\"Bạn có thể hỏi\", \"Things to ask\"), body: details.bot?.tryAsking ?? [details.card.try] },\n        { label: lx(\"Kỹ năng đi kèm\", \"Skills included\"), body: details.card.id === SCULTA_BOT.id ? [SCULTA_SKILL] : industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },\n        { label: lx(\"Kênh chăm sóc khách hàng\", \"Customer service channels\"), body: industryTemplate(details.card.id)\n          ? lx(\"Sau khi tạo bot, mở Cài đặt của bot để kết nối Zalo, Facebook Page, Messenger hoặc Telegram.\", \"After creating the bot, open its settings to connect Zalo, a Facebook Page, Messenger or Telegram.\") : \"\" },\n"
+    }
+  ],
+  "src/components/industry-gallery.test.ts": [
+    {
+      "before": "    expect(online.filter((card) => card.id === local.id)).toEqual([local]);\n    expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });\n    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 2);\n  });\n});\n",
+      "after": "    expect(online.filter((card) => card.id === local.id)).toEqual([local]);\n    expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });\n    const sculta = offline.find(card => card.id === \"limix-3d-sculta\")!;\n    expect(sculta).toMatchObject({ builtIn: true, category: \"design\" });\n    expect(templateCards([{ ...sculta, name: \"Network copy\" }, remote]).filter(card => card.id === sculta.id)).toEqual([sculta]);\n  });\n});\n"
+    }
+  ]
+}
