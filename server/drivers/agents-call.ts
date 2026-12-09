@@ -815,6 +815,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     const result = await api("/api/internal/plugin-read", { method: "POST", body: JSON.stringify(args) });
     return { text: String(result.text) };
   }
+  if (name === "creative_artifact") {
+    const result = await api("/api/internal/creative-artifact", { method: "POST", body: JSON.stringify(args) });
+    return { text: JSON.stringify(result) };
+  }
   if (member === "session_search") {
     const q = String(args.query ?? "").trim();
     const since = typeof args.since === "string" ? args.since.trim() : "";

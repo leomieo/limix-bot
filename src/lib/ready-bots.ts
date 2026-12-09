@@ -1,11 +1,12 @@
 export * from "../../shared/ready-bots";
 import { readyBot as findBot, VIDEO_WORKFLOW, readyBotCopy as originalCopy, type ReadyBot } from "../../shared/ready-bots";
 import { activeLocale, tFromServer } from "./i18n";
+import { creativeTemplate } from "../../shared/creative-templates";
 import { industryTemplate } from "../../shared/industry-templates";
 
 export function readyBotCopy(bot: ReadyBot) {
-  const industry = industryTemplate(bot.id, activeLocale());
-  if (industry) return originalCopy(industry);
+  const localized = creativeTemplate(bot.id, activeLocale()) ?? industryTemplate(bot.id, activeLocale());
+  if (localized) return originalCopy(localized);
   const base = originalCopy(bot);
   const key = `readyBots.bot.${bot.id}`;
   return {
@@ -16,7 +17,7 @@ export function readyBotCopy(bot: ReadyBot) {
 }
 
 export function readyBot(id: string) {
-  const bot = findBot(id);
+  const bot = creativeTemplate(id, activeLocale()) ?? findBot(id);
   if (bot !== VIDEO_WORKFLOW) return bot;
   const copy = readyBotCopy(bot);
   return { ...bot, title: copy.title, description: copy.description,

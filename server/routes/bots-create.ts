@@ -1,6 +1,7 @@
 import { validateWorkingFolders } from "../working-folders.ts";
 import { isCodingTemplate } from "../../shared/coding-templates.ts";
 import type { WireBot } from "../../shared/wire.ts";
+import { creativeRole, creativeSettings, creativeTemplate, type CreativeOperation } from "../../shared/creative-templates.ts";
 import { industryBotSettings, industryTemplate } from "../../shared/industry-templates.ts";
 import { VIDEO_WORKFLOW } from "../../shared/ready-bots.ts";
 import { enableCodingWorkflow, limixBundledSwitch } from "../limix-skill-store.ts";
@@ -35,6 +36,8 @@ export type ModelSelectionCheck = { ok: true; selection: ModelSelection } | ({ o
 
 export interface BotCreateRouteDeps {
   store: Store;
+  setupCreative(bot: BotRecord, operations: readonly CreativeOperation[]): void;
+  creativeModelCompatible(selection: ModelSelection): boolean;
   cfg: AppConfig;
   presetStore: Pick<PresetStore, "resolve">;
   orgInstallStatuses(): ReadonlyMap<string, OrgInstallStatus>;
@@ -113,12 +116,19 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       body = rest;
       const industry = typeof body.industryTemplate === "string" ? industryTemplate(body.industryTemplate, typeof body.templateLocale === "string" ? body.templateLocale : "en") : undefined;
       if (body.industryTemplate !== undefined && !industry) return json(res, 400, { error: "Unknown built-in industry template" });
-      const creative = body.creativeTemplate === SCULTA_BOT.id ? SCULTA_BOT : undefined;
+      const sculta = body.creativeTemplate === SCULTA_BOT.id ? SCULTA_BOT : undefined;
       const scultaOptions = parseScultaOptions(body.scultaOptions);
-      if (body.creativeTemplate !== undefined && (!creative || industry || body.codingTemplate !== undefined ||
-        body.videoTemplate !== undefined || body.preset !== undefined || body.botTemplate !== undefined)) return json(res, 400, { error: "Choose one bot template" });
-      if (!scultaOptions || (!creative && body.scultaOptions !== undefined)) return json(res, 400, { error: "Invalid Sculta options" });
-      if (creative && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a 3D template requires the admin scope" });
+      const creative = typeof body.creativeTemplate === "string" ? creativeRole(body.creativeTemplate) : undefined;
+      if (body.creativeTemplate !== undefined && ((!creative && !sculta) || industry || body.preset !== undefined || body.videoTemplate !== undefined
+          || body.codingTemplate !== undefined || body.botTemplate !== undefined)) {
+        return json(res, 400, { error: "Choose one valid Creative Stack template" });
+      }
+      if (!scultaOptions || (!sculta && body.scultaOptions !== undefined)) return json(res, 400, { error: "Invalid Sculta options" });
+      if (sculta && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a 3D template requires the admin scope" });
+      if (creative && ((auth.kind === "session" && !auth.scopes.includes("admin"))
+          || req.headers["x-openmausbot-companion"] === "1" || (auth.kind === "loopback" && auth.companionDevice))) {
+        return json(res, 403, { error: "Installing a Creative Stack template requires an administrator on the Limix Bot host" });
+      }
       const coding = isCodingTemplate(body.codingTemplate);
       if (body.codingTemplate !== undefined && (!coding || industry || body.preset || body.videoTemplate)) return json(res, 400, { error: "Invalid coding template" });
       if (coding && auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 403, { error: "Installing a coding template requires admin access" });
@@ -144,10 +154,16 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (industry && auth.kind === "session" && !auth.scopes.includes("admin")) {
         return json(res, 403, { error: "Installing an industry template requires the admin scope" });
       }
-      const template = resolveBotCreationDefaults(cfg.newBotDefaults, creative ? {
+      const creativeCopy = creative && creativeTemplate(creative.id, typeof body.templateLocale === "string" ? body.templateLocale : "en");
+      const template = resolveBotCreationDefaults(cfg.newBotDefaults, creativeCopy ? {
         ...body, useDefaults: false, settings: {
-          name: creative.name, title: creative.title, description: creative.description, soul: creative.soul,
-          ...creative.look, ...scultaSettings(),
+          name: creativeCopy.name, title: creativeCopy.title, description: creativeCopy.description, soul: creativeCopy.soul,
+          ...creativeCopy.look, ...creativeSettings(creativeCopy.id),
+        },
+      } : sculta ? {
+        ...body, useDefaults: false, settings: {
+          name: sculta.name, title: sculta.title, description: sculta.description, soul: sculta.soul,
+          ...sculta.look, ...scultaSettings(),
         },
       } : industry ? {
         ...body, useDefaults: false, settings: {
@@ -248,6 +264,11 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         if (!checked.ok) return json(res, checked.status, refusalBody(checked));
         selection = checked.selection;
       }
+      if (creative && !deps.creativeModelCompatible(selection)) {
+        return json(res, 400, { error: body.templateLocale === "vi"
+          ? "Chọn model có công cụ Limix và hỗ trợ tắt công cụ tích hợp của engine, ví dụ Claude Code đủ mới hoặc engine API tương thích."
+          : "Choose a model with Limix tools and support for disabling the engine's native tools, such as a current Claude Code or compatible API engine." });
+      }
       if (hostedModels && !hostedModels.allows(selection)) return json(res, 400, { error: hostedModels.error() });
       // The capacity check sits beside the synchronous write, after every await.
       if (store.bots.length >= MAX_WORKSPACE_BOTS) {
@@ -311,8 +332,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         }
         if (video && limixBundledSwitch(bot.id, VIDEO_WORKFLOW.id, true)?.status !== 200) throw new Error("Could not install the video workflow skill");
         if (coding) enableCodingWorkflow(bot.id);
-        if (creative) enableSculta(bot.id, scultaOptions);
+        if (sculta) enableSculta(bot.id, scultaOptions);
         if (industry) enableIndustryCare(bot.id, industry.id);
+        if (creative) deps.setupCreative(bot, creative.operations);
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);
         store.deleteBot(bot.id);

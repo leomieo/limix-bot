@@ -283,6 +283,11 @@ export async function launchVerificationServer(
   staticDir?: string,
   packagedServer?: string,
   cliDockerBinary?: string,
+  creative?: {
+    ffmpeg?: string;
+    rembg?: { python: string; model: string };
+    codex?: { cli: string; url: string; model: string; token: string };
+  },
 ): Promise<VerificationServer> {
   if (boatFixtureApi) {
     if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(boatFixtureApi)) {
@@ -343,6 +348,11 @@ export async function launchVerificationServer(
         config: { cli: fileURLToPath(new URL("../server/testing/fake-acp-cli.ts", import.meta.url)) },
         environment: { FAKE_ACP_MODELS: "fixture-fast,fixture-deep", FAKE_ACP_DUMP: join(dataDir, "custom-acp-launch.json") },
       } } : {}),
+      ...(creative?.codex ? { "creative-live-codex": {
+        driver: "codex", displayName: "Creative native model fixture",
+        config: { cli: creative.codex.cli, endpoint: { url: creative.codex.url, models: [creative.codex.model], model: creative.codex.model } },
+        environment: { OPENMAUSBOT_CODEX_API_KEY: creative.codex.token, CODEX_HOME: join(dataDir, "creative-codex-home") },
+      } } : {}),
       claude: {
         driver: "claudeAgent",
         displayName: "Verification fixture",
@@ -355,6 +365,8 @@ export async function launchVerificationServer(
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
   if (cliDockerBinary) childEnv.LIMIX_CLI_DOCKER = cliDockerBinary;
+  if (creative?.ffmpeg) childEnv.LIMIX_CREATIVE_FFMPEG = creative.ffmpeg;
+  if (creative?.rembg) Object.assign(childEnv, { LIMIX_CREATIVE_REMBG_PYTHON: creative.rembg.python, LIMIX_CREATIVE_REMBG_MODEL: creative.rembg.model });
   if (workingFolders) {
     childEnv.LIMIX_GOOGLE_DRIVE_ROOT = join(fixtureDir, "google-drive");
     childEnv.LIMIX_CLOUD_DRIVE_ROOT = join(fixtureDir, "cloud-drive");

@@ -63,6 +63,16 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         contents = planned[rel] if rel in planned else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
 
+    creative = json.loads((root / "limix/patches/ai-creative-stack.json").read_text(encoding="utf-8"))
+    for rel, edits in creative.items():
+        if rel in planned:
+            continue
+        text = source(rel)
+        for edit in reversed(edits):
+            if text.count(edit["after"]) == 1:
+                text = text.replace(edit["after"], edit["before"], 1)
+        planned[rel] = text.encode("utf-8")
+
     modeling = json.loads((root / "limix/patches/sculta-3d.json").read_text(encoding="utf-8"))
     for rel, edits in modeling.items():
         current = source(rel)
@@ -76,7 +86,7 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
     planned[sidebar] = remove_sidebar_gateway(source(sidebar), retired[sidebar]).encode("utf-8")
     main = "electron/main.mjs"
     planned[main] = cloud_switch(source(main)).encode("utf-8")
-    for layer in CORE_LAYERS:
+    for layer in (*CORE_LAYERS, "ai-creative-stack"):
         patches = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
         for rel, edits in patches.items():
             planned[rel] = apply_layer(source(rel), edits, f"{layer}/{rel}").encode("utf-8")

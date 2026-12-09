@@ -9,6 +9,7 @@ export interface CatalogProfile {
   cliBuilder?: boolean;
   cliTransform?: boolean;
   pluginRead?: boolean;
+  creative?: boolean;
   knowledge?: boolean;
   sharedComputers: boolean;
   voiceNotes: boolean;
@@ -45,6 +46,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   return {
     ...(env.LIMIX_CLI_BUILDER === "1" ? {cliBuilder:true} : {}),
     ...(env.LIMIX_CLI_TRANSFORM === "1" ? { cliTransform: true } : {}),
+    ...(env.OMB_CREATIVE_ARTIFACT === "1" ? { creative: true } : {}),
     ...(env.OMB_PLUGIN_READ === "1" ? { pluginRead: true } : {}),
     ...(env.LIMIX_KNOWLEDGE === "1" ? { knowledge: true } : {}),
     skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === "1",

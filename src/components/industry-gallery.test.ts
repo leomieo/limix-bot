@@ -1,3 +1,4 @@
+import { CREATIVE_BOTS } from "../../shared/creative-templates";
 // @vitest-environment happy-dom
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -38,7 +39,7 @@ describe("industry bot gallery", () => {
   });
   it("opens bundled templates offline and preserves the host copy if a remote id collides", () => {
     const offline = templateCards([]);
-    expect(offline).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length);
+    expect(offline).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length + CREATIVE_BOTS.length);
     const local = offline.find((bot) => bot.id === "industry-customer-care")!;
     const remote = { ...local, id: "external", name: "External" };
     const builder = offline.find(card=>card.id === "cli-tool-builder")!;
@@ -49,5 +50,6 @@ describe("industry bot gallery", () => {
     const sculta = offline.find(card => card.id === "limix-3d-sculta")!;
     expect(sculta).toMatchObject({ builtIn: true, category: "design" });
     expect(templateCards([{ ...sculta, name: "Network copy" }, remote]).filter(card => card.id === sculta.id)).toEqual([sculta]);
+    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + CREATIVE_BOTS.length + 3);
   });
 });

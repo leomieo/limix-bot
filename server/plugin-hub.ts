@@ -280,6 +280,26 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
     return json(res, 200, view());
   };
   const approved = (id: string, sha256: string) => state.installed.find(p => p.id === id && p.sha256 === sha256)?.manifest;
+  function configureBuiltins(bot: Bot, revisions: readonly ReturnType<typeof reviewManifest>[], enabled: boolean, actor: string) {
+    let { installed, pending } = state;
+    const events: PluginHistoryEntry[] = [];
+    for (const revision of revisions) {
+      const current = installed.find(row => row.id === revision.id && row.sha256 === revision.sha256);
+      if ((!current && !enabled) || current?.bots[bot.id] === enabled) continue;
+      const { warnings: _warnings, ...pack } = revision;
+      const row = current ?? { ...pack, instructions: "", teams: [], bots: {} };
+      const selected = { ...row, bots: { ...row.bots, [bot.id]: enabled } };
+      installed = [
+        ...installed.filter(p => p !== current).map(p => enabled && p.id === row.id
+          ? { ...p, bots: { ...p.bots, [bot.id]: false } } : p),
+        selected,
+      ];
+      pending = pending.filter(p => p.sha256 !== row.sha256);
+      if (!current) events.push(audit("install", row, actor));
+      events.push(audit("assign", row, actor, "bot:" + bot.id, enabled));
+    }
+    if (events.length) save({ ...state, installed, pending }, events);
+  }
   return { route,
     stageCli({manifest,quality}:Awaited<ReturnType<typeof evaluateCli>>, botId: string) {
       if (state.pending.some(row => row.id === manifest.id)) throw Error("CLI_PENDING_EXISTS");
@@ -295,22 +315,16 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
         .slice(0,5).map(({id,sha256,version,description})=>({id,sha256,version,description,status:"assigned"}));
     },
     hasCli(bot: Bot) { return active(bot, []).some(p => p.id.startsWith("cli.") && p.manifest?.components.tools.includes("cli_transform")); },
+    hasAssignedBuiltin(bot: Bot, recognizes: (id: string, sha256: string) => boolean) {
+      return active(bot, []).some(row => recognizes(row.id, row.sha256));
+    },
     builtinActive(bot: Bot, pin: { id: string; sha256: string }) {
       return active(bot, []).some(row => row.id === pin.id && row.sha256 === pin.sha256);
     },
     configureBuiltin(bot: Bot, revision: ReturnType<typeof reviewManifest>, enabled: boolean, actor: string) {
-      const current = state.installed.find(row => row.id === revision.id && row.sha256 === revision.sha256);
-      if (!current && !enabled) return;
-      if (current?.bots[bot.id] === enabled) return;
-      const { warnings: _warnings, ...pack } = revision;
-      const row = current ?? { ...pack, instructions: "", teams: [], bots: {} };
-      const selected = { ...row, bots: { ...row.bots, [bot.id]: enabled } };
-      const installed = state.installed.filter(p => p !== current).map(p => enabled && p.id === row.id
-        ? { ...p, bots: { ...p.bots, [bot.id]: false } } : p);
-      const events = current ? [] : [audit("install", row, actor)];
-      save({ ...state, installed: [...installed, selected], pending: state.pending.filter(p => p.sha256 !== row.sha256) },
-        [...events, audit("assign", row, actor, "bot:" + bot.id, enabled)]);
+      configureBuiltins(bot, [revision], enabled, actor);
     },
+    configureBuiltins,
     getApproved(id: string, sha256: string) {
       const m = approved(id, sha256);
       return m && !m.source ? m : null;

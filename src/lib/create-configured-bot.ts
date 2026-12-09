@@ -6,6 +6,7 @@ import { imageAttachmentFromFile } from "./composer-attachments";
 import type { BotVisibility } from "../../shared/wire";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
 import { SCULTA_BOT } from "../../shared/sculta-template";
+import { creativeRole } from "../../shared/creative-templates";
 import { industryTemplate } from "../../shared/industry-templates";
 import { activeLocale, t } from "@/lib/i18n";
 
@@ -35,6 +36,7 @@ export async function createConfiguredBot(
   if (!profile.name?.trim()) throw new Error(t("newBot.nameRequired"));
   const preset = draft.preset;
   const industry = !preset && draft.role ? industryTemplate(draft.role) : undefined;
+  const creative = !preset && draft.role ? creativeRole(draft.role) : undefined;
   const chosenAi = modelSelection?.instanceId && modelSelection.model ? { modelSelection, requireAvailableModel: true } : {};
   const response = await request<{ bot: Bot; paused?: true }>("/api/bots", {
     method: "POST", body: JSON.stringify({ name: profile.name, title: profile.title,
@@ -43,6 +45,7 @@ export async function createConfiguredBot(
       ...(!preset && isCodingTemplate(draft.role) ? { codingTemplate: draft.role } : {}),
       ...(!preset && draft.role === "video-workflow" ? { videoTemplate: true } : {}),
       ...(!preset && draft.role === SCULTA_BOT.id ? { creativeTemplate: SCULTA_BOT.id, scultaOptions: draft.sculta } : {}),
+      ...(creative ? { creativeTemplate: creative.id, templateLocale: activeLocale() } : {}),
       ...(industry ? { industryTemplate: industry.id, templateLocale: activeLocale() } : {}),
       ...(Object.hasOwn(template.profile, "toolScope") ? { settings: { toolScope } } : {}),
       ...(preset ? { preset: preset.id } : {}) }),

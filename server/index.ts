@@ -605,6 +605,13 @@ import { createNoAiNotice } from "./host/no-ai-notice.ts"; import { PASS, ROUTES
 import { createHostedSlackRoutes } from "./routes/hosted-slack.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
 import { createBotMemoryRoutes } from "./routes/bot-memory.ts";
+import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
+import { CREATIVE_OPERATIONS, CREATIVE_PLUGIN_FOR_OPERATION } from "../shared/creative-templates.ts";
+import { creativeRevision } from "./creative-plugins.ts";
+import { creativeInput } from "./creative-contract.ts";
+import { readCreativeMedia } from "./creative-media.ts";
+import { creativeBackgroundStatus } from "./creative-rembg.ts";
+import { CreativeError, probeCreativeVideo, renderCreative } from "./creative-artifacts.ts";
 import { createBotCreateRoutes } from "./routes/bots-create.ts";
 import { createTeamOwnerRoutes } from "./routes/team-owners.ts";
 import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
@@ -1679,6 +1686,8 @@ type InternalCapability = {
   workspaceReadMounted?: boolean;
   skillAuthoring: boolean;
   pluginReads?: number;
+  creativeAttempts?: number;
+  creativeRuns?: Map<string, { artifact: string; bytes: number; sha256: string } | "running">;
   cliRuns?: Map<string, {result:string} | {artifact:string;bytes:number;sha256:string} | "running">;
   pluginOrigin?: string;
   createdBots: number;
@@ -1916,6 +1925,10 @@ function agentsIntegration(
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending() || Boolean(DESKTOP_MANAGED && bot?.workingFolders?.some(folder => folder.account)), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
+  Object.assign(host, { creative: Boolean(bot && pluginHub.hasAssignedBuiltin(bot, (id, sha256) => {
+    const operation = CREATIVE_OPERATIONS.find(op => CREATIVE_PLUGIN_FOR_OPERATION[op] === id);
+    return operation !== undefined && creativeRevision(operation).sha256 === sha256;
+  })) });
   Object.assign(host, { cliBuilder: Boolean(bot && bundledPicks(bot.id).has("cli-tool-builder")), cliTransform: Boolean(bot && pluginHub.hasCli(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId) && !outsideDrivenThread(threadId)) });
   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host: { ...host, knowledge: Boolean(bot && knowledge.enabled(bot) && !cloudGuestDriven(threadId) && !botApiThread(threadId) && !proactive.fence.confines(threadId)) } },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
@@ -12419,6 +12432,13 @@ ROUTES.push(createThreadRoutes({
 })); offerAttachmentClear(!CLOUD_TEAM);
 ROUTES.push(createBotCreateRoutes({
   store, cfg, presetStore, orgInstallStatuses,
+  setupCreative: (bot, operations) => pluginHub.configureBuiltins(bot, operations.map(creativeRevision), true, "creative-template"),
+  creativeModelCompatible: (selection) => {
+    const engine = registry.get(selection.instanceId);
+    if (!engine) return true;
+    const scope = TOOL_SCOPE_SUPPORT[engine.driverKind as keyof typeof TOOL_SCOPE_SUPPORT];
+    return (scope === "native-and-mcp" || scope === "mcp-with-native-off") && engine.adapter.capabilities.agentsMcp === true;
+  },
   hostedWorkspace: HOSTED_WORKSPACE, hostedFullAccessRefusal: HOSTED_FULL_ACCESS_REFUSAL, desktopManaged: DESKTOP_MANAGED,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS, paused: (botId) => starterAwake.isPaused(botId), cloudOwnerKey: CLOUD_OWNER_KEY,
   hostedModels, cloudRoutineAuthors,
@@ -12452,6 +12472,10 @@ const pluginHub = createPluginHub(DATA_DIR, () => ({
   teams: store.sections.filter(Boolean),
 }));
 pluginHub.pruneTeams(store.sections);
+ROUTES.push(async ({ path, method, res, json }) => {
+  if (method !== "GET" || path !== "/api/limix/creative/dependencies") return PASS;
+  return json(res, 200, { ffmpeg: await probeCreativeVideo(), rembg: creativeBackgroundStatus() });
+});
 const knowledge = createKnowledgeHost(DATA_DIR, ENVIRONMENT_ID, pluginHub, id => store.bot(id));
 ROUTES.push(knowledgeRoutes(knowledge, (auth, botId): KnowledgeActor => {
   const admin = ownerOrAdmin(auth) && !(auth.kind === "loopback" && auth.companionDevice);
@@ -14115,6 +14139,66 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         });
         requireActiveInternalCapability();
         return json(res, result.status, result.body);
+      }
+      if (method === "POST" && path === "/api/internal/creative-artifact") {
+        const parsed = creativeInput.safeParse(await readInternalBody());
+        if (!parsed.success) return json(res, 400, { error: "Invalid creative input", fields: parsed.error.issues.map(issue => issue.path.join(".")) });
+        const input = parsed.data;
+        const { threadId } = internalCapability;
+        const authorized = () => {
+          const bot = store.bot(internalSender.id);
+          return bot && internalCapabilityIsActive(internalCapability) && !cloudGuestDriven(threadId) && !botApiThread(threadId)
+            && !outsideDrivenThread(threadId) && !proactive.fence.confines(threadId)
+            && (!CLOUD_PERSONAL || cloudHomeOwnTurnRefusal(cloudLendingTurn(internalCapability)) === null)
+            && allowsTool(bot.toolScope, { kind: "mcp", server: "agents", name: "creative_artifact" }, input)
+            && pluginHub.builtinActive(bot, creativeRevision(input.operation));
+        };
+        const conversation = connectorThread(internalSender.id, threadId);
+        if (!conversation || !authorized()) return json(res, 403, { error: "This creative operation is unavailable to this bot or conversation." });
+        const runs = internalCapability.creativeRuns ??= new Map();
+        const key = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+        const previous = runs.get(key);
+        if (previous === "running") return json(res, 409, { error: "This preview is already running." });
+        if (previous) return json(res, 200, previous);
+        if ((internalCapability.creativeAttempts ?? 0) >= 6) return json(res, 429, { error: "Creative operation budget exhausted for this turn." });
+        internalCapability.creativeAttempts = (internalCapability.creativeAttempts ?? 0) + 1;
+        runs.set(key, "running");
+        try {
+          const result = await renderCreative(input, callSignal, (name, kind) => {
+            const requestId = conversation.group
+              ? roomRun(internalCapability.generation)?.requestMessageId
+              : directRequestOwners.get(threadId)?.messageId;
+            const source = store.activePath(threadId).find(message => message.id === requestId && message.role === "user");
+            if (!authorized() || turnOrigin(internalCapability).kind !== "user" || !source?.text) {
+              throw new CreativeError(403, "Media must be attached to the person's current request.");
+            }
+            return readCreativeMedia(source.text, name, kind, ATTACHMENTS_DIR);
+          });
+          const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
+            save: async () => {
+              if (result.mime === "image/png") {
+                const file = saveImage(result.data, result.mime);
+                return { attachment: { kind: "image" as const, path: file.path, name: result.name, mime: file.mime }, bytes: file.bytes };
+              }
+              const file = await saveFile((async function* () { yield result.data; })(), result.name, result.mime, { expectedBytes: result.data.length, generatedText: true });
+              return { attachment: { kind: "file" as const, path: file.path, name: file.name, mime: file.mime }, bytes: file.bytes };
+            },
+            stillLive: () => Boolean(authorized()),
+            publish: saved => { store.appendMessage(threadId, { role: "bot", kind: "text", text: "", attachments: [saved.attachment],
+              ...(conversation.group ? { from: { botId: internalSender.id, name: internalSender.name, color: internalSender.color } } : {}) }); },
+            discard: saved => deleteAttachment(saved.attachment.path),
+          });
+          if (outcome.status !== "attached") return json(res, 409, { error: "The creative attachment could not be added to this conversation." });
+          const receipt = { artifact: result.name, bytes: result.data.length, sha256: createHash("sha256").update(result.data).digest("hex") };
+          runs.set(key, receipt);
+          return json(res, 200, receipt);
+        } catch (error) {
+          if (callSignal.aborted) return json(res, 409, { error: "The creative operation was cancelled." });
+          if (error instanceof CreativeError) return json(res, error.status, { error: error.message });
+          return json(res, 422, { error: "The creative operation failed. Try a smaller preview or export the source." });
+        } finally {
+          if (runs.get(key) === "running") runs.delete(key);
+        }
       }
       if (method === "GET" && path === "/api/internal/skills") {
         if (!skillAuthoringEnabled(cfg)) return json(res, 403, { error: "skill authoring is not enabled in Settings" });

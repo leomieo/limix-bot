@@ -123,6 +123,13 @@ const FILE_MIMES: Readonly<Record<string, string>> = {
 const GENERIC_FILE_MIME = "application/octet-stream";
 const GENERIC_FILE_EXTENSION = ".bin";
 
+// Host-generated text keeps its suffix for downloads. Neither the upload MIME allowlist nor inline previews change.
+const GENERATED_TEXT_EXTENSIONS = new Map<string, string>([
+  ["text/html", ".html"],
+  ["image/svg+xml", ".svg"],
+  ["application/x-subrip", ".srt"],
+]);
+
 export function extensionForMime(mime: string | undefined): string | null {
   if (!mime) return null;
   return IMAGE_MIMES[mime.split(";")[0]!.trim().toLowerCase()] ?? null;
@@ -450,12 +457,13 @@ export async function saveFile(
   chunks: AsyncIterable<Uint8Array>,
   originalName: string,
   mime: string,
-  options: { uploadId?: string; expectedBytes?: number } = {},
+  options: { uploadId?: string; expectedBytes?: number; generatedText?: true } = {},
 ): Promise<SavedFile> {
   const known = extensionForFileMime(mime);
   const normalized = known ? normalizedMime(mime)! : GENERIC_FILE_MIME;
-  const extension = known ?? GENERIC_FILE_EXTENSION;
   const name = sanitizeSharedFileName(originalName, normalized);
+  const generated = options.generatedText ? GENERATED_TEXT_EXTENSIONS.get(mime) : undefined;
+  const extension = known ?? (extname(name) === generated ? generated : GENERIC_FILE_EXTENSION);
   const uploadId = validateAttachmentUploadId(options.uploadId);
   const expectedBytes = options.expectedBytes;
   if (expectedBytes !== undefined && (!Number.isSafeInteger(expectedBytes) || expectedBytes < 0)) {
