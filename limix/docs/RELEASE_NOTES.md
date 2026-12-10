@@ -1,3 +1,13 @@
+Limix Bot 0.3.175
+
+## Tiếng Việt
+
+- Nhóm Creative Stack dùng AI mặc định hiện có, kể cả Codex. Thêm nhóm tạo bảy bot trong một phòng chung. Các agent tự quản lý công cụ tích hợp tiếp tục dùng quyền công cụ của agent và chế độ hỏi trước của bot.
+
+## English
+
+- Creative Stack teams use your existing default AI, including Codex. Adding a team creates seven bots in one shared room. Agents that manage their own native tools retain their native tools and the bots use approval prompts.
+
 Limix Bot 0.3.174
 
 ## Tiếng Việt

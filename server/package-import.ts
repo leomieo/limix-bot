@@ -47,6 +47,7 @@ export type ImportSkipReason =
 export interface ImportSkip { part: string; reason: ImportSkipReason }
 
 export interface PackageImportDeps {
+  creativeNativeTools?: boolean;
   store: Store;
   routines: Pick<RoutineManager, "create" | "remove"> & Partial<Pick<RoutineManager, "stampInstalledPackage">>;
   skills: {
@@ -300,7 +301,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     const playbookByKey = new Map((pkg?.playbooks ?? []).map((playbook) => [playbook.key, playbook]));
     const skillByName = new Map((pkg?.skills?.entries ?? []).map((skill) => [skill.name, skill]));
     for (const { member, agent } of members) {
-      const builtInSettings = options.setupCreativeTeam ? creativeSettings(member.key) :
+      const builtInSettings = options.setupCreativeTeam ? creativeSettings(member.key, deps.creativeNativeTools) :
         options.builtInIndustry ? industryBotSettings() : undefined;
       // importedMemberProfile is the authority boundary: persona fields only.
       const created = store.createBot(

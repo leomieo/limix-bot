@@ -51,7 +51,6 @@ export interface TeamRouteDeps {
   publicGroupState(record: GroupRecord): WireGroup;
   groupWithThread(group: GroupRecord): WireGroup;
   defaultSelection(): Promise<ModelSelection>;
-  creativeTeamSelection(): Promise<ModelSelection | null>;
   setupCreativeTeam: NonNullable<PackageImportOptions["setupCreativeTeam"]>;
   defaultsPresetFor(body: Record<string, unknown>, includeNotes: boolean): { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
   packageImportDeps(selection: ModelSelection): PackageImportDeps;
@@ -372,13 +371,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Invalid bot package" });
       }
-      const selection = creative ? await deps.creativeTeamSelection() : await defaultSelection();
-      if (!selection) {
-        const vi = url.searchParams.get("locale") === "vi";
-        return json(res, 409, { error: vi
-          ? "Hãy kết nối một AI hỗ trợ giới hạn công cụ cho nhóm Creative Stack trong Cài đặt AI."
-          : "Connect an AI in AI Settings that supports scoped tools for Creative Stack." });
-      }
+      const selection = await defaultSelection();
       const importDeps = packageImportDeps(selection);
       const options = {
         codingWorkflow: engineering,

@@ -2863,6 +2863,7 @@ function packageImportDeps(selection: ModelSelection): PackageImportDeps {
         return avatarUrl;
       },
     },
+    creativeNativeTools: TOOL_SCOPE_SUPPORT[registry.get(selection.instanceId)?.driverKind as keyof typeof TOOL_SCOPE_SUPPORT] === "mcp",
     defaultSelection: () => selection, maxBots: MAX_WORKSPACE_BOTS,
     presets: presetStore,
   };
@@ -12673,10 +12674,6 @@ ROUTES.push(createTeamRoutes({
   publicGroupState,
   groupWithThread,
   defaultSelection,
-  creativeTeamSelection: async () => {
-    const selection = await defaultSelection();
-    return selection.model && registry.get(selection.instanceId) && creativeModelCompatible(selection) ? selection : null;
-  },
   setupCreativeTeam: members => {
     const assignments = [...members].map(([key, bot]) => ({
       bot, revisions: creativeRole(key)!.operations.map(creativeRevision),

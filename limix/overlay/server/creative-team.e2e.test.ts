@@ -58,3 +58,21 @@ it("adds the built-in Creative Stack room and seven independent specialists with
       fileImport.bots.every((bot: { id: string }) => entry.bots[bot.id] === undefined))).toBe(true);
   } finally { await fixture.close(); }
 }, 75_000);
+
+it("adds all seven specialists to one room with the existing Codex default", async () => {
+  const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, undefined, ["codex"]);
+  try {
+    const call = (path: string, method = "GET", body?: unknown) =>
+      request(path, { method, body: JSON.stringify(body) }, fixture.info.url);
+    const selection = { instanceId: "codex", model: "gpt-fake-default" };
+    await call("/api/config", "PATCH", { defaultModelSelection: selection });
+    const preview = await call("/api/team-library/teams/" + CREATIVE_GROUP.id);
+    const team = await call("/api/teams/import?mode=add&builtInTeam=" + CREATIVE_GROUP.id, "POST", preview);
+    expect(team.bots).toHaveLength(7);
+    expect(team.groups).toHaveLength(1);
+    expect(team.groups[0].memberIds).toEqual(team.bots.map((bot: { id: string }) => bot.id));
+    for (const [index, bot] of team.bots.entries()) {
+      expect(bot).toMatchObject({ ...creativeSettings(CREATIVE_BOTS[index].id, true), modelSelection: selection });
+    }
+  } finally { await fixture.close(); }
+}, 75_000);

@@ -137,10 +137,11 @@ export function creativeConnections(id: string) {
   return [];
 }
 
-export function creativeSettings(id: string) {
+export function creativeSettings(id: string, keepNativeTools = false) {
   return {
     approvalMode: "ask" as const, alwaysAllow: [], computer: "off" as const, browser: false, composio: false, mcpServers: [],
     toolScope: { allow: [
+      ...(keepNativeTools ? ["native:*"] : []),
       ...["creative_artifact", "plugin_read", "coordinate_bots", "list_bots", "assignment_status"].map(name => "mcp:agents:" + name),
       ...creativeConnections(id).flatMap(({ name, tools }) => tools.map(tool => "mcp:" + name + ":" + tool)),
     ] },
