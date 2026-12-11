@@ -77,7 +77,7 @@ function rewrite(name: string, value: unknown, paths: Paths): void {
   }
 }
 
-function repair(dataDir: string, id: string): string[] {
+export function repairWorkspacePaths(dataDir: string, id: string, source?: string): string[] {
   const documents = new Map<string, unknown>();
   for (const name of DEFINITIONS) {
     const text = readText(dataDir, name);
@@ -88,14 +88,17 @@ function repair(dataDir: string, id: string): string[] {
     const text = readText(dataDir, path);
     if (text !== null) files.set(path, text);
   }
-  const found = new Map<string, string>();
-  for (const value of documents.values()) for (const text of strings(value)) dataFolders(text, dataDir, found);
-  for (const text of files.values()) dataFolders(text, dataDir, found);
-  if (found.size !== 1) {
-    if (found.size) console.warn(`[moved-paths] files name ${found.size} other data folders; every path was left as it is`);
-    return [];
+  if (!source) {
+    const found = new Map<string, string>();
+    for (const value of documents.values()) for (const text of strings(value)) dataFolders(text, dataDir, found);
+    for (const text of files.values()) dataFolders(text, dataDir, found);
+    if (found.size !== 1) {
+      if (found.size) console.warn(`[moved-paths] files name ${found.size} other data folders; every path was left as it is`);
+      return [];
+    }
+    source = [...found.values()][0]!;
   }
-  const paths = restorePaths([...found.values()][0]!, dataDir);
+  const paths = restorePaths(source, dataDir);
   const edits: Array<[string, string]> = [];
   for (const [name, value] of documents) {
     const before = JSON.stringify(value);
@@ -132,7 +135,7 @@ export function repairMovedWorkspacePaths(dataDir: string): string[] | null {
     receipt = value;
   } catch { return null; }
   try {
-    const changed = repair(resolve(dataDir), String(receipt.id));
+    const changed = repairWorkspacePaths(resolve(dataDir), String(receipt.id));
     writeFileAtomic(receiptPath, JSON.stringify({ ...receipt, pathsRewritten: true }), { mode: 0o600 });
     return changed;
   } catch (error) {

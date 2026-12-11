@@ -30,6 +30,15 @@ describe("HandoffChip", () => {
     expect(markup).not.toContain("<details");
   });
 
+  it("shows a handoff file by its link label instead of its server path", () => {
+    const file = "/data/.openmausbot/task-workspaces/bot-id/thread-id/handoff.patch";
+    const markup = render(row("result", `Đã bàn giao [Bản vá](${file}).\n\n**Kết quả**\n\n- Đã kiểm tra.`));
+    expect(markup).toContain("Đã bàn giao Bản vá.");
+    expect(markup).toContain("<strong>Kết quả</strong>");
+    expect(markup).not.toContain(file);
+    expect(markup).not.toContain("[Bản vá]");
+  });
+
   it("keeps the plain chip for the request row and for a reply with no text", () => {
     for (const message of [row("request", "why"), row("result")]) {
       const markup = render(message);

@@ -5,6 +5,7 @@ import { handoffResult } from "@/lib/handoff-result";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { BotAvatar } from "./Avatar";
+import { ChatMarkdown } from "./ChatMarkdown";
 
 export function HandoffReply({ message, children }: { message: Message; children: ReactNode }) {
   const result = handoffResult(message);
@@ -31,7 +32,9 @@ export function HandoffReply({ message, children }: { message: Message; children
               <span className="min-w-0 max-w-[34rem] truncate">{result.preview}</span>
               <ChevronRight size={13} className="ml-auto shrink-0 group-open/reply:rotate-90" aria-hidden="true" />
             </summary>
-            <p className="max-h-80 overflow-auto border-t border-hairline/40 px-3 py-2 whitespace-pre-wrap break-words text-ink">{result.more}</p>
+            <div className="max-h-80 overflow-auto border-t border-hairline/40 px-3 py-2 break-words text-ink">
+              <ChatMarkdown text={result.more} />
+            </div>
           </details>
         )}
     </div>

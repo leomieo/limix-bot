@@ -6,7 +6,7 @@ import { lx } from "@/lib/limix-text";
 import { api } from "@/state/store";
 import { WORKING_FOLDER_SOURCES, type WorkingFolder, type WorkingFolderListing, type WorkingFolderSource } from "../../shared/working-folders";
 
-function sourceName(source: WorkingFolderSource): string {
+export function workingFolderSourceName(source: WorkingFolderSource): string {
   switch (source) {
     case "local": return lx("Máy local", "Local computer");
     case "cloud": return lx("Máy Cloud", "Cloud machine");
@@ -129,7 +129,7 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
             <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded focus-visible:outline-focus">
               <ChevronRight size={14} className="shrink-0 text-ink-secondary group-open:rotate-90" aria-hidden="true" />
               <span className="min-w-0">
-                <span className="block text-ink-secondary">{sourceName(folder.source)}</span>
+                <span className="block text-ink-secondary">{workingFolderSourceName(folder.source)}</span>
                 <span className="block truncate font-mono group-open:hidden" title={folder.path}>{folder.path}</span>
               </span>
             </summary>
@@ -159,7 +159,7 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
               setPath("");
               navigate([]);
             }}>
-            {WORKING_FOLDER_SOURCES.map(item => <option key={item} value={item}>{sourceName(item)}</option>)}
+            {WORKING_FOLDER_SOURCES.map(item => <option key={item} value={item}>{workingFolderSourceName(item)}</option>)}
           </select>
         </label>
         {loadError && <p role="alert">{lx("Không tải được các nguồn thư mục.", "Couldn't load folder sources.")}</p>}
@@ -191,7 +191,7 @@ export function WorkingFolders({ folders = [], disabled, onChange, appendOnly = 
             {parts.length > 0 && <button type="button" className="ui-button" disabled={locked} onClick={() => navigate(parts.slice(0, -1))}>
               {lx("Lên một cấp", "Up one level")}
             </button>}
-            <span className="min-w-0 break-all font-mono" aria-current="location">{relative || sourceName(source)}</span>
+            <span className="min-w-0 break-all font-mono" aria-current="location">{relative || workingFolderSourceName(source)}</span>
           </div>
           <ul className="max-h-44 overflow-y-auto">
             {listing?.directories.map(name => <li key={name}><button type="button" disabled={locked}

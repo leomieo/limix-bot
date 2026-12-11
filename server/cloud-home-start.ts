@@ -3,7 +3,7 @@
 // loopback trust. Secrets never ride a child's environment (/proc/<pid>/environ stays readable by the same user): the
 // server reads them from an inherited pipe. Root runs and trusts only the image's code, never the volume's.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chmodSync, chownSync, closeSync, existsSync, lstatSync, openSync, readFileSync, realpathSync, statSync, type Stats } from "node:fs";
+import { chmodSync, chownSync, closeSync, existsSync, lstatSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, symlinkSync, statSync, type Stats } from "node:fs";
 import { isIP } from "node:net";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -11,6 +11,7 @@ import {
   CLOUD_HOME_SECRET_KEYS, CLOUD_SECRETS_FD_ENV, cloudHomeConfiguration, cloudHomeHost, cloudHomeSecrets, prepareCloudHomeVolume,
   withoutCloudSecrets, withoutIgnoredCloudKeys, type CloudHomeConfig,
 } from "./cloud-home.ts";
+import { repairWorkspacePaths } from "./moved-paths-repair.ts";
 import { procHidepid } from "./bot-box/hidepid.ts";
 import { boxMemory, heapSizeArgs } from "./box-memory.ts";
 import { clearRecordsFromOtherMachines } from "./data-dir-lease.ts";
@@ -189,6 +190,28 @@ export function cloudHomeDataDir(env: NodeJS.ProcessEnv, home: string): string {
   return env.OMB_DATA_DIR || posix.join(home, ".limixbot");
 }
 
+function migrateCloudData(home: string, dataDir: string) {
+  if (resolve(dataDir) !== resolve(home, ".limixbot")) return;
+  const current = join(home, ".limixbot");
+  const old = join(home, ".openmausbot");
+  const pending = join(home, ".limixbot-path-migration");
+  const entry = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+  const legacy = entry(old);
+  const staged = entry(pending);
+  if (staged && (!staged.isSymbolicLink() || readlinkSync(pending) !== ".limixbot")) throw new Error("Invalid pending Cloud data migration");
+  if (legacy?.isSymbolicLink() && readlinkSync(old) === ".limixbot" && entry(current)?.isDirectory() && !staged) return;
+  if (legacy) {
+    if (!legacy.isDirectory() || entry(current)) throw new Error("Conflicting Cloud data directories");
+    if (!staged) symlinkSync(".limixbot", pending, "dir");
+    renameSync(old, current);
+  }
+  if (legacy || staged) {
+    if (!entry(current)?.isDirectory()) throw new Error("Missing Cloud data during migration");
+    repairWorkspacePaths(current, "limixbot-cloud", old);
+    renameSync(pending, old);
+  }
+}
+
 /** flock(1)'s exit status when another process holds the lock (its --conflict-exit-code). */
 const VOLUME_HELD = 75;
 const heldVolumes = new Set<string>();
@@ -231,6 +254,7 @@ export function holdVolume(home: string, lock: VolumeLock = flockVolume): void {
 export function prepareCloudHomeData(home: string, dataDir: string, machineId: string, lock: (home: string) => void = holdVolume) {
   lock(home);
   const volume = prepareCloudHomeVolume(home, machineId);
+  migrateCloudData(home, dataDir);
   return { volume, cleared: clearRecordsFromOtherMachines(dataDir) };
 }
 
@@ -257,7 +281,7 @@ export function cloudHomeChildEnvironments(config: CloudHomeConfig, env: NodeJS.
     ...edgeClientAddress(env),
     ...(edgeTerminatesTls(env) ? { OMB_CLOUD_EDGE_STORAGE: edgeCertificateStorage(home), OMB_CLOUD_EDGE_CERT_ISSUERS: edgeCertIssuers(env) } : {}),
   };
-  return { server, edge, edgeFiles: edgeConfigFiles(env), tunnelToken: edgeTunnelToken(env), secrets: cloudHomeSecrets(env), dropped };
+  return { server, edge, edgeFiles: edgeConfigFiles(env), tunnelToken: edgeTunnelToken(env), secrets: cloudHomeSecrets(env), dropped, dataDir };
 }
 
 /** Set in the supervisor's own environment once it has started again without CAP_SYS_ADMIN, so it never loops. */
@@ -399,8 +423,8 @@ export function startCloudHome(processEnv: NodeJS.ProcessEnv = process.env) {
   if (!config) throw new Error("This image runs a My Cloud machine for Limix Bot Cloud; set its boot contract (docs/cloud-pro.md).");
   // Logged here once: the server child never sees what they are about.
   for (const warning of config.warnings) console.warn(`cloud home: ${warning}`);
-  const { server, edge, edgeFiles, tunnelToken, secrets, dropped } = cloudHomeChildEnvironments(config, env, home);
-  const prepare = () => prepareCloudHomeData(home, cloudHomeDataDir(env, home), config.machineId);
+  const { server, edge, edgeFiles, tunnelToken, secrets, dropped, dataDir } = cloudHomeChildEnvironments(config, env, home);
+  const prepare = () => prepareCloudHomeData(home, dataDir, config.machineId);
   let prepared: ReturnType<typeof prepare>;
   let ids: { uid: number; gid: number } | null = null;
   if (root) {

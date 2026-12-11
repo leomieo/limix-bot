@@ -1,0 +1,150 @@
+{
+  "deploy/managed-beta/Dockerfile": [
+    {
+      "before": "ENV PATH=\"/opt/limix-antigravity:${PATH}\"\n\n",
+      "after": "ENV PATH=\"/opt/limix-antigravity:${PATH}\"\nENV OMB_DATA_DIR=\"\"\n\n"
+    }
+  ],
+  "deploy/managed-beta/smoke.mjs": [
+    {
+      "before": "    assert.match(instance, /^openai-compat-/);\n    const verify = `const fs=require('node:fs');const p='/data/.openmausbot/config.json';const cfg=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):{};process.exit(cfg.instances?.[process.argv[1]]?.config?.key===process.argv[2]?0:1)`;\n    execute(1, 'node', '-e', verify, instance);\n",
+      "after": "    assert.match(instance, /^openai-compat-/);\n    const verify = `const fs=require('node:fs');const p='/data/.limixbot/config.json';const cfg=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):{};process.exit(cfg.instances?.[process.argv[1]]?.config?.key===process.argv[2]?0:1)`;\n    execute(1, 'node', '-e', verify, instance);\n"
+    }
+  ],
+  "server/cloud-home-start.ts": [
+    {
+      "before": "import { spawn, spawnSync, type ChildProcess } from \"node:child_process\";\nimport { chmodSync, chownSync, closeSync, existsSync, lstatSync, openSync, readFileSync, realpathSync, statSync, type Stats } from \"node:fs\";\nimport { isIP } from \"node:net\";\n",
+      "after": "import { spawn, spawnSync, type ChildProcess } from \"node:child_process\";\nimport { chmodSync, chownSync, closeSync, existsSync, lstatSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, symlinkSync, statSync, type Stats } from \"node:fs\";\nimport { isIP } from \"node:net\";\n"
+    },
+    {
+      "before": "} from \"./cloud-home.ts\";\nimport { procHidepid } from \"./bot-box/hidepid.ts\";\n",
+      "after": "} from \"./cloud-home.ts\";\nimport { repairWorkspacePaths } from \"./moved-paths-repair.ts\";\nimport { procHidepid } from \"./bot-box/hidepid.ts\";\n"
+    },
+    {
+      "before": "\n/** flock(1)'s exit status when another process holds the lock (its --conflict-exit-code). */\n",
+      "after": "\nfunction migrateCloudData(home: string, dataDir: string) {\n  if (resolve(dataDir) !== resolve(home, \".limixbot\")) return;\n  const current = join(home, \".limixbot\");\n  const old = join(home, \".openmausbot\");\n  const pending = join(home, \".limixbot-path-migration\");\n  const entry = (path: string) => lstatSync(path, { throwIfNoEntry: false });\n  const legacy = entry(old);\n  const staged = entry(pending);\n  if (staged && (!staged.isSymbolicLink() || readlinkSync(pending) !== \".limixbot\")) throw new Error(\"Invalid pending Cloud data migration\");\n  if (legacy?.isSymbolicLink() && readlinkSync(old) === \".limixbot\" && entry(current)?.isDirectory() && !staged) return;\n  if (legacy) {\n    if (!legacy.isDirectory() || entry(current)) throw new Error(\"Conflicting Cloud data directories\");\n    if (!staged) symlinkSync(\".limixbot\", pending, \"dir\");\n    renameSync(old, current);\n  }\n  if (legacy || staged) {\n    if (!entry(current)?.isDirectory()) throw new Error(\"Missing Cloud data during migration\");\n    repairWorkspacePaths(current, \"limixbot-cloud\", old);\n    renameSync(pending, old);\n  }\n}\n\n/** flock(1)'s exit status when another process holds the lock (its --conflict-exit-code). */\n"
+    },
+    {
+      "before": "  const volume = prepareCloudHomeVolume(home, machineId);\n  return { volume, cleared: clearRecordsFromOtherMachines(dataDir) };\n",
+      "after": "  const volume = prepareCloudHomeVolume(home, machineId);\n  migrateCloudData(home, dataDir);\n  return { volume, cleared: clearRecordsFromOtherMachines(dataDir) };\n"
+    },
+    {
+      "before": "  };\n  return { server, edge, edgeFiles: edgeConfigFiles(env), tunnelToken: edgeTunnelToken(env), secrets: cloudHomeSecrets(env), dropped };\n}\n",
+      "after": "  };\n  return { server, edge, edgeFiles: edgeConfigFiles(env), tunnelToken: edgeTunnelToken(env), secrets: cloudHomeSecrets(env), dropped, dataDir };\n}\n"
+    },
+    {
+      "before": "  for (const warning of config.warnings) console.warn(`cloud home: ${warning}`);\n  const { server, edge, edgeFiles, tunnelToken, secrets, dropped } = cloudHomeChildEnvironments(config, env, home);\n  const prepare = () => prepareCloudHomeData(home, cloudHomeDataDir(env, home), config.machineId);\n  let prepared: ReturnType<typeof prepare>;\n",
+      "after": "  for (const warning of config.warnings) console.warn(`cloud home: ${warning}`);\n  const { server, edge, edgeFiles, tunnelToken, secrets, dropped, dataDir } = cloudHomeChildEnvironments(config, env, home);\n  const prepare = () => prepareCloudHomeData(home, dataDir, config.machineId);\n  let prepared: ReturnType<typeof prepare>;\n"
+    }
+  ],
+  "server/cloud-home.test.ts": [
+    {
+      "before": "  const local = cloudHomePlaceRefusal(\"local\")!, vm = cloudHomePlaceRefusal(\"vm\")!;\n  expect(local).toBe(\"This computer isn't a place in the Cloud. Set Works on to Auto, Cloud desktop or Browser; your own computer is reached while OpenMausBot is open on it.\");\n  expect(vm).toBe(\"Cloud bots can't use a private desktop. Set Works on to Auto, Cloud desktop or Browser.\");\n",
+      "after": "  const local = cloudHomePlaceRefusal(\"local\")!, vm = cloudHomePlaceRefusal(\"vm\")!;\n  expect(local).toBe(\"This computer isn't a place in the Cloud. Set Works on to Auto, Cloud desktop or Browser; your own computer is reached while Limix Bot is open on it.\");\n  expect(vm).toBe(\"Cloud bots can't use a private desktop. Set Works on to Auto, Cloud desktop or Browser.\");\n"
+    },
+    {
+      "before": "  expect(plain.body.expiresAt).toBe(f.now() + 300_000);\n  expect(f.exchange(plain.body.code as string)).toMatchObject({ ok: true, session: { label: \"MausBot Cloud\" } });\n});\n",
+      "after": "  expect(plain.body.expiresAt).toBe(f.now() + 300_000);\n  expect(f.exchange(plain.body.code as string)).toMatchObject({ ok: true, session: { label: \"Limix Bot Cloud\" } });\n});\n"
+    },
+    {
+      "before": "\nit(\"a new home on a kept volume clears the data-directory lease the previous machine left, once the volume is confirmed its own, and never this machine's or another Cloud's (2026-10-23)\", () => {\n  const home = directory(), dataDir = cloudHomeDataDir({}, home);\n  // The image runs on Linux, so the server is given a POSIX path; here only where it sits under the home is the point.\n  expect(relative(home, dataDir)).toBe(\".openmausbot\");\n  expect(cloudHomeDataDir({}, \"/data\")).toBe(\"/data/.openmausbot\");\n  expect(cloudHomeDataDir({ OMB_DATA_DIR: \"/elsewhere\" }, home)).toBe(\"/elsewhere\");\n  mkdirSync(join(home, \"lost+found\"));\n",
+      "after": "\nit.skipIf(process.platform === \"win32\")(\"uses the branded directory on a fresh volume and migrates an existing volume under its lock\", () => {\n  const fresh = directory(), existing = directory();\n  prepareCloudHomeVolume(existing, \"fixture\");\n  mkdirSync(join(existing, \".openmausbot\"));\n  writeFileSync(join(existing, \".openmausbot\", \"bots.json\"), \"[]\");\n  const config = cloudHomeConfiguration(contract())!;\n  const freshHome = cloudHomeChildEnvironments(config, { OMB_DATA_DIR: \"\" }, fresh);\n  const oldHome = cloudHomeChildEnvironments(config, { OMB_DATA_DIR: \"\" }, existing);\n  expect(relative(fresh, freshHome.server.OMB_DATA_DIR!)).toBe(\".limixbot\");\n  expect(relative(existing, oldHome.server.OMB_DATA_DIR!)).toBe(\".limixbot\");\n  prepareCloudHomeData(existing, oldHome.dataDir, \"fixture\", () => {});\n  prepareCloudHomeData(existing, oldHome.dataDir, \"fixture\", () => {});\n  expect(readFileSync(join(oldHome.dataDir, \"bots.json\"), \"utf8\")).toBe(\"[]\");\n  expect(readFileSync(join(existing, \".openmausbot\", \"bots.json\"), \"utf8\")).toBe(\"[]\");\n  expect(cloudHomeDataDir({ OMB_DATA_DIR: \"/elsewhere\" }, existing)).toBe(\"/elsewhere\");\n});\n\nit(\"a new home on a kept volume clears the data-directory lease the previous machine left, once the volume is confirmed its own, and never this machine's or another Cloud's (2026-10-23)\", () => {\n  const home = directory(), dataDir = cloudHomeDataDir({}, home);\n  mkdirSync(join(home, \"lost+found\"));\n"
+    },
+    {
+      "before": "  // A volume another live home holds: refused before the volume is even checked.\n  const held = () => { throw new Error(\"Another MausBot home is already running on this volume. No data was changed.\"); };\n  expect(() => prepareCloudHomeData(home, dataDir, \"home-7f3k2\", held)).toThrow(/already running on this volume/);\n",
+      "after": "  // A volume another live home holds: refused before the volume is even checked.\n  const held = () => { throw new Error(\"Another Limix Bot home is already running on this volume. No data was changed.\"); };\n  expect(() => prepareCloudHomeData(home, dataDir, \"home-7f3k2\", held)).toThrow(/already running on this volume/);\n"
+    },
+    {
+      "before": "  const answer = (status: number | null, extra: { error?: Error; stderr?: string } = {}) => (fd: number) => { calls.push(fd); return { status, ...extra }; };\n  expect(() => holdVolume(home, answer(75))).toThrow(\"Another MausBot home is already running on this volume. No data was changed.\");\n  expect(() => holdVolume(home, answer(null, { error: new Error(\"spawnSync /usr/bin/flock ENOENT\") }))).toThrow(/could not lock its volume \\(spawnSync \\/usr\\/bin\\/flock ENOENT\\)/);\n",
+      "after": "  const answer = (status: number | null, extra: { error?: Error; stderr?: string } = {}) => (fd: number) => { calls.push(fd); return { status, ...extra }; };\n  expect(() => holdVolume(home, answer(75))).toThrow(\"Another Limix Bot home is already running on this volume. No data was changed.\");\n  expect(() => holdVolume(home, answer(null, { error: new Error(\"spawnSync /usr/bin/flock ENOENT\") }))).toThrow(/could not lock its volume \\(spawnSync \\/usr\\/bin\\/flock ENOENT\\)/);\n"
+    },
+    {
+      "before": "    });\n    expect(() => holdVolume(home)).toThrow(\"Another MausBot home is already running on this volume. No data was changed.\");\n  } finally {\n",
+      "after": "    });\n    expect(() => holdVolume(home)).toThrow(\"Another Limix Bot home is already running on this volume. No data was changed.\");\n  } finally {\n"
+    },
+    {
+      "before": "  const { server, edge, secrets } = cloudHomeChildEnvironments(config, { ...withGateway(), ...relay, PATH: \"/usr/bin\" }, \"/data\");\n  expect(server).toMatchObject({ HOME: \"/data\", OMB_DATA_DIR: \"/data/.openmausbot\", NODE_COMPILE_CACHE: \"/data/.openmausbot/cache/node-compile\", OMB_PORT: \"8799\", OMB_WEBHOOK_PORT: \"8800\",\n    OMB_PUBLIC_URL: \"https://omb-u-1a2b3c4d5e6f.fly.dev\", OMB_WEBHOOK_PUBLIC_URL: \"https://omb-u-1a2b3c4d5e6f.fly.dev\", OMB_CLOUD_SECRETS_FD: \"3\" });\n",
+      "after": "  const { server, edge, secrets } = cloudHomeChildEnvironments(config, { ...withGateway(), ...relay, PATH: \"/usr/bin\" }, \"/data\");\n  expect(server).toMatchObject({ HOME: \"/data\", OMB_DATA_DIR: \"/data/.limixbot\", NODE_COMPILE_CACHE: \"/data/.limixbot/cache/node-compile\", OMB_PORT: \"8799\", OMB_WEBHOOK_PORT: \"8800\",\n    OMB_PUBLIC_URL: \"https://omb-u-1a2b3c4d5e6f.fly.dev\", OMB_WEBHOOK_PUBLIC_URL: \"https://omb-u-1a2b3c4d5e6f.fly.dev\", OMB_CLOUD_SECRETS_FD: \"3\" });\n"
+    },
+    {
+      "before": "  // The volume is prepared (and the previous machine's lease cleared) through one helper, as `maus`, before any child starts.\n  expect(launcher).toContain(\"const prepare = () => prepareCloudHomeData(home, cloudHomeDataDir(env, home), config.machineId);\");\n  expect(launcher.indexOf(\"prepared = prepare();\")).toBeLessThan(launcher.indexOf(\"runServer();\"));\n",
+      "after": "  // The volume is prepared (and the previous machine's lease cleared) through one helper, as `maus`, before any child starts.\n  expect(launcher).toContain(\"const prepare = () => prepareCloudHomeData(home, dataDir, config.machineId);\");\n  expect(launcher.indexOf(\"prepared = prepare();\")).toBeLessThan(launcher.indexOf(\"runServer();\"));\n"
+    }
+  ],
+  "src/components/HandoffReply.test.ts": [
+    {
+      "before": "\n  it(\"keeps the plain chip for the request row and for a reply with no text\", () => {\n",
+      "after": "\n  it(\"shows a handoff file by its link label instead of its server path\", () => {\n    const file = \"/data/.openmausbot/task-workspaces/bot-id/thread-id/handoff.patch\";\n    const markup = render(row(\"result\", `Đã bàn giao [Bản vá](${file}).\\n\\n**Kết quả**\\n\\n- Đã kiểm tra.`));\n    expect(markup).toContain(\"Đã bàn giao Bản vá.\");\n    expect(markup).toContain(\"<strong>Kết quả</strong>\");\n    expect(markup).not.toContain(file);\n    expect(markup).not.toContain(\"[Bản vá]\");\n  });\n\n  it(\"keeps the plain chip for the request row and for a reply with no text\", () => {\n"
+    }
+  ],
+  "src/components/HandoffReply.tsx": [
+    {
+      "before": "import { BotAvatar } from \"./Avatar\";\n\n",
+      "after": "import { BotAvatar } from \"./Avatar\";\nimport { ChatMarkdown } from \"./ChatMarkdown\";\n\n"
+    },
+    {
+      "before": "            </summary>\n            <p className=\"max-h-80 overflow-auto border-t border-hairline/40 px-3 py-2 whitespace-pre-wrap break-words text-ink\">{result.more}</p>\n          </details>\n",
+      "after": "            </summary>\n            <div className=\"max-h-80 overflow-auto border-t border-hairline/40 px-3 py-2 break-words text-ink\">\n              <ChatMarkdown text={result.more} />\n            </div>\n          </details>\n"
+    }
+  ],
+  "src/lib/handoff-result.ts": [
+    {
+      "before": "import type { Message } from \"@/state/store\";\n\n",
+      "after": "import { fromMarkdown } from \"mdast-util-from-markdown\";\nimport type { Message } from \"@/state/store\";\nimport { windowsPathDestinations } from \"../../shared/markdown-windows-paths\";\n\n"
+    },
+    {
+      "before": "  preview: string;\n  /** The reply beyond the preview, or null when the preview already shows all of it. */\n  more: string | null;\n}\n",
+      "after": "  preview: string;\n  more: string | null;\n}\n\ntype MarkdownNode = { type: string; children?: readonly MarkdownNode[]; value?: string; alt?: string | null };\n\nfunction previewText(node: MarkdownNode): string {\n  if (node.children) return node.children.map(previewText).join(\"\");\n  if (node.type === \"text\" || node.type === \"inlineCode\") return node.value ?? \"\";\n  if (node.type === \"image\" || node.type === \"imageReference\") return node.alt ?? \"\";\n  return \"\";\n}\n"
+    },
+    {
+      "before": "  const [first = \"\", ...rest] = body.split(\"\\n\");\n  const line = first.trim();\n  if (line.length > PREVIEW_MAX) return { preview: `${line.slice(0, PREVIEW_MAX - 1).trimEnd()}…`, more: body };\n  const remainder = rest.join(\"\\n\").trim();\n",
+      "after": "  const [first = \"\", ...rest] = body.split(\"\\n\");\n  const line = previewText(fromMarkdown(first, { mdastExtensions: [windowsPathDestinations] })).trim();\n  if (line.length > PREVIEW_MAX) return { preview: `${line.slice(0, PREVIEW_MAX - 1).trimEnd()}…`, more: body };\n  if (line !== first.trim()) return { preview: line, more: body };\n  const remainder = rest.join(\"\\n\").trim();\n"
+    }
+  ],
+  "server/moved-paths-repair.ts": [
+    {
+      "before": "\nfunction repair(dataDir: string, id: string): string[] {\n  const documents = new Map<string, unknown>();\n",
+      "after": "\nexport function repairWorkspacePaths(dataDir: string, id: string, source?: string): string[] {\n  const documents = new Map<string, unknown>();\n"
+    },
+    {
+      "before": "  }\n  const found = new Map<string, string>();\n  for (const value of documents.values()) for (const text of strings(value)) dataFolders(text, dataDir, found);\n  for (const text of files.values()) dataFolders(text, dataDir, found);\n  if (found.size !== 1) {\n    if (found.size) console.warn(`[moved-paths] files name ${found.size} other data folders; every path was left as it is`);\n    return [];\n  }\n  const paths = restorePaths([...found.values()][0]!, dataDir);\n  const edits: Array<[string, string]> = [];\n",
+      "after": "  }\n  if (!source) {\n    const found = new Map<string, string>();\n    for (const value of documents.values()) for (const text of strings(value)) dataFolders(text, dataDir, found);\n    for (const text of files.values()) dataFolders(text, dataDir, found);\n    if (found.size !== 1) {\n      if (found.size) console.warn(`[moved-paths] files name ${found.size} other data folders; every path was left as it is`);\n      return [];\n    }\n    source = [...found.values()][0]!;\n  }\n  const paths = restorePaths(source, dataDir);\n  const edits: Array<[string, string]> = [];\n"
+    },
+    {
+      "before": "  try {\n    const changed = repair(resolve(dataDir), String(receipt.id));\n    writeFileAtomic(receiptPath, JSON.stringify({ ...receipt, pathsRewritten: true }), { mode: 0o600 });\n",
+      "after": "  try {\n    const changed = repairWorkspacePaths(resolve(dataDir), String(receipt.id));\n    writeFileAtomic(receiptPath, JSON.stringify({ ...receipt, pathsRewritten: true }), { mode: 0o600 });\n"
+    }
+  ],
+  "src/components/TeamSettingsDialog.tsx": [
+    {
+      "before": "import { WorkingFolders } from \"./WorkingFolders\";\nimport type { WorkingFolder } from \"../../shared/working-folders\";\n",
+      "after": "import { WorkingFolders, workingFolderSourceName } from \"./WorkingFolders\";\nimport type { WorkingFolder } from \"../../shared/working-folders\";\n"
+    },
+    {
+      "before": "                        <span className=\"block break-all font-mono text-ink-secondary\">{bot.cwd || t(\"botPanel.folder.private\")}</span>\n                      </button>\n",
+      "after": "                        <span className=\"block break-all font-mono text-ink-secondary\">{bot.cwd || t(\"botPanel.folder.private\")}</span>\n                        {bot.workingFolders?.map(item => (\n                          <span key={JSON.stringify([item.source, item.account, item.path])} className=\"block break-all text-ink-secondary\">\n                            {workingFolderSourceName(item.source)} · <span className=\"font-mono\">{item.path}</span>\n                          </span>\n                        ))}\n                      </button>\n"
+    },
+    {
+      "before": "                  onChange={setWorkingFolders} appendOnly allowRemote />\n                <SharedFolderPicker key={\"shared:\" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={chooseWorkspaceFolder} />\n                {folderError && <p role=\"alert\" className=\"text-danger\">{folderError}</p>}\n",
+      "after": "                  onChange={setWorkingFolders} appendOnly allowRemote />\n                <SharedFolderPicker key={\"shared:\" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={path => {\n                    if (folderSelection.current !== selection) return;\n                    const source = state.config?.cloudHome ? \"cloud\" : \"local\";\n                    setWorkingFolders(previous => previous.some(item => !item.account && item.path === path)\n                      ? previous : [...previous, { source, path }]);\n                  }} />\n                {folderError && <p role=\"alert\" className=\"text-danger\">{folderError}</p>}\n"
+    }
+  ],
+  "src/components/WorkingFolders.tsx": [
+    {
+      "before": "\nfunction sourceName(source: WorkingFolderSource): string {\n  switch (source) {\n",
+      "after": "\nexport function workingFolderSourceName(source: WorkingFolderSource): string {\n  switch (source) {\n"
+    },
+    {
+      "before": "              <span className=\"min-w-0\">\n                <span className=\"block text-ink-secondary\">{sourceName(folder.source)}</span>\n                <span className=\"block truncate font-mono group-open:hidden\" title={folder.path}>{folder.path}</span>\n",
+      "after": "              <span className=\"min-w-0\">\n                <span className=\"block text-ink-secondary\">{workingFolderSourceName(folder.source)}</span>\n                <span className=\"block truncate font-mono group-open:hidden\" title={folder.path}>{folder.path}</span>\n"
+    },
+    {
+      "before": "            }}>\n            {WORKING_FOLDER_SOURCES.map(item => <option key={item} value={item}>{sourceName(item)}</option>)}\n          </select>\n",
+      "after": "            }}>\n            {WORKING_FOLDER_SOURCES.map(item => <option key={item} value={item}>{workingFolderSourceName(item)}</option>)}\n          </select>\n"
+    },
+    {
+      "before": "            </button>}\n            <span className=\"min-w-0 break-all font-mono\" aria-current=\"location\">{relative || sourceName(source)}</span>\n          </div>\n",
+      "after": "            </button>}\n            <span className=\"min-w-0 break-all font-mono\" aria-current=\"location\">{relative || workingFolderSourceName(source)}</span>\n          </div>\n"
+    }
+  ]
+}

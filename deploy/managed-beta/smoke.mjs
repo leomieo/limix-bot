@@ -90,7 +90,7 @@ try {
     assert(!JSON.stringify(created.body).includes(fakeKey));
     const instance = created.body.instanceId;
     assert.match(instance, /^openai-compat-/);
-    const verify = `const fs=require('node:fs');const p='/data/.openmausbot/config.json';const cfg=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):{};process.exit(cfg.instances?.[process.argv[1]]?.config?.key===process.argv[2]?0:1)`;
+    const verify = `const fs=require('node:fs');const p='/data/.limixbot/config.json';const cfg=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):{};process.exit(cfg.instances?.[process.argv[1]]?.config?.key===process.argv[2]?0:1)`;
     execute(1, 'node', '-e', verify, instance);
     execute(0, 'sh', '-ec', 'mkdir -p /data/.codex; echo fixture > /data/.codex/limix-isolation-test');
     execute(1, 'sh', '-ec', 'test ! -e /data/.codex/limix-isolation-test');

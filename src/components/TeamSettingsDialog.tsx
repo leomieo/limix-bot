@@ -1,4 +1,4 @@
-import { WorkingFolders } from "./WorkingFolders";
+import { WorkingFolders, workingFolderSourceName } from "./WorkingFolders";
 import type { WorkingFolder } from "../../shared/working-folders";
 import { SharedFolderPicker } from "./SharedFolderPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -209,6 +209,11 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
                         className={cn("w-full rounded-lg border p-2 text-left text-[13px]", workspaceTarget === bot.id ? "border-accent bg-raised" : "border-transparent bg-inset hover:bg-raised")}>
                         <strong>{bot.name}</strong>
                         <span className="block break-all font-mono text-ink-secondary">{bot.cwd || t("botPanel.folder.private")}</span>
+                        {bot.workingFolders?.map(item => (
+                          <span key={JSON.stringify([item.source, item.account, item.path])} className="block break-all text-ink-secondary">
+                            {workingFolderSourceName(item.source)} · <span className="font-mono">{item.path}</span>
+                          </span>
+                        ))}
                       </button>
                     </li>
                   ))}</ul>
@@ -228,7 +233,12 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
                 {window.ogb?.pickFolder && <button type="button" disabled={running || !targets.length} className="ui-button" onClick={() => void chooseFolder()}>{t("room.folder.choose")}</button>}
                 <WorkingFolders key={"folders:" + workspaceTarget} folders={workingFolders} disabled={running || !targets.length}
                   onChange={setWorkingFolders} appendOnly allowRemote />
-                <SharedFolderPicker key={"shared:" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={chooseWorkspaceFolder} />
+                <SharedFolderPicker key={"shared:" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={path => {
+                    if (folderSelection.current !== selection) return;
+                    const source = state.config?.cloudHome ? "cloud" : "local";
+                    setWorkingFolders(previous => previous.some(item => !item.account && item.path === path)
+                      ? previous : [...previous, { source, path }]);
+                  }} />
                 {folderError && <p role="alert" className="text-danger">{folderError}</p>}
               </div>
             ) : tab === "approval" ? (

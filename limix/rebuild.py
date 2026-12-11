@@ -15,7 +15,7 @@ ICONS = {
     "icon.icns": ("build/icon.icns",),
 }
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
-CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d")
+CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding")
 
 
 def apply_layer(source, edits, label):
@@ -73,13 +73,14 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
                 text = text.replace(edit["after"], edit["before"], 1)
         planned[rel] = text.encode("utf-8")
 
-    modeling = json.loads((root / "limix/patches/sculta-3d.json").read_text(encoding="utf-8"))
-    for rel, edits in modeling.items():
-        current = source(rel)
-        for edit in reversed(edits):
-            if edit["after"] in current:
-                current = current.replace(edit["after"], edit["before"], 1)
-        planned[rel] = current.encode("utf-8")
+    for layer in ("cloud-workspace-branding", "sculta-3d"):
+        changes = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
+        for rel, edits in changes.items():
+            current = source(rel)
+            for edit in reversed(edits):
+                if edit["after"] in current:
+                    current = current.replace(edit["after"], edit["before"], 1)
+            planned[rel] = current.encode("utf-8")
 
     sidebar = "src/components/SidebarProfileMenu.tsx"
     retired = json.loads((root / "limix/patches/messaging-module.json").read_text(encoding="utf-8"))
