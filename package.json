@@ -1,7 +1,7 @@
 {
   "name": "limixbot",
   "private": true,
-  "version": "0.3.176",
+  "version": "0.3.177",
   "description": "Limix Bot: a local-first chat app for running a team of AI bots, connected to Telegram and Zalo.",
   "homepage": "https://github.com/leomieo/limix-bot",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/leomieo/limix-bot.git"
   },
   "author": {
-    "name": "Leox à§¹ Limix AI"
+    "name": "Leox ৹ Limix AI"
   },
   "license": "Apache-2.0",
   "desktopName": "com.limixai.limixbot.desktop",

@@ -1,3 +1,13 @@
+Limix Bot 0.3.177
+
+## Tiếng Việt
+
+- Trên Windows, Limix Bot gộp hai mục khởi động do ứng dụng tạo khi người dùng bật cả mở lúc đăng nhập và cho Cloud dùng máy. Sửa tên nhà phát hành trong bộ cài.
+
+## English
+
+- Limix Bot removes a redundant Windows startup entry when both open at login and computer lending are enabled. The installer uses the corrected publisher name.
+
 Limix Bot 0.3.176
 
 ## Tiếng Việt

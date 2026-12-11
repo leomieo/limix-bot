@@ -35,6 +35,14 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
   const windowsQuery = (args = []) => app.getLoginItemSettings({ path: `"${execPath}"`, args });
   const windowsItems = () => windowsQuery().launchItems ?? [];
   const windowsStartsApp = () => windowsItems().filter(item => item.enabled !== false);
+  const visibleWindowsEntry = () => windowsItems().find(item => item.name === CHOSEN_NAME && !(item.args?.length));
+  const removeLendingDuplicate = () => {
+    const visible = visibleWindowsEntry();
+    if (visible && visible.enabled !== false && windowsQuery([HIDDEN_ARG]).openAtLogin) {
+      app.setLoginItemSettings({ openAtLogin: false, args: [HIDDEN_ARG], path: execPath });
+    }
+  };
+  if (platform === "win32" && app.isPackaged && app.whenReady) app.whenReady().then(removeLendingDuplicate).catch(() => {});
   const ours = () => { try { return fs.readFileSync(autostart, "utf8").includes(MARK); } catch { return false; } };
   return {
     follow(on) {
@@ -49,6 +57,10 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
         }
         if (platform === "win32") {
           const settings = { args: [HIDDEN_ARG], path: execPath };
+          if (on && visibleWindowsEntry()) {
+            removeLendingDuplicate();
+            return;
+          }
           if (on && saved().declined === true) return;
           if (windowsQuery(settings.args).openAtLogin !== on) app.setLoginItemSettings({ openAtLogin: on, ...settings });
           return;
@@ -77,7 +89,10 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
         return;
       }
       if (platform === "win32") {
-        if (on) app.setLoginItemSettings({ openAtLogin: true, enabled: true, path: execPath, args: [], name: CHOSEN_NAME });
+        if (on) {
+          app.setLoginItemSettings({ openAtLogin: true, enabled: true, path: execPath, args: [], name: CHOSEN_NAME });
+          removeLendingDuplicate();
+        }
         else for (const item of windowsItems()) app.setLoginItemSettings({ openAtLogin: false, path: execPath, args: item.args ?? [], name: item.name });
         store({ declined: !on });
         return;

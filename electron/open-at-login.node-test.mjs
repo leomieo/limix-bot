@@ -103,7 +103,17 @@ test("Windows: turning it off removes every entry that starts the app, and lendi
   assert.equal(login.chosen(), false, "lending keeps to the person's choice");
   login.choose(true);
   login.follow(true);
-  assert.deepEqual([...app.items].sort(), [["Limix Bot at login", { args: [], enabled: true }], ["electron.app.OpenMausBot", { args: ["--omb-hidden"], enabled: true }]]);
+  assert.deepEqual([...app.items].sort(), [["Limix Bot at login", { args: [], enabled: true }]]);
+});
+
+test("Windows repairs both startup entries on the first launch after an update", async t => {
+  const dir = await temp(t);
+  const app = windowsApp([{ name: "Limix Bot at login" }, { name: "electron.app.OpenMausBot", args: ["--omb-hidden"] }]);
+  app.whenReady = () => Promise.resolve();
+  const login = createOpenAtLogin({ app, file: path.join(dir, "win.json"), platform: "win32", home: dir });
+  await app.whenReady();
+  login.follow(true);
+  assert.deepEqual([...app.items.keys()], ["Limix Bot at login"]);
 });
 
 test("Linux: the person's autostart entry has no hidden flag and no lending mark, and lending never removes it", async t => {
