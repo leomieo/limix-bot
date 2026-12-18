@@ -2,19 +2,17 @@ Limix Bot 0.3.179
 
 ## Tiếng Việt
 
-- Nút Dừng xóa trạng thái chờ của lượt đã hủy. Thông báo thử lại tự động hiển thị bằng tiếng Việt.
-- Bot trên Cloud cá nhân có đủ quyền được hướng dẫn kiểm tra kết nối dự án có sẵn trước khi báo lỗi truy cập.
-- Thêm lệnh /swarm, giữ /burst và cho phép tải từng câu trả lời dưới dạng Markdown.
-- Cải thiện gửi lại khi đổi mạng, lưu bản nháp, nhập địa chỉ Ollama và hiển thị hạn mức theo giờ địa phương.
-- Hỗ trợ mã gọi công cụ dài, cải thiện kiểm tra địa chỉ mạng và hủy chờ công cụ MCP.
+- Dùng `/swarm` để chia việc và gộp kết quả. Lệnh `/burst` vẫn hoạt động.
+- Tải từng câu trả lời dưới dạng Markdown.
+- Xem hạn mức đã dùng, phần còn lại và thời gian đặt lại theo giờ địa phương nếu nhà cung cấp hỗ trợ.
+- Cải thiện nút Dừng, thông báo thử lại bằng tiếng Việt và khả năng gửi tin khi mạng chập chờn.
 
 ## English
 
-- Stop clears the cancelled turn's pending state. Automatic retries now have a localized message.
-- Full-access bots in personal Cloud chats are guided to verify existing project connections before reporting access failures.
-- Use /swarm or /burst for parallel tasks and download individual replies as Markdown.
-- Improved message recovery across network changes, draft saving, Ollama input and local usage reset times.
-- Added support for longer tool call IDs and improved address checks and cancellation while waiting for MCP tools.
+- Use `/swarm` to split a task and combine results. The `/burst` command still works.
+- Download individual replies as Markdown files.
+- See used and remaining allowances and local reset times where supported by your provider.
+- Improved Stop, Vietnamese retry messages and message delivery on unstable connections.
 
 Limix Bot 0.3.178
 
@@ -40,13 +38,13 @@ Limix Bot 0.3.176
 
 ## Tiếng Việt
 
-- Limix Bot Cloud dùng thư mục dữ liệu .limixbot cho cả tài khoản mới và tài khoản nâng cấp. Thẻ bàn giao hiển thị nhãn liên kết tệp.
+- Limix Bot Cloud lưu dữ liệu nhất quán cho tài khoản mới và tài khoản đã nâng cấp. Thẻ bàn giao hiển thị nhãn liên kết tệp.
 
 - Thiết lập nhóm hiển thị thư mục của từng bot và cho thêm nhiều thư mục chia sẻ cho cả nhóm hoặc một bot.
 
 ## English
 
-- Limix Bot Cloud uses .limixbot for new and upgraded homes. Handoff cards display file link labels.
+- Limix Bot Cloud stores data consistently for new and upgraded accounts. Handoff cards display file link labels.
 - Team settings show each bot’s folders and support adding multiple shared folders to all members or one bot.
 
 Limix Bot 0.3.175
@@ -215,12 +213,12 @@ Limix Bot 0.3.162
 
 ## Tiếng Việt
 
-- Chép tệp và thư mục từ Limix Local vào Mini LT hoặc Google Drive của workspace Cloud qua trang Tệp.
+- Chép tệp và thư mục từ Limix Local vào bộ nhớ Cloud hoặc Google Drive qua trang Tệp.
 - Quản trị viên có thể gắn thư mục riêng cho từng tài khoản và cấp quyền đọc hoặc ghi với từng thư mục chung.
 
 ## English
 
-- Copy files and folders from Limix Local to your Cloud workspace's Mini LT or Google Drive storage from Files.
+- Copy files and folders from Limix Local to Cloud storage or Google Drive from Files.
 - Administrators can mount private folders per account and grant read or write access to individual shared folders.
 
 Limix Bot 0.3.161

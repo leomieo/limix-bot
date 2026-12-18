@@ -30,6 +30,14 @@ Limix Bot là không gian làm việc với AI cho cá nhân và đội nhóm. M
 2. Vào **Cài đặt → AI**. Chọn nhà cung cấp rồi đăng nhập hoặc thêm khóa API.
 3. Mở **Trợ lý Limix**, chọn mẫu bot hoặc nhóm theo ngành rồi bấm **Dùng mẫu**. Bạn cũng có thể chọn **+** ở thanh bên để tự tạo bot.
 
+## Điểm mới trong 0.3.179
+
+- Gõ `/swarm` để chia việc thành nhiều phần và gộp kết quả. Lệnh `/burst` vẫn dùng được.
+- Mở menu của một câu trả lời để tải riêng nội dung đó dưới dạng Markdown.
+- Xem tỷ lệ hạn mức đã dùng, phần còn lại và giờ đặt lại theo múi giờ của bạn khi nhà cung cấp hỗ trợ.
+
+[Xem lịch sử phiên bản](https://github.com/leomieo/limix-bot/releases)
+
 ## Tính năng
 
 | Tính năng | Bạn có thể làm gì |
@@ -77,6 +85,14 @@ Limix Bot is an AI workspace for individuals and teams. Each bot can have its ow
 1. Install the matching package and sign in to your Limix account when prompted.
 2. Open **Settings → AI**. Choose a provider, then sign in or add an API key.
 3. Open the **Limix assistant**, choose a bot or industry team, then select **Use template**. You can also select **+** in the sidebar to create your own bot.
+
+## What's new in 0.3.179
+
+- Type `/swarm` to split a task into parallel parts and combine the results. You can still use `/burst`.
+- Open a reply's menu to download just that reply as Markdown.
+- See how much of your allowance you've used, how much remains and when it resets in your time zone, where supported by your provider.
+
+[View release history](https://github.com/leomieo/limix-bot/releases)
 
 ## Features
 

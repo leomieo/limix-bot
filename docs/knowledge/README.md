@@ -31,4 +31,4 @@ Trước khi nâng cấp, dừng máy chủ và sao lưu toàn bộ thư mục d
 
 Các bài thử dùng thư mục dữ liệu tạm. Bộ kiểm thử gồm [kho, giao dịch và tìm kiếm](../../server/knowledge/core.test.ts), [thu thập và phục hồi](../../server/knowledge-collection.test.ts), [quyền HTTP và MCP](../../server/knowledge-engine.e2e.test.ts) và [giao diện trong trình duyệt](../../scripts/testing/knowledge-vault-ui.e2e.test.ts). Fixture benchmark gồm 200 tài liệu, 304.890 byte và 200 truy vấn tham chiếu riêng biệt. Lần đo trên Windows thu được 200/200 kết quả đầu đúng, thời gian nhập 1.935 ms, trung vị tìm kiếm 4,88 ms và phân vị 95 là 9,55 ms. Số đo phụ thuộc dữ liệu và thiết bị.
 
-Bộ thu thập chỉ nhận trang HTML công khai tối đa 1 MiB. Tìm kiếm ngữ nghĩa giới hạn tập ứng viên và cần người quản trị chọn dịch vụ. Hiệu năng trên dữ liệu khách hàng, nhà cung cấp embedding thật và hoạt động 24/7 trên Mini LT cần được đánh giá trên máy đích.
+Bộ thu thập chỉ nhận trang HTML công khai tối đa 1 MiB. Tìm kiếm ngữ nghĩa giới hạn tập ứng viên và cần người quản trị chọn dịch vụ. Trước khi vận hành liên tục, hãy kiểm tra hiệu năng trên hạ tầng của bạn với dữ liệu đại diện và dịch vụ tìm kiếm đã chọn.

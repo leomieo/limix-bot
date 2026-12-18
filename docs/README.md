@@ -51,6 +51,10 @@ Bạn có thể thử bot trong Limix trước, sau đó kết nối một kênh
 
 Tùy cấu hình, bạn có thể cho bot làm việc trong trình duyệt hoặc trên máy tính riêng. Cài đặt quyền theo từng bot và chọn chế độ hỏi duyệt cho tác vụ nhạy cảm.
 
+### Chia việc và lưu kết quả
+
+Trong cuộc trò chuyện với bot có hỗ trợ tác vụ song song, thử gõ `/swarm So sánh ba phương án vận chuyển theo chi phí, thời gian và rủi ro`. Xem các phần việc bot đề xuất rồi bấm **Chạy**. Sau khi nhận kết quả, mở menu của câu trả lời và chọn tải xuống Markdown để lưu vào tài liệu dự án.
+
 <a id="vi-start"></a>
 
 ### Bắt đầu với một bot
@@ -111,6 +115,10 @@ You can test the bot in Limix first, then connect a channel and send a private m
 | **Self-hosted server** | You want to run bots on your own infrastructure. [Self-hosting guide](self-hosting.md) |
 
 Depending on your setup, a bot can work in a browser or on a dedicated computer. Set permissions per bot and use Ask approval for sensitive tasks.
+
+### Split a task and save the result
+
+In a chat with a bot that supports parallel tasks, try `/swarm Compare three shipping options by cost, delivery time and risk`. Review the proposed tasks and select **Run**. When the results arrive, open the reply menu and download the Markdown file for your project notes.
 
 <a id="en-start"></a>
 
