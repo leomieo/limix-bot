@@ -181,7 +181,7 @@ export const CLOUD_ENGINES_HERE = " The AIs bots run on (Claude, Codex, Cursor a
 
 /** `asks`: the person's own Cloud, whose bots ask them to turn on what their computer doesn't give now (ask_for_computer). */
 export function cloudHomePrompt(sharedComputerTools: boolean, synced: ReadonlyArray<{ computerName: string; pcPath: string; cloudPath: string }> = [],
-  lent: ReadonlyArray<{ name: string; platform: "darwin" | "win32" | "linux" | null; online?: boolean; lent?: boolean; lastSeenAt?: number }> = [], asks = false): string {
+  lent: ReadonlyArray<{ name: string; platform: "darwin" | "win32" | "linux" | null; online?: boolean; lent?: boolean; lastSeenAt?: number }> = [], asks = false, projectAccess = false): string {
   const { theirs, device } = theirComputer(lent);
   const unavailable = asks
     ? ` If it isn't online, or doesn't lend what you need (its apps and screen, its files, running commands), call ask_for_computer with what you want to do and why: it shows them one card with a one-tap Turn on, and you carry on once it's on. Don't explain the fix yourself, and never do it on their cloud computer or in the built-in browser instead unless they ask you to.`
@@ -190,11 +190,17 @@ export function cloudHomePrompt(sharedComputerTools: boolean, synced: ReadonlyAr
     ? ` If they ask for something on ${theirs}, check list_shared_computers: a computer they share with the Cloud is reachable through shared_computer, within the folders and apps it allows.${lentComputersLine(lent)}${unavailable}${device === "computer" ? " Call it their computer: never assume it is a Mac." : ` It is a ${device}: call it that, never a Mac unless it is one.`}`
       + ` While that ${device} is away, each folder it lends that the Cloud keeps a copy of still works from that copy: list_shared_computers lists them under away_computers (copy null means a folder only on the ${device}), every read says how fresh the copy is, and a write to a folder lent with editing is saved here and reaches the ${device} when it's on (tell them so in a few words). A file or folder that isn't in the copy is only on the ${device}: say you'll get it when it's on.`
     : ` You cannot see or use ${theirs}, its screen or its files from here. If they ask for something on it, say so in one sentence.`)
-    + offTheirNetwork(sharedComputerTools, theirs)
+    + (asks && projectAccess ? projectNetwork(sharedComputerTools, theirs) : offTheirNetwork(sharedComputerTools, theirs))
     + (asks ? " For work that doesn't need their own computer, use what works here:" : " Offer what works here:")
     + " the built-in browser and their cloud computer, a desktop in the cloud. Call it their cloud computer, as the app does. Never ask them to set up this computer or a Local VM; neither exists here."
     + CLOUD_ENGINES_HERE
     + syncedFoldersPrompt(synced);
+}
+
+function projectNetwork(sharedComputerTools: boolean, theirs: string): string {
+  return " For a requested project target with an existing operator-provisioned SSH connector on this Cloud, use that connector here only within the current permissions and the user's request. Verify the target with a read-only identity check before making changes. A skill or remembered address alone grants no access. If blocked, report the actual failed check or missing permission. Never bypass host verification, try other credentials or search for alternate routes."
+    + " For destinations reachable only from their computer (including private LAN or Tailscale hosts without such a connector), never run SSH from this Cloud."
+    + (sharedComputerTools ? ` Use shared_computer's run_command on ${theirs} for those destinations, within its permissions. It runs without their SSH agent.` : " Say when you need their computer for those destinations.");
 }
 
 function offTheirNetwork(sharedComputerTools: boolean, theirs: string): string {

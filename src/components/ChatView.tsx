@@ -55,7 +55,7 @@ import { BotAvatar } from "./Avatar";
 import { TurnPresence } from "./TurnPresence";
 import { showToolCallsEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
 import { normalizeState, stateForBot } from "@/lib/mascot";
-import { peerLine, peerRequest, type PeerLine } from "@/lib/peer-message";
+import { peerLine, peerRequest, type PeerLine } from "@/lib/peer-display";
 import { showWorkingDots } from "@/lib/turn-tail";
 import { lastNonReceipt } from "@/lib/receipts";
 import { useTurnLive } from "@/state/turn-status"; import { useTurnNow } from "./NowCard"; import { useThreadRoutineRun } from "@/state/older-routine-runs";
@@ -605,6 +605,8 @@ function PeerLabel({ peer }: { peer: PeerLine }) {
   const author =
     bots.find((b) => b.id === peer.botId) ?? bots.find((b) => b.name === peer.name);
   const how =
+    peer.delivery === "auto_retry" ? t("chat.peer.autoRetry") :
+    peer.delivery === "retry" ? t("chat.peer.retry") :
     peer.delivery === "delegate_bot"
       ? t("chat.peer.handedTask")
       : peer.delivery === "start_thread"

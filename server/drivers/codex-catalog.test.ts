@@ -162,6 +162,7 @@ env_key = "UNSLOTH_STUDIO_AUTH_TOKEN"
     const catalog = await readCodexModelCatalog(
       { HOME: ignored, CODEX_HOME: codexHome, UNSLOTH_STUDIO_AUTH_TOKEN: "sk-test" },
       async (url, init) => {
+        expect(init?.redirect).toBe("error");
         expect(String(url)).toBe("http://127.0.0.1:8888/v1/models");
         expect((init as RequestInit | undefined)?.headers).toMatchObject({ Authorization: "Bearer sk-test" });
         return new Response(JSON.stringify({ data: [{ id: "unsloth/extra-live" }, { id: "bad id" }] }), { status: 200 });

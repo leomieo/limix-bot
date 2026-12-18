@@ -1,7 +1,7 @@
 import { Reply, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { peerLine } from "@/lib/peer-message";
+import { peerLine } from "@/lib/peer-display";
 import { replyAuthor, replySnippet } from "@/lib/replies";
 import { t } from "@/lib/i18n";
 import type { Message } from "@/state/store";

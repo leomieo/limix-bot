@@ -1,7 +1,7 @@
 import { Pin, X } from "lucide-react";
 import type { Bot, Message } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { peerLine } from "@/lib/peer-message";
+import { peerLine } from "@/lib/peer-display";
 import { citationPreviewText } from "@/lib/citations";
 
 /** The chat's pinned message above the transcript: who said it, a one-line preview that jumps to it, and Unpin. */

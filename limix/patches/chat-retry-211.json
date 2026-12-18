@@ -1,0 +1,152 @@
+{
+  "server/drivers/codex-catalog.ts": [
+    {
+      "before": "fetchImpl(url, { signal: controller.signal, headers })",
+      "after": "fetchImpl(url, { signal: controller.signal, headers, redirect: \"error\" })"
+    }
+  ],
+  "server/drivers/codex-catalog.test.ts": [
+    {
+      "before": "        expect(String(url)).toBe(\"http://127.0.0.1:8888/v1/models\");",
+      "after": "        expect(init?.redirect).toBe(\"error\");\n        expect(String(url)).toBe(\"http://127.0.0.1:8888/v1/models\");"
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "      if (personStops.stopped(event.threadId, completedTurnId)) pushStoppedTurn(completedTurnId);",
+      "after": "      const cancelledRequest = bot && directRequestOwners.get(event.threadId);\n      if (cancelledRequest?.stopped && cancelledRequest.messageId && completedTurnId &&\n          cancelledRequest.turnId === completedTurnId && cancelledRequest.generation === directTurnGenerationByThread.get(event.threadId)) {\n        store.patchMessage(event.threadId, cancelledRequest.messageId, { requestPending: false });\n      }\n      if (personStops.stopped(event.threadId, completedTurnId)) pushStoppedTurn(completedTurnId);"
+    },
+    {
+      "before": "CLOUD_PERSONAL) + firstHourHooks.prompt(bot.id, bot.threadId)",
+      "after": "CLOUD_PERSONAL, approvalModeFor(bot) === \"full\") + firstHourHooks.prompt(bot.id, bot.threadId)"
+    },
+    {
+      "before": "CLOUD_PERSONAL) + firstHourHooks.prompt(bot.id, threadId)",
+      "after": "CLOUD_PERSONAL, personLine && !userMessage.relayed && !opts?.unattended && !opts?.app?.context && !guestConfined && !outsideDrivenThread(threadId) && !proactive.fence.confines(threadId) && approvalModeForTurn(bot, false, threadId) === \"full\") + firstHourHooks.prompt(bot.id, threadId)"
+    }
+  ],
+  "src/locales/vi.json": [
+    {
+      "before": "  \"chat.peer.asked\": \"đã hỏi qua ask_bot\",",
+      "after": "  \"chat.peer.asked\": \"đã hỏi qua ask_bot\",\n  \"chat.peer.autoRetry\": \"Tự động thử lại\",\n  \"chat.peer.autoRetryBody\": \"Lượt trước gặp lỗi. Limix Bot đã thử lại một lần.\",\n  \"chat.peer.retry\": \"Yêu cầu thử lại\",\n  \"chat.peer.retryBody\": \"{name} đã yêu cầu tiếp tục từ chỗ bị gián đoạn.\",\n  \"chat.downloadReply\": \"Tải câu trả lời dạng Markdown\","
+    }
+  ],
+  "src/locales/en.json": [
+    {
+      "before": "  \"chat.peer.asked\": \"asked via ask_bot\",",
+      "after": "  \"chat.peer.asked\": \"asked via ask_bot\",\n  \"chat.peer.autoRetry\": \"Automatic retry\",\n  \"chat.peer.autoRetryBody\": \"The previous turn failed. Limix Bot tried again once.\",\n  \"chat.peer.retry\": \"Retry requested\",\n  \"chat.peer.retryBody\": \"{name} asked to resume the interrupted turn.\",\n  \"chat.downloadReply\": \"Download reply as Markdown\","
+    }
+  ],
+  "src/lib/peer-message.ts": [
+    {
+      "before": "export type PeerDelivery = \"ask_bot\"",
+      "after": "export type PeerDelivery = \"auto_retry\" | \"retry\" | \"ask_bot\""
+    }
+  ],
+  "src/components/ChatView.tsx": [
+    {
+      "before": "  const how =\n    peer.delivery === \"delegate_bot\"",
+      "after": "  const how =\n    peer.delivery === \"auto_retry\" ? t(\"chat.peer.autoRetry\") :\n    peer.delivery === \"retry\" ? t(\"chat.peer.retry\") :\n    peer.delivery === \"delegate_bot\""
+    },
+    {
+      "before": "from \"@/lib/peer-message\";",
+      "after": "from \"@/lib/peer-display\";"
+    }
+  ],
+  "src/components/message-menu.tsx": [
+    {
+      "before": "import { Code, Copy, Eye,",
+      "after": "import { downloadMarkdownTranscript, slugifyTranscriptFilename } from \"@/lib/export-transcript\";\nimport { Code, Copy, Download, Eye,"
+    },
+    {
+      "before": "      onSelect: onToggleRaw,\n    });",
+      "after": "      onSelect: onToggleRaw,\n    });\n    if (text.trim()) items.push({\n      key: \"download-markdown\",\n      icon: <Download {...ACTION_ICON} />,\n      label: t(\"chat.downloadReply\"),\n      onSelect: () => downloadMarkdownTranscript(slugifyTranscriptFilename(\"reply-\" + messageId), text),\n    });"
+    }
+  ],
+  "src/lib/export-transcript.ts": [
+    {
+      "before": "import { copyText } from \"./copy-text\";",
+      "after": "import { copyText } from \"./copy-text\";\nimport { peerLine } from \"./peer-display\";"
+    },
+    {
+      "before": "    const author = isUser ? \"User\"",
+      "after": "    const peer = message.peerAsk ? peerLine(message) : null;\n    const author = peer ? peer.name : isUser ? \"User\""
+    },
+    {
+      "before": "isUser ? splitTranscriptAttachments(message.text ?? \"\", false, false)",
+      "after": "isUser ? splitTranscriptAttachments(peer?.body ?? message.text ?? \"\", false, false)"
+    }
+  ],
+  "src/components/ChatPinnedBanner.tsx": [
+    {
+      "before": "from \"@/lib/peer-message\";",
+      "after": "from \"@/lib/peer-display\";"
+    }
+  ],
+  "src/components/ReplyQuote.tsx": [
+    {
+      "before": "from \"@/lib/peer-message\";",
+      "after": "from \"@/lib/peer-display\";"
+    }
+  ],
+  "src/components/sidebar-preview.ts": [
+    {
+      "before": "from \"@/lib/peer-message\";",
+      "after": "from \"@/lib/peer-display\";"
+    }
+  ],
+  "src/lib/replies.ts": [
+    {
+      "before": "from \"./peer-message\";",
+      "after": "from \"./peer-display\";"
+    }
+  ],
+  "server/system-prompt.ts": [
+    {
+      "before": "}> = [], asks = false): string {",
+      "after": "}> = [], asks = false, projectAccess = false): string {"
+    },
+    {
+      "before": "+ offTheirNetwork(sharedComputerTools, theirs)",
+      "after": "+ (asks && projectAccess ? projectNetwork(sharedComputerTools, theirs) : offTheirNetwork(sharedComputerTools, theirs))"
+    },
+    {
+      "before": "function offTheirNetwork(sharedComputerTools: boolean, theirs: string): string {",
+      "after": "function projectNetwork(sharedComputerTools: boolean, theirs: string): string {\n  return \" For a requested project target with an existing operator-provisioned SSH connector on this Cloud, use that connector here only within the current permissions and the user's request. Verify the target with a read-only identity check before making changes. A skill or remembered address alone grants no access. If blocked, report the actual failed check or missing permission. Never bypass host verification, try other credentials or search for alternate routes.\"\n    + \" For destinations reachable only from their computer (including private LAN or Tailscale hosts without such a connector), never run SSH from this Cloud.\"\n    + (sharedComputerTools ? ` Use shared_computer's run_command on ${theirs} for those destinations, within its permissions. It runs without their SSH agent.` : \" Say when you need their computer for those destinations.\");\n}\n\nfunction offTheirNetwork(sharedComputerTools: boolean, theirs: string): string {"
+    }
+  ],
+  "server/system-prompt.test.ts": [
+    {
+      "before": "describe(\"cloudHomePrompt\", () => {",
+      "after": "describe(\"cloudHomePrompt\", () => {\n  it(\"distinguishes authorized project connectors from PC-only hosts on personal Cloud\", () => {\n    for (const tools of [true, false]) {\n      for (const [personal, access] of [[false, false], [false, true], [true, false]]) {\n        expect(cloudHomePrompt(tools, [], [], personal, access)).toContain(\"This Cloud is not on their network\");\n      }\n      const prompt = cloudHomePrompt(tools, [], [], true, true);\n      expect(prompt).not.toContain(\"This Cloud is not on their network\");\n      expect(prompt).toContain(\"existing operator-provisioned SSH connector\");\n      expect(prompt).toContain(\"read-only identity check\");\n      expect(prompt).toContain(\"A skill or remembered address alone grants no access\");\n      expect(prompt).toContain(\"without such a connector), never run SSH from this Cloud\");\n      expect(prompt.includes(\"shared_computer's run_command\")).toBe(tools);\n    }\n  });"
+    },
+    {
+      "before": "    expect(prompt).toContain(\"do not bring OpenMausBot\");",
+      "after": "    expect(prompt).toContain(\"do not bring Limix Bot\");"
+    },
+    {
+      "before": "    expect(SIGN_IN_PROMPT).toContain(\"When you have a saved login for the site, open its login page in your browser and call fill_login: OpenMausBot types the password and any one-time code itself and submits the form\");",
+      "after": "    expect(SIGN_IN_PROMPT).toContain(\"When you have a saved login for the site, open its login page in your browser and call fill_login: Limix Bot types the password and any one-time code itself and submits the form\");"
+    },
+    {
+      "before": "      .toBe(' Secrets in the Vault you may use: \"stripe-key\", \"Notion token\", \"Acme\" (ref only). To use one, call request_credential with its name as the label: OpenMausBot hands it over at once with no card, and you never see the value.');",
+      "after": "      .toBe(' Secrets in the Vault you may use: \"stripe-key\", \"Notion token\", \"Acme\" (ref only). To use one, call request_credential with its name as the label: Limix Bot hands it over at once with no card, and you never see the value.');"
+    },
+    {
+      "before": "      expect(text).toMatch(/^ You run on the user's My Cloud, their always-on OpenMausBot in the cloud, not on their own computer\\./);",
+      "after": "      expect(text).toMatch(/^ You run on the user's My Cloud, their always-on Limix Bot in the cloud, not on their own computer\\./);"
+    },
+    {
+      "before": "    expect(cloudHomePrompt(true)).toContain(\"otherwise ask them to open OpenMausBot on that computer, signed in to MausBot Cloud: it shares that computer with you by itself\");",
+      "after": "    expect(cloudHomePrompt(true)).toContain(\"otherwise ask them to open Limix Bot on that computer, signed in to Limix Bot Cloud: it shares that computer with you by itself\");"
+    },
+    {
+      "before": "    expect(pc).toContain(\"otherwise ask them to open OpenMausBot on that PC, signed in to MausBot Cloud: it shares that PC with you by itself. It is a PC: call it that, never a Mac unless it is one.\");",
+      "after": "    expect(pc).toContain(\"otherwise ask them to open Limix Bot on that PC, signed in to Limix Bot Cloud: it shares that PC with you by itself. It is a PC: call it that, never a Mac unless it is one.\");"
+    },
+    {
+      "before": "      if (text.includes(\"Settings →\")) expect(text).toContain(\"Settings → MausBot Cloud\");",
+      "after": "      if (text.includes(\"Settings →\")) expect(text).toContain(\"Settings → Limix Bot Cloud\");"
+    }
+  ]
+}

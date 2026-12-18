@@ -1,4 +1,5 @@
-import { Code, Copy, Eye, Pencil, Pin, PinOff, RefreshCw, Square, Volume2 } from "lucide-react";
+import { downloadMarkdownTranscript, slugifyTranscriptFilename } from "@/lib/export-transcript";
+import { Code, Copy, Download, Eye, Pencil, Pin, PinOff, RefreshCw, Square, Volume2 } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import type { ConfigStatus, Group, Message, useStore } from "@/state/store";
@@ -75,6 +76,12 @@ export function useBotMessageMenu({
       icon: viewRaw ? <Eye {...ACTION_ICON} /> : <Code {...ACTION_ICON} />,
       label: t(viewRaw ? "chat.showRenderedMarkdown" : "chat.showRawMarkdown"),
       onSelect: onToggleRaw,
+    });
+    if (text.trim()) items.push({
+      key: "download-markdown",
+      icon: <Download {...ACTION_ICON} />,
+      label: t("chat.downloadReply"),
+      onSelect: () => downloadMarkdownTranscript(slugifyTranscriptFilename("reply-" + messageId), text),
     });
   }
   if (onRegenerate) items.push({ key: "regenerate", icon: <RefreshCw {...ACTION_ICON} />, label: t("chat.regenerate"), onSelect: onRegenerate });

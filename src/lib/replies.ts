@@ -1,6 +1,6 @@
 import type { Message } from "@/state/store";
 import { t } from "./i18n";
-import { peerLine } from "./peer-message";
+import { peerLine } from "./peer-display";
 import { citationPreviewText } from "./citations";
 
 export function replySnippet(text: string, limit = 160): string {

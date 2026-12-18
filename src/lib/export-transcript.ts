@@ -1,6 +1,7 @@
 import type { Message } from "@/state/store";
 import { splitTranscriptAttachments } from "./composer-attachments";
 import { copyText } from "./copy-text";
+import { peerLine } from "./peer-display";
 
 export interface ExportTranscriptOptions {
   title: string;
@@ -72,12 +73,13 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
 
   for (const message of messages) {
     const isUser = message.role === "user";
-    const author = isUser ? "User" : message.from?.name || botName || "Assistant";
+    const peer = message.peerAsk ? peerLine(message) : null;
+    const author = peer ? peer.name : isUser ? "User" : message.from?.name || botName || "Assistant";
     const time = formatMessageTime(message.at);
 
     const messageLines: string[] = [];
 
-    const userContent = isUser ? splitTranscriptAttachments(message.text ?? "", false, false) : null;
+    const userContent = isUser ? splitTranscriptAttachments(peer?.body ?? message.text ?? "", false, false) : null;
     const text = userContent?.display ?? message.text;
     if (text?.trim()) {
       messageLines.push(text);
