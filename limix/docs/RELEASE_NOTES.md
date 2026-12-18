@@ -1,3 +1,13 @@
+Limix Bot 0.3.178
+
+## Tiếng Việt
+
+- Sửa nút Dừng để lượt Codex kết thúc ngay sau khi tiến trình đã dừng, giải phóng trạng thái bận và cho phép chạy lượt tiếp theo.
+
+## English
+
+- Fixed Stop so a Codex turn settles immediately after its process stops, clears the busy state, and allows the next turn to run.
+
 Limix Bot 0.3.177
 
 ## Tiếng Việt

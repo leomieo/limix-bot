@@ -93,6 +93,7 @@ it("ends a stopped turn with one quiet stop, keeps what it said, and a second St
       .then(async () => (await messages(partial.threadId)).find((message) => message.kind === "digest"));
     expect(JSON.stringify(digest.digest)).toContain("half an answer, then silence");
     const after = await messages(partial.threadId);
+    expect(after.find((message) => message.role === "user")).toMatchObject({ requestCancelled: true, requestPending: false });
     expect(after.filter((message) => message.tool?.name === PERSON_STOPPED_TURN_NAME)).toHaveLength(1);
     expect(after.some((message) => message.kind === "text" && message.text === "half an answer, then silence")).toBe(true);
   } finally {

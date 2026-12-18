@@ -3401,6 +3401,8 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       stopReason: "interrupted",
     });
     expect(recorder.events.some((e) => e.type === "runtime.error")).toBe(false);
+    await expect(instance.adapter.sendTurn({ threadId: "t-codex-stop-wedged", text: "two" })).resolves.toBeDefined();
+    await instance.adapter.interruptTurn("t-codex-stop-wedged");
   }, 20_000);
 
   it.each([false, true])("keeps ownership after an uncertain stop even when root close arrives (before failure: %s)", async (closeFirst) => {

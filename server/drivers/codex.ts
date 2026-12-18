@@ -797,7 +797,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // Sign-out must wait until the child holding its token has exited.
         }
         const stopped = await terminate();
-        if (stopped) completeStoppedTurn?.();
+        if (stopped) {
+          completeStoppedTurn?.();
+          if (!state.settled) await settle(false, "interrupted");
+        }
         return stopped;
       };
 
