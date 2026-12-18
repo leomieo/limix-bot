@@ -1,3 +1,21 @@
+Limix Bot 0.3.179
+
+## Tiếng Việt
+
+- Nút Dừng xóa trạng thái chờ của lượt đã hủy. Thông báo thử lại tự động hiển thị bằng tiếng Việt.
+- Bot trên Cloud cá nhân có đủ quyền được hướng dẫn kiểm tra kết nối dự án có sẵn trước khi báo lỗi truy cập.
+- Thêm lệnh /swarm, giữ /burst và cho phép tải từng câu trả lời dưới dạng Markdown.
+- Cải thiện gửi lại khi đổi mạng, lưu bản nháp, nhập địa chỉ Ollama và hiển thị hạn mức theo giờ địa phương.
+- Hỗ trợ mã gọi công cụ dài, cải thiện kiểm tra địa chỉ mạng và hủy chờ công cụ MCP.
+
+## English
+
+- Stop clears the cancelled turn's pending state. Automatic retries now have a localized message.
+- Full-access bots in personal Cloud chats are guided to verify existing project connections before reporting access failures.
+- Use /swarm or /burst for parallel tasks and download individual replies as Markdown.
+- Improved message recovery across network changes, draft saving, Ollama input and local usage reset times.
+- Added support for longer tool call IDs and improved address checks and cancellation while waiting for MCP tools.
+
 Limix Bot 0.3.178
 
 ## Tiếng Việt
