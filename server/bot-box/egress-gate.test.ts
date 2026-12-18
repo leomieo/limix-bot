@@ -5,7 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { BOX_EGRESS_RULES, boxRefusal, openBoxEgressGate, type BoxEgressGate } from "./egress-gate.ts";
+import { BOX_EGRESS_RULES, boxRefusal, openBoxEgressGate, parseConnectTarget, type BoxEgressGate } from "./egress-gate.ts";
+
+it("checks CONNECT targets with the same address syntax as HTTP", () => {
+  expect(parseConnectTarget("10.10.010.5:443")).toEqual({ host: "10.10.8.5", port: 443 });
+  expect(parseConnectTarget("[::1]:443")).toEqual({ host: "::1", port: 443 });
+  expect(parseConnectTarget("Example.ORG:443")?.host).toBe("example.org");
+  for (const host of ["a/b", "a@b", "a%20b", "a#b", "a?b", "a b"]) {
+    expect(parseConnectTarget(host + ":443")).toBeNull();
+  }
+});
 
 const PUBLIC = { address: "203.0.113.7", family: 4 };
 

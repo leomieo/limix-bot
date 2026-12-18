@@ -16,13 +16,14 @@ describe("Plan usage presentation", () => {
       fetchedAt: "2026-10-02T09:00:00Z",
       providers: [{
         id: "fixture", name: "Fixture provider", driver: "claude", plan: "Pro", ok: true, error: null,
-        fiveHour: { available: true, remainingPercent: 68, usedPercent: 32, resetsAt: null },
+        fiveHour: { available: true, remainingPercent: 68, usedPercent: null, resetsAt: "2099-01-01T01:00:00Z" },
         weekly: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null }, extra: [],
         models: [{ name: "Sonnet", windows: [{ label: "Weekly", remainingPercent: 30, usedPercent: 70, resetsAt: null }] }],
       }],
     };
     const html = renderToStaticMarkup(createElement(PlanUsage));
-    expect(html).toContain("68% left");
+    expect(html).toContain("32% used · 68% left");
+    expect(html).toContain(new Date("2099-01-01T01:00:00Z").toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }));
     expect(html).toContain("70% used");
     expect(html).toContain("Not reported by this plan");
     expect(html).not.toContain("100% left");

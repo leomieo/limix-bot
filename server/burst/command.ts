@@ -1,5 +1,5 @@
 // `/burst <task>`: like /setup, a rewrite of this turn's text only; the transcript keeps what the person typed.
-const BURST_COMMAND = /^\/burst(?:\s+|$)([\s\S]*)$/i;
+const BURST_COMMAND = /^\/(?:swarm|burst)(?:\s+|$)([\s\S]*)$/i;
 
 export function parseBurstCommand(text: string): { request: string } | null {
   const match = BURST_COMMAND.exec(text.trim());

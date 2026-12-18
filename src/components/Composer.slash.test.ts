@@ -40,6 +40,7 @@ describe("the / menu in the composer", () => {
   let container: HTMLDivElement;
 
   beforeEach(() => {
+    vi.stubGlobal("fetch", async () => Response.json({}));
     api.mockClear();
     dispatch.mockClear();
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -71,7 +72,7 @@ describe("the / menu in the composer", () => {
 
   it("offers the built-in commands and skills at the start of a message", () => {
     fill("/");
-    expect(labels()).toEqual(["/goal", "/learn", "/setup", "/burst", "/context", "/compact", "/standup"]);
+    expect(labels()).toEqual(["/goal", "/learn", "/setup", "/swarm", "/context", "/compact", "/standup"]);
   });
 
   it("shows context usage locally without sending a message", () => {

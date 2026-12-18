@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/state/store";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Card, SIMPLE_CARD } from "./SettingsPrimitives";
 import { UsageSummaryCard } from "./CloudUsageMeter";
@@ -50,7 +50,7 @@ function formatResetDistance(resetsAt: string | null, now: number): string | nul
   const at = Date.parse(resetsAt);
   if (!Number.isFinite(at) || at <= now) return null;
   const minutes = Math.floor((at - now) / 60_000);
-  if (minutes < 1) return "less than a minute";
+  if (minutes < 1) return t("planUsage.underMinute");
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   const mins = minutes % 60;
@@ -109,29 +109,34 @@ function WindowRow({
   label,
   window,
   now,
-  usedHeadline = false,
   detail,
 }: {
   label: string;
   window: PlanWindow;
   now: number;
-  usedHeadline?: boolean;
   detail?: string;
 }) {
   const when = window.available ? formatResetDistance(window.resetsAt, now) : null;
-  const used = window.usedPercent ?? 0;
-  const headline = usedHeadline
-    ? window.usedPercent == null ? null : t("planUsage.used", { used: Math.round(window.usedPercent) })
-    : window.remainingPercent == null ? null : t("planUsage.left", { remaining: Math.round(window.remainingPercent) });
+  const { usedPercent, remainingPercent } = window;
+  const value = usedPercent != null && Number.isFinite(usedPercent) ? usedPercent
+    : remainingPercent != null && Number.isFinite(remainingPercent) ? 100 - remainingPercent : null;
+  const used = value === null ? null : Math.min(100, Math.max(0, value));
+  const rounded = used === null ? undefined : Math.round(used);
+  const headline = rounded === undefined ? undefined
+    : `${t("planUsage.used", { used: rounded })} · ${t("planUsage.left", { remaining: 100 - rounded })}`;
   return (
     <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
       <div className="text-[12px] text-ink-secondary">{label}</div>
-      {window.available && headline ? (
+      {window.available && used !== null && headline ? (
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink">
             <span className="tabular-nums">{headline}</span>
             {detail && <span data-plan-spend className="text-[12px] tabular-nums text-ink-secondary">{detail}</span>}
-            {when && <span className="text-[12px] text-ink-secondary">{t("planUsage.resetsIn", { when })}</span>}
+            {when && window.resetsAt && <span className="text-[12px] text-ink-secondary">
+              {t("planUsage.resetsIn", { when })} · <time dateTime={window.resetsAt}>
+                {new Date(window.resetsAt).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" })}
+              </time>
+            </span>}
           </div>
           <div
             className="mt-1 h-1.5 overflow-hidden rounded-full bg-inset"
@@ -139,9 +144,10 @@ function WindowRow({
             aria-label={label}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(Math.min(100, Math.max(0, used)))}
+            aria-valuenow={rounded}
+            aria-valuetext={headline}
           >
-            <div className={cn("h-full rounded-full", usageTone(used))} style={{ width: `${Math.min(100, Math.max(0, used))}%` }} />
+            <div className={cn("h-full rounded-full", usageTone(used))} style={{ width: `${used}%` }} />
           </div>
         </div>
       ) : (
@@ -272,7 +278,6 @@ export function PlanUsage() {
                       key={`${extra.label}-${index}`}
                       label={windowLabel(extra.label)}
                       now={now}
-                      usedHeadline={Boolean(extra.spend)}
                       detail={extra.spend ? formatPlanSpend(extra.spend) : undefined}
                       window={{
                         available: true,
@@ -293,7 +298,6 @@ export function PlanUsage() {
                               key={`${model.name}-${entry.label}-${index}`}
                               label={windowLabel(entry.label)}
                               now={now}
-                              usedHeadline
                               window={{
                                 available: true,
                                 remainingPercent: entry.remainingPercent,

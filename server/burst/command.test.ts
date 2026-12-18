@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { expandBurstTurnText, parseBurstCommand } from "./command.ts";
 
 describe("/burst", () => {
+  it("routes /swarm through the same proposal as /burst", () => {
+    expect(expandBurstTurnText("/SWARM kiểm tra")).toBe(expandBurstTurnText("/burst kiểm tra"));
+    expect(parseBurstCommand("/swarming")).toBeNull();
+  });
   it("reads a request", () => {
     expect(parseBurstCommand("/burst research these 20 companies")).toEqual({ request: "research these 20 companies" });
     expect(parseBurstCommand("  /BURST\nline one\nline two ")).toEqual({ request: "line one\nline two" });

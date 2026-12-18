@@ -256,6 +256,18 @@ function connectionLost(error: unknown): boolean {
   return !(error instanceof McpRpcError);
 }
 
+function waitForApp<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new McpHttpError("network", "aborted"));
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    void pending.then(
+      (value) => { signal.removeEventListener("abort", abort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", abort); reject(error); },
+    );
+  });
+}
+
 export class AppConnections {
   private readonly slots = new Map<string, Slot>();
   private readonly idleMs: number;
@@ -333,9 +345,10 @@ export class AppConnections {
     }
   }
 
-  tools(name: string, server: McpServerSpec, signal: AbortSignal, extension = true): Promise<Json[]> {
+  async tools(name: string, server: McpServerSpec, signal: AbortSignal, extension = true): Promise<Json[]> {
+    if (signal.aborted) throw new McpHttpError("network", "aborted");
     const slot = this.slot(name, server, extension);
-    if (slot.tools && this.now() - slot.tools.at < APP_TOOLS_CACHE_MS) return slot.tools.list;
+    if (slot.tools && this.now() - slot.tools.at < APP_TOOLS_CACHE_MS) return waitForApp(slot.tools.list, signal);
     const list = (async () => {
       const tools: Json[] = [];
       const cursors = new Set<string>();
@@ -355,7 +368,7 @@ export class AppConnections {
     })();
     slot.tools = { at: this.now(), list };
     void list.catch(() => { if (slot.tools?.list === list) delete slot.tools; });
-    return list;
+    return waitForApp(list, signal);
   }
 
   async serverInfo(name: string, server: McpServerSpec): Promise<Json | undefined> {

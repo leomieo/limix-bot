@@ -36,12 +36,20 @@ export const boxRefusal = (target: { host: string; port: number }, addresses: re
 
 const HOP_BY_HOP = new Set(["proxy-connection", "proxy-authorization", "connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade"]);
 
-function parseConnectTarget(raw: string | undefined): { host: string; port: number } | null {
+export function parseConnectTarget(raw: string | undefined): { host: string; port: number } | null {
   if (!raw) return null;
   const match = /^\[([^\]]+)\]:(\d{1,5})$/.exec(raw) ?? /^([^:]+):(\d{1,5})$/.exec(raw);
   if (!match) return null;
   const port = Number(match[2]);
-  return port >= 1 && port <= 65_535 ? { host: match[1]!, port } : null;
+  const host = match[1]!;
+  if (port < 1 || port > 65_535 || /[\s/?#@\\%]/.test(host)) return null;
+  try {
+    const authority = host.includes(":") ? `[${host}]` : host;
+    const normalized = new URL(`http://${authority}/`).hostname.replace(/^\[|\]$/g, "");
+    return normalized ? { host: normalized, port } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function openBoxEgressGate(options: EgressGateOptions): Promise<BoxEgressGate> {

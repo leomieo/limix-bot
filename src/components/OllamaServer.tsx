@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Plus, RotateCw } from "lucide-react";
 import { api, useStore, type InstanceInfo } from "@/state/store";
+import { imeComposing } from "@/lib/send-key";
 import { t } from "@/lib/i18n";
 import { keySaved } from "@/lib/product-events";
 import { addedServers } from "@/lib/openai-compat-endpoints";
@@ -83,7 +84,7 @@ export function OllamaServer({ visible }: { visible: boolean }) {
           type="url"
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          onKeyDown={(event) => { if (event.key === "Enter") check(address.trim()); }}
+          onKeyDown={(event) => { if (event.key === "Enter" && !imeComposing(event.nativeEvent)) check(address.trim()); }}
           placeholder="http://127.0.0.1:11434"
           aria-label={t("ollama.address")}
           spellCheck={false}

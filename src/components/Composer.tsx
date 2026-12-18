@@ -20,6 +20,7 @@ import {
   changeDraftAttachmentPending,
   forgetFailedComposerSend,
   markDraftEdited,
+  saveDrafts,
   prependComposerDraft,
   recoverFailedComposerSend,
   rememberFailedComposerSend,
@@ -333,7 +334,7 @@ export function Composer({
       id: "setup",
       label: "/setup",
       description: t("composer.command.setupDesc"),
-    }, { kind: "command", id: "burst", label: "/burst", description: t("composer.command.burstDesc") });
+    }, { kind: "command", id: "swarm", label: "/swarm", description: t("composer.command.burstDesc") });
     if (builtIns && !group && bot && threadId) available.push(
       { kind: "command", id: "context", label: "/context", description: t("composer.command.contextDesc") },
       { kind: "command", id: "compact", label: "/compact", description: t("composer.command.compactDesc") },
@@ -630,6 +631,7 @@ export function Composer({
       directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");
     }
     setText("");
+    saveDrafts();
     setAttachments([]); picks.clear();
     onConsumeReply?.();
     setChannelMode("chat");
