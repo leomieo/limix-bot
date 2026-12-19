@@ -1170,9 +1170,19 @@ describe("opening a view while the bot holds the browser", () => {
     expect(execute.mock.calls[0]?.[2]).toMatchObject({ timeout: 10_000, killSignal: "SIGKILL" });
   });
 
+  it("preserves tabs after a single slow status read", async () => {
+    vi.mocked(runtime.working).mockReturnValue(false);
+    execute.mockRejectedValueOnce(busy()).mockResolvedValue(output(ready));
+    const { res, opening } = start();
+    await opening;
+    expect(res.events("ready")).toHaveLength(1);
+    expect(res.events("error")).toHaveLength(0);
+    expect(nativeClose).not.toHaveBeenCalled();
+  });
+
   it("resets an engine that stops answering while nothing works in it, says so, and reconnects to a fresh session (#3728)", async () => {
     vi.mocked(runtime.working).mockReturnValue(false);
-    execute.mockRejectedValueOnce(busy());
+    execute.mockRejectedValueOnce(busy()).mockRejectedValueOnce(busy());
     const { res, opening } = start();
     await opening;
     expect(res.events("waiting")).toHaveLength(0);
@@ -1188,7 +1198,7 @@ describe("opening a view while the bot holds the browser", () => {
 
   it("carries the restart error code and original English over an isolated HTTP event stream", async () => {
     vi.mocked(runtime.working).mockReturnValue(false);
-    execute.mockRejectedValueOnce(busy());
+    execute.mockRejectedValueOnce(busy()).mockRejectedValueOnce(busy());
     const server = createServer((_req, res) => {
       void live.open({ botId: "bot-a", session: "profile-a", owner: "admin-a", isCurrent: () => true, res,
         spec: { command: "/engine", env: { AGENT_BROWSER_SESSION: "profile-a" } } })

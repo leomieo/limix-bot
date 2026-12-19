@@ -24,11 +24,12 @@ export interface BrowserNav {
 
 const button = "rounded-md p-1.5 text-ink-secondary hover:bg-inset hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
-export type PillState = "connecting" | "watching" | "bot" | "yours" | "held" | "elsewhere" | "taking" | "waiting";
+export type PillState = "connecting" | "watching" | "bot" | "yours" | "held" | "elsewhere" | "taking" | "waiting" | "releasing";
 
 /** What the pill says: who has the browser now, from this viewer's side. */
 export function controlPill(connected: boolean, control: PreviewStreamControl | null, takeStatus: BrowserTakeStatus): PillState {
   if (!connected || !control) return "connecting";
+  if (takeStatus === "releasing") return "releasing";
   if (takeStatus === "pending") return "taking";
   if (takeStatus === "slow") return "waiting";
   if (control.controller === "you") return "yours";
@@ -45,6 +46,7 @@ const PILL_TEXT: Record<PillState, (bot: string) => string> = {
   yours: () => t("vm.workspace.youHaveControl"),
   held: (bot) => t("browser.control.held", { name: bot }),
   elsewhere: () => t("browser.control.elsewhere"),
+  releasing: () => t("browser.control.releasing"),
   taking: () => t("browser.control.taking"),
   waiting: (bot) => t("browser.control.waiting", { name: bot }),
 };
@@ -77,6 +79,7 @@ export const ChromeRow = forwardRef<HTMLInputElement, {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const pill = controlPill(connected, control, takeStatus);
+  const busy = pill === "taking" || pill === "waiting" || pill === "connecting" || pill === "releasing";
   const yours = pill === "yours";
   // Whenever the person holds the browser, from this view or another, the pill hands it back.
   const handsBack = yours || pill === "held";
@@ -96,16 +99,17 @@ export const ChromeRow = forwardRef<HTMLInputElement, {
         </div>
         <button
           type="button"
-          aria-pressed={handsBack}
-          aria-label={`${PILL_TEXT[pill](botName)}. ${t(handsBack ? "browser.control.handBack" : "browser.control.take")}`}
+          aria-busy={busy}
+          aria-pressed={handsBack || pill === "releasing"}
+          aria-label={busy ? PILL_TEXT[pill](botName) : `${PILL_TEXT[pill](botName)}. ${t(handsBack ? "browser.control.handBack" : "browser.control.take")}`}
           aria-description={yours ? props.hint : undefined}
-          title={yours && props.hint ? props.hint : t(handsBack ? "browser.control.handBack" : "browser.control.take")}
-          disabled={!connected || pill === "elsewhere" || pill === "connecting" || pill === "taking" || pill === "waiting"}
+          title={busy ? PILL_TEXT[pill](botName) : yours && props.hint ? props.hint : t(handsBack ? "browser.control.handBack" : "browser.control.take")}
+          disabled={busy || pill === "elsewhere" || !control?.canOperate}
           onClick={handsBack ? props.onHandBack : props.onTake}
-          className={`flex max-w-56 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] disabled:cursor-default ${handsBack ? "border-accent-border bg-accent/15 text-accent-text" : "border-hairline text-ink-secondary hover:bg-inset hover:text-ink"}`}
+          className={`flex min-h-9 max-w-60 shrink-0 touch-manipulation cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] disabled:cursor-default ${handsBack ? "border-accent-border bg-accent/15 text-accent-text" : "border-hairline text-ink-secondary hover:bg-inset hover:text-ink"}`}
           data-pill={pill}
         >
-          {pill === "taking" || pill === "waiting" || pill === "connecting" ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : <Hand size={12} className="shrink-0" aria-hidden="true" />}
+          {busy ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : <Hand size={12} className="shrink-0" aria-hidden="true" />}
           <span className="truncate">{PILL_TEXT[pill](botName)}</span>
           {pill === "bot" || pill === "watching" ? <span className="shrink-0 text-ink">· {t("browser.control.take")}</span> : handsBack ? <span className="shrink-0">· {t("browser.control.handBack")}</span> : null}
         </button>

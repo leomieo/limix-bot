@@ -420,6 +420,31 @@ describe("holding the browser on purpose", () => {
     expect(h.transport.release).toHaveBeenCalledOnce();
   });
 
+  it("explicitly hands back even if the window missed a pointer release", async () => {
+    const h = harness();
+    h.control.keep(true);
+    h.interact(press);
+    await settle();
+    h.control.handBack();
+    h.control.handBack();
+    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("releasing");
+    await settle();
+    expect(h.transport.release).toHaveBeenCalledOnce();
+    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("");
+  });
+
+  it("reports a failed release and allows another attempt", async () => {
+    const h = harness();
+    h.server.owned = true;
+    h.transport.release.mockRejectedValueOnce(new Error("offline"));
+    h.control.handBack();
+    await settle();
+    expect(h.options.onError).toHaveBeenLastCalledWith("offline");
+    h.control.handBack();
+    await settle();
+    expect(h.transport.release).toHaveBeenCalledTimes(2);
+  });
+
   it("hands back at once on an explicit hand back, even while kept", async () => {
     vi.useFakeTimers();
     const h = harness();
@@ -513,6 +538,10 @@ describe("the v2 stream as a control transport", () => {
     const failed = expect(taking).rejects.toThrow("Could not take control");
     vi.advanceTimersByTime(20_000);
     await failed;
+  });
+
+  it("reports a release that never reached the socket", async () => {
+    await expect(stream(control("you"), false).transport.release()).rejects.toThrow("not connected");
   });
 
   it("sends input at once and lets go with a release", async () => {

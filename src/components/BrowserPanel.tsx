@@ -10,7 +10,7 @@ import { ExtensionsMenu, extensionsOf, type BrowserExtension } from "./browser/E
 import { MoreMenu } from "./browser/MoreMenu";
 import { PasskeyNotice } from "./browser/PasskeyNotice";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "./browser/StreamSurface";
-import { createBrowserControl, streamTransport, type BrowserControl, type BrowserTakeStatus } from "@/lib/browser-control";
+import { confirmedTransport, createBrowserControl, streamTransport, type BrowserControl, type BrowserTakeStatus } from "@/lib/browser-control";
 import { resolveAddressBarInput } from "@/lib/browser-address";
 import { closeBrowserPictureInPicture, openBrowserPictureInPicture, supportsBrowserPictureInPicture, useBrowserPictureInPicture } from "@/lib/browser-pip";
 import { browserStreamAccess, createPreviewStreamClient, type PreviewStreamClient, type PreviewStreamControl, type PreviewStreamInput, type PreviewViewportSetting } from "@/lib/browser-stream-client";
@@ -52,6 +52,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const [extensions, setExtensions] = useState<BrowserExtension[] | null>(null);
   const [takeStatus, setTakeStatus] = useState<BrowserTakeStatus>("");
   const [error, setError] = useState("");
+  const [slowOpen, setSlowOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [gone, setGone] = useState(false);
   const [asleep, setAsleep] = useState<"" | "asleep" | "waking">("");
@@ -110,6 +111,14 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     pageNow.current = null;
   }, [bot.id, bot.browserProfile, scopedThread, attempt, stream]);
 
+  const awaitingControl = !connected || !control;
+  useEffect(() => {
+    setSlowOpen(false);
+    if (!awaitingControl) return;
+    const timer = setTimeout(() => setSlowOpen(true), 5_000);
+    return () => clearTimeout(timer);
+  }, [awaitingControl, attempt, bot.id]);
+
   const connect = useCallback<SurfaceConnect>((target, events) => {
     const scope: Record<string, string> = scopedThread ? { threadId: scopedThread } : {};
     if (stream) return createPreviewStreamClient({ access: browserStreamAccess(bot.id, window.location, scope), ...target }, events);
@@ -131,14 +140,18 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     browserControl.current?.close();
     browserControl.current = null;
     if (!client) return;
+    const feed = {
+      current: () => controlRef.current,
+      watch: (listener: (value: PreviewStreamControl | null) => void) => {
+        controlListeners.current.add(listener);
+        return () => { controlListeners.current.delete(listener); };
+      },
+    };
     const transport = "transport" in client
       ? (client as LiveStreamClient).transport
-      : streamTransport(client, {
-        current: () => controlRef.current,
-        watch: (listener) => { controlListeners.current.add(listener); return () => { controlListeners.current.delete(listener); }; },
-      }, BROWSER_HELD_ELSEWHERE);
+      : streamTransport(client, feed, BROWSER_HELD_ELSEWHERE);
     const created = createBrowserControl({
-      transport,
+      transport: confirmedTransport(transport, feed, reconnect),
       owned: () => controlRef.current?.controller === "you",
       mine: () => controlRef.current?.owned === true,
       onTakeStatus: setTakeStatus,
@@ -147,17 +160,23 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     });
     created.keep(keepNow.current);
     browserControl.current = created;
-  }, []);
+  }, [reconnect]);
 
   const onControl = useCallback((next: PreviewStreamControl | null) => {
     const previous = controlRef.current;
     controlRef.current = next;
     setControl(next);
     if (previous?.controller === "you" && next?.controller !== "you") setKept(false);
-    if (next === null) setTakeStatus("");
+    if (next === null) {
+      setTakeStatus("");
+      browserControl.current?.close();
+      browserControl.current = null;
+    } else if (!browserControl.current && clientRef.current) {
+      onClient(clientRef.current);
+    }
     for (const listener of controlListeners.current) listener(next);
     browserControl.current?.observe();
-  }, []);
+  }, [onClient]);
 
   const onMessage = useCallback((message: Readonly<Record<string, unknown>>) => {
     if (message.type === "tabs") {
@@ -191,6 +210,11 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   }, []);
 
   useEffect(() => { browserControl.current?.keep(kept || signInOpen); }, [kept, signInOpen]);
+  useEffect(() => {
+    if (takeStatus !== "releasing") return;
+    const timer = setTimeout(reconnect, 10_000);
+    return () => clearTimeout(timer);
+  }, [takeStatus, reconnect]);
   const takeControl = () => { setKept(true); browserControl.current?.keep(true); browserControl.current?.takeControl(); };
   const handBack = () => { setKept(false); browserControl.current?.handBack(); };
   const openSignInPage = () => {
@@ -270,7 +294,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   };
 
   const heldElsewhere = control?.controller === "another-viewer";
-  const commandsReady = connected && !heldElsewhere;
+  const commandsReady = connected && !heldElsewhere && takeStatus !== "releasing";
   const you = control?.controller === "you";
   // A page nobody can see keeps the stream off. A viewer holding the browser keeps it: their hold pauses the bot, so
   // closing the view to save frames would hand the browser over while nobody watches.
@@ -353,19 +377,19 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
           onLeave={() => address.current?.focus()}
         />
       ) : null}
-      {asleep || heldElsewhere || gone || !connected || starting ? (
+      {asleep || heldElsewhere || gone || !connected || starting || (slowOpen && !control) ? (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-card/95 p-6 text-center text-[13px] text-ink-secondary">
           {asleep ? <Moon size={24} /> : heldElsewhere ? <Hand size={24} /> : gone ? <Globe size={24} /> : <Loader2 size={24} className="animate-spin" />}
           <span>{asleep ? t("browser.panel.asleep") : heldElsewhere ? BROWSER_HELD_ELSEWHERE : gone ? t("browser.panel.disconnected") : !starting ? t("browser.panel.opening") : stream ? t("browser.panel.starting") : t("browser.live.botBusy", { name: bot.name })}</span>
           {asleep ? <button type="button" disabled={asleep === "waking"} className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] text-ink hover:bg-inset disabled:opacity-60" onClick={wake}>{t(asleep === "waking" ? "browser.panel.waking" : "browser.panel.wake")}</button>
-            : gone ? <button type="button" className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] text-ink hover:bg-inset" onClick={reconnect}>{t("browser.panel.reconnect")}</button> : null}
+            : gone || (slowOpen && !heldElsewhere) ? <button type="button" className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] text-ink hover:bg-inset" onClick={reconnect}>{t("browser.panel.reconnect")}</button> : null}
         </div>
       ) : null}
     </div>
     <dialog ref={profilesDialog} onClose={() => setShowProfiles(false)} className="m-auto w-[min(420px,calc(100%-32px))] max-h-[80vh] overflow-auto rounded-2xl border border-hairline/50 bg-card p-5 text-ink shadow-2xl backdrop:bg-black/40">
       <div className="mb-4 flex items-center justify-between"><h2 className="text-[15px] font-medium">{t("browser.panel.profiles")}</h2><button className={button} aria-label={t("browser.panel.closeProfiles")} onClick={() => setShowProfiles(false)}><X size={16} /></button></div>
       {(heldElsewhere || (you && takeStatus !== "")) && <p className="mb-3 text-[12px] text-ink-secondary">{t(heldElsewhere ? "browser.profiles.heldElsewhere" : "browser.profiles.busy")}</p>}
-      <BrowserProfilesManager bot={bot} disabled={heldElsewhere || takeStatus === "pending" || takeStatus === "slow"} onProfileChanged={() => { setShowProfiles(false); reconnect(); }} />
+      <BrowserProfilesManager bot={bot} disabled={heldElsewhere || takeStatus === "pending" || takeStatus === "slow" || takeStatus === "releasing"} onProfileChanged={() => { setShowProfiles(false); reconnect(); }} />
     </dialog>
     {/* Security: a password or code typed here goes only to the page's focused field; it is never held in state, logged or shown. */}
     <dialog ref={typingDialog} onClose={() => { const field = typingDialog.current?.querySelector("input"); if (field) field.value = ""; setShowTyping(false); }} className="m-auto w-[min(420px,calc(100%-32px))] rounded-2xl border border-hairline/50 bg-card p-5 text-ink shadow-2xl backdrop:bg-black/40">

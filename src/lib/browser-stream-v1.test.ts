@@ -406,6 +406,19 @@ describe("a v1 live view whose stream dropped", () => {
     client.stop();
   });
 
+  it("reconnects a silent opening without interrupting an engine that reports progress", () => {
+    const { client } = open();
+    const source = latest();
+    vi.advanceTimersByTime(20_000);
+    source.emit("waiting", { reason: "busy" });
+    vi.advanceTimersByTime(20_000);
+    expect(source.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(11_000);
+    expect(source.close).toHaveBeenCalledOnce();
+    expect(latest()).not.toBe(source);
+    client.stop();
+  });
+
   it("treats a stream that went silent as dropped", () => {
     const { client, handlers } = open();
     const source = latest();

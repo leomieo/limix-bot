@@ -1,7 +1,7 @@
 import type { PreviewStreamClient, PreviewStreamControl, PreviewStreamInput } from "./browser-stream-client";
 import { t } from "./i18n";
 
-export type BrowserTakeStatus = "" | "pending" | "slow" | "stale";
+export type BrowserTakeStatus = "" | "pending" | "slow" | "stale" | "releasing";
 
 /** How a viewer's input reaches the browser: v2 sends at once, v1 one request at a time. */
 export interface ControlTransport {
@@ -69,7 +69,7 @@ export function createBrowserControl(options: {
   let closed = false;
   let pinned = false;
   let kept = false;
-  let soon = false;
+  let explicitRelease = false;
   let ownedBefore = false;
   let activity = 0;
   let chain: Promise<unknown> = Promise.resolve();
@@ -83,17 +83,34 @@ export function createBrowserControl(options: {
     if (isPress(input) && heldUntilReleased(input)) held.add(inputId(input));
     else if (isRelease(input)) held.delete(inputId(input));
   };
-  const quiet = () => !closed && !pinned && (soon || !kept) && !flushing && !held.size
+  const quiet = () => !closed && !pinned && !kept && !flushing && !held.size
     && (state === "held" || (state === "bot" && options.owned()));
   const arm = () => {
     clearTimeout(idle);
-    idle = closed ? undefined : setTimeout(() => { idle = undefined; void idleHandBack(); }, soon ? 0 : BROWSER_HAND_BACK_MS);
+    idle = closed ? undefined : setTimeout(() => { idle = undefined; void idleHandBack(); }, BROWSER_HAND_BACK_MS);
   };
-  const release = () => {
+  const release = (explicit = false) => {
+    clearTimeout(idle);
+    idle = undefined;
     state = "releasing";
-    if (status === "stale") report("");
-    chain = chain.then(() => closed ? undefined : transport.release()).catch(() => {})
-      .then(() => { if (state === "releasing") state = "bot"; });
+    explicitRelease = explicit;
+    if (explicit) {
+      options.onError("");
+      report("releasing");
+      held.clear();
+      dropped.clear();
+    } else if (status === "stale") report("");
+    chain = chain.then(async () => {
+      if (closed) return;
+      if (explicit) await transport.drain();
+      if (!closed) await transport.release();
+    }).catch((cause: unknown) => {
+      if (!closed) options.onError(cause instanceof Error ? cause.message : t("browser.control.releaseFailed"));
+    }).finally(() => {
+      explicitRelease = false;
+      if (state === "releasing") state = "bot";
+      if (!closed && status === "releasing") report("");
+    });
   };
   const idleHandBack = async () => {
     if (!quiet()) return;
@@ -133,6 +150,7 @@ export function createBrowserControl(options: {
       });
       clearTimeout(notice);
       if (closed) return;
+      if (explicitRelease) { buffer = []; return; }
       if (grant) {
         state = "held";
         report(grant.reply?.waited === true && dropStale() ? "stale" : "");
@@ -144,7 +162,7 @@ export function createBrowserControl(options: {
 
   return {
     interact(input: PreviewStreamInput) {
-      if (closed) return;
+      if (closed || explicitRelease) return;
       const id = inputId(input);
       if (isRelease(input) && dropped.delete(id)) return;
       if (isPress(input)) dropped.delete(id);
@@ -155,7 +173,6 @@ export function createBrowserControl(options: {
       }
       if (COMMANDS.has(input.type) && waiting && buffer.some((queued) => COMMANDS.has(queued.type))) return;
       if (startsInteraction(input)) {
-        soon = false;
         if (status === "stale") report("");
       }
       track(input);
@@ -178,8 +195,7 @@ export function createBrowserControl(options: {
       if (idle === undefined && owned) arm();
     },
     takeControl() {
-      if (closed || state === "held" || state === "taking" || flushing) return;
-      soon = false;
+      if (closed || explicitRelease || state === "held" || state === "taking" || flushing) return;
       take();
     },
     keep(on: boolean) {
@@ -188,11 +204,9 @@ export function createBrowserControl(options: {
       if (!on) arm();
     },
     handBack() {
-      if (closed) return;
-      // Their hold is used from another view of theirs: this one has nothing of its own to send first.
-      if (state === "bot" && !options.owned() && options.mine?.()) { release(); return; }
-      soon = true;
-      arm();
+      if (closed || state === "releasing") return;
+      if (state === "bot" && !options.owned() && !options.mine?.()) return;
+      release(true);
     },
     hold(on: boolean) {
       if (closed || pinned === on) return;
@@ -210,15 +224,51 @@ export function createBrowserControl(options: {
 
 export type BrowserControl = ReturnType<typeof createBrowserControl>;
 
-/**
- * The v2 stream as a control transport: input goes out at once, and a take resolves when the server says this viewer
- * controls the browser, which happens only once any running bot work has drained.
- */
-export function streamTransport(client: PreviewStreamClient, control: {
+interface ControlFeed {
   current(): PreviewStreamControl | null;
   /** Calls `listener` with every control message until the returned function is called. */
   watch(listener: (control: PreviewStreamControl | null) => void): () => void;
-}, heldElsewhere: string): ControlTransport {
+}
+
+export function confirmedTransport(transport: ControlTransport, feed: ControlFeed, reconnect: () => void): ControlTransport {
+  function confirm<T>(take: boolean, send: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      let reply: { value: T } | undefined;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        unwatch();
+        if (error) reject(error);
+        else resolve(reply!.value);
+      };
+      const check = (next: PreviewStreamControl | null) => {
+        if (!next) return finish(new Error(t("browser.panel.viewDisconnected")));
+        const matches = take ? next.controller === "you" : next.controller !== "you" && !next.owned;
+        if (matches && reply) finish();
+      };
+      const unwatch = feed.watch(check);
+      const timer = setTimeout(() => {
+        finish(new Error(t(take ? "browser.panel.takeFailed" : "browser.control.releaseFailed")));
+        reconnect();
+      }, take ? TAKE_TIMEOUT_MS : 8_000);
+      void (async () => {
+        if (settled) return;
+        const value = await send();
+        reply = { value };
+        check(feed.current());
+      })().catch((cause: unknown) => finish(cause instanceof Error ? cause : new Error(t("browser.panel.notConnected"))));
+    });
+  }
+  return {
+    ...transport,
+    take: () => confirm(true, transport.take),
+    release: () => confirm(false, transport.release),
+  };
+}
+
+export function streamTransport(client: PreviewStreamClient, control: ControlFeed, heldElsewhere: string): ControlTransport {
   return {
     send: (input) => { client.send(input); },
     drain: async () => {},
@@ -238,6 +288,8 @@ export function streamTransport(client: PreviewStreamClient, control: {
         else if (next === null) done(() => reject(new Error(t("browser.panel.viewDisconnected"))));
       });
     }),
-    release: async () => { client.send({ type: "releaseControl" }); },
+    release: async () => {
+      if (!client.send({ type: "releaseControl" })) throw new Error(t("browser.panel.notConnected"));
+    },
   };
 }

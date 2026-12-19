@@ -208,6 +208,36 @@ describe("a v1 live view whose stream dropped", () => {
   const live = () => FixtureEventSource.instances.at(-1)!;
   const emit = (name: string, data: unknown) => act(async () => live().emit(name, data));
 
+  it("offers reconnect while opening and removes it when control arrives", async () => {
+    fixture.state.config.browserEngine = { kind: "engine", engine: "agent-browser" };
+    await render();
+    vi.useFakeTimers();
+    await emit("ready", { viewerId: "viewer" });
+    await emit("control", { held: false });
+    await emit("error", { retryable: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_100); });
+    expect(button("Reconnect")).toBeTruthy();
+    await emit("ready", { viewerId: "next" });
+    await emit("control", { held: false });
+    expect(button("Reconnect")).toBeUndefined();
+  });
+
+  it("waits for ownership events even if HTTP replies arrive first", async () => {
+    fixture.state.config.browserEngine = { kind: "engine", engine: "agent-browser" };
+    await render();
+    await emit("ready", { viewerId: "viewer" });
+    await emit("control", { held: false });
+    await act(async () => pill().click());
+    await flush();
+    expect(pill().dataset.pill).toBe("taking");
+    await emit("control", { held: true, owned: true, controlling: true });
+    expect(pill().dataset.pill).toBe("yours");
+    await act(async () => pill().click());
+    expect(pill().dataset.pill).toBe("releasing");
+    await emit("control", { held: false });
+    expect(pill().dataset.pill).toBe("watching");
+  });
+
   it("asks for the hold its last view had when the person reconnects", async () => {
     fixture.state.config.browserEngine = { kind: "engine", engine: "agent-browser" };
     await render();
@@ -271,6 +301,29 @@ describe("who holds the browser", () => {
     await act(async () => pill().click());
     await flush();
     expect(socket.sent.at(-1)).toEqual({ type: "releaseControl" });
+  });
+
+  it("keeps hand-back pending until the server confirms it, without sending twice", async () => {
+    const socket = await streaming("you");
+    await act(async () => { pill().click(); pill().click(); });
+    expect(pill().dataset.pill).toBe("releasing");
+    expect(pill().disabled).toBe(true);
+    await act(async () => socket.control("agent", { owned: true }));
+    expect(pill().dataset.pill).toBe("releasing");
+    await act(async () => socket.control("unclaimed"));
+    expect(pill().dataset.pill).toBe("watching");
+    expect(socket.sent.filter((input) => input.type === "releaseControl")).toHaveLength(1);
+  });
+
+  it("reconnects when the server never confirms hand-back without replaying input", async () => {
+    const socket = await streaming("you");
+    vi.useFakeTimers();
+    await act(async () => pill().click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(8_100); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(FakeSocket.instances).toHaveLength(2);
+    expect(socket.sent.filter((input) => input.type === "releaseControl")).toHaveLength(1);
+    expect(FakeSocket.instances.at(-1)!.sent).toEqual([]);
   });
 
   it("says what keeping the browser means while the person has it", async () => {

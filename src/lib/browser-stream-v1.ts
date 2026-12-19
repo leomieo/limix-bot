@@ -320,7 +320,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
   // Switching apps, sleep or a network change can drop the stream unnoticed or outlast the retries: check again on return.
   const wake = (focused: boolean) => {
     if (closed) return;
-    if (source && viewerId && Date.now() - heardAt > SILENT_MS) dropped(source, true);
+    if (source && Date.now() - heardAt > SILENT_MS) dropped(source, true);
     if (!focused || (retry === null && !(stopped && revivable))) return;
     if (retry !== null) clearTimeout(retry);
     stopped = false;

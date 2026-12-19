@@ -620,10 +620,13 @@ export class BrowserLive {
     let status: ObjectValue;
     try { status = await this.command(viewer, ["stream", "status"], STATUS_PROBE_MS); }
     catch (error) {
-      // Only a bot call or a person's action can hold the engine past this read; with neither, it has hung.
-      if (!(error instanceof BrowserBusyError) || this.runtime.working(viewer.session)) throw error;
-      this.resetSession(viewer, "a status read the browser never answered");
-      throw new BrowserUnresponsiveError();
+      if (!(error instanceof BrowserBusyError) || !this.current(viewer) || this.runtime.working(viewer.session)) throw error;
+      try { status = await this.command(viewer, ["stream", "status"], ENDED_PROBE.timeoutMs); }
+      catch (retry) {
+        if (!(retry instanceof BrowserBusyError) || !this.current(viewer) || this.runtime.working(viewer.session)) throw retry;
+        this.resetSession(viewer, "two unanswered status reads");
+        throw new BrowserUnresponsiveError();
+      }
     }
     if (status.enabled !== true) {
       try { status = await this.command(viewer, ["stream", "enable"]); }

@@ -3834,6 +3834,8 @@
   "browser.control.waiting": "Waiting for {name} to finish…",
   "browser.control.stale": "{name} was busy, so that wasn’t sent. Try again.",
   "browser.control.keptHint": "{name}’s browser tools are paused until you hand back. Control goes back to {name} by itself after 5 minutes without input, or 2 minutes after you close the browser.",
+  "browser.control.releasing": "Returning control…",
+  "browser.control.releaseFailed": "Could not confirm that control was returned. Check the browser before trying again.",
   "browser.control.take": "Take control",
   "browser.control.handBack": "Hand back",
   "browser.typeSecret": "Type a password or code…",
