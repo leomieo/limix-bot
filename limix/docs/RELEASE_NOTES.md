@@ -1,3 +1,17 @@
+Limix Bot 0.3.180
+
+## Tiếng Việt
+
+- Nút nhận và trả quyền điều khiển trình duyệt dễ bấm hơn và hiển thị trạng thái chờ xác nhận.
+- Cải thiện việc trả quyền khi mất kết nối hoặc khi nhả chuột, phím bên ngoài cửa sổ.
+- Thêm tùy chọn kết nối lại khi trình duyệt mở chậm và hạn chế khởi động lại khi trình duyệt chỉ tạm thời phản hồi chậm.
+
+## English
+
+- Browser control buttons are easier to press and show when a handoff is awaiting confirmation.
+- Improved handoff recovery after connection loss or when you release a key or mouse button outside the window.
+- Added a reconnect option when the browser is slow to open and reduced unnecessary restarts during temporary delays.
+
 Limix Bot 0.3.179
 
 ## Tiếng Việt
