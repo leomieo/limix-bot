@@ -484,3 +484,16 @@ language of the chat. Unsupported entries are skipped. An outdated note stays
 unchanged when its replacement fails the check. Entries that look like secrets
 are rejected with the existing secret detector. These checks also apply before
 a dream adds a fact to About me. They do not merge notes into summaries.
+
+## Limix Bot decision: local memory and document audiences
+
+- Keep private bot memory, approved Team Memory and workspace-wide Knowledge Vault documents distinct. Membership, tags and verification status are not document permissions.
+- For a document intended for selected bots across teams, start in the source bot's Knowledge Vault. Create and save it as **Private**, reopen it, and as workspace administrator choose **Allow selected bots to read**. Recipients need Knowledge Vault and shared document access; the grant is tied to the same owner partition as the document, not to everyone who uses the target bot.
+- A grant permits finding and reading the current saved document, not editing it or reading old revisions. Its scope and recipients do not travel with a portable export. Clear the selected bots to revoke future reads. Editing content clears existing grants; review the new revision and grant access again if appropriate. Revocation cannot retract copies or previous conversation context.
+- Do not enable a hosted conversation capture service for this workflow. Lookup of restricted documents uses local text retrieval rather than sending their snippets for optional external embeddings. Existing workspace-shared documents and approved Team Memory keep their current behavior.
+
+### Quyết định dự án: bộ nhớ cục bộ và quyền đọc tài liệu
+
+Bộ nhớ riêng của bot, ghi chú đã duyệt của nhóm và tài liệu chung của không gian làm việc là ba phạm vi khác nhau. Thẻ, trạng thái duyệt và tên nhóm không thay cho quyền đọc từng tài liệu.
+
+Khi cần chia sẻ cho vài bot cụ thể, quản trị viên lưu tài liệu **Riêng tư** trong Kho Tri Thức của bot nguồn, mở lại và dùng **Cho bot cụ thể đọc**. Bot nhận cần bật Kho Tri Thức và quyền tài liệu dùng chung, trong cùng phân vùng chủ sở hữu. Bot nhận chỉ đọc bản đã lưu; không có quyền sửa hay xem phiên bản cũ. Bỏ chọn sẽ chặn lượt đọc mới; sửa nội dung sẽ xóa quyền đã cấp, cần duyệt nội dung và chọn lại. Không thể thu hồi dữ liệu đã sao chép hoặc đã xuất hiện trong hội thoại. Không bật dịch vụ ngoài để ghi hội thoại cho tính năng này.

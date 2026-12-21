@@ -16,6 +16,10 @@ it.skipIf(!process.env.OMB_CDP_CHROME)("manages a bot vault through the Vietname
     const bot = bots[0];
     await api("PATCH", "/api/bots/" + bot.id, { welcomed: true });
     const base = "/api/bots/" + bot.id + "/knowledge/";
+    const { bot: recipient } = await api("POST", "/api/bots", { name: "Bot Kho mẫu" });
+    const recipientVault = "/api/bots/" + recipient.id + "/knowledge/";
+    await api("PUT", recipientVault + "settings", { enabled: true, shared: true });
+
     expect((await api("GET", base + "settings")).enabled).toBe(false);
     preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__knowledge.html", title: "Isolated Knowledge Vault", logLevel: "warn" });
     const profile = join(dataDir, "knowledge-chrome");
@@ -55,6 +59,16 @@ it.skipIf(!process.env.OMB_CDP_CHROME)("manages a bot vault through the Vietname
     await browser.until(visiblePanel + '.textContent.includes("Hoa sen mọc trong ao.")');
     await browser.evaluate('[...document.querySelectorAll("li button")].find(b=>b.textContent.includes("Sổ tay mẫu")).click()');
     await browser.until(visiblePanel + ".querySelector('textarea')?.value.includes('Hoa sen')");
+    const audienceBox = '[...document.querySelectorAll("fieldset label")].find(l=>l.textContent.includes("Bot Kho mẫu"))?.querySelector("input")';
+    await browser.until(audienceBox);
+    await browser.evaluate(audienceBox + ".click()");
+    await click("Lưu quyền đọc");
+    await browser.until(visiblePanel + '.textContent.includes("Chia sẻ với bot đã chọn")');
+    expect((await api("POST", recipientVault + "read", { document_id: documents[0].document_id })).document).toMatchObject({ can_write: false });
+    await browser.evaluate(audienceBox + ".click()");
+    await click("Lưu quyền đọc");
+    await browser.until("!" + visiblePanel + '.textContent.includes("Chia sẻ với bot đã chọn")');
+    expect((await api("POST", recipientVault + "search", { query: "Hoa sen" })).results).toEqual([]);
     await click("Nguồn, liên kết và lịch sử");
     await click("Duyệt tài liệu");
     await expect.poll(async () => (await api("POST", base + "read", { document_id: documents[0].document_id })).document.verification_status).toBe("verified");

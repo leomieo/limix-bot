@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { ChevronLeft, FileText, Plus, Search } from "lucide-react";
 import { lx } from "@/lib/limix-text";
+import { useStore } from "@/state/store";
 import { button, caption, card, field, primary, statusText, useOperation, useResource, type Call, type DocumentData, type DocumentRow, type SearchHit, type Settings } from "./client";
 
 const pageSize = 25;
@@ -61,6 +62,8 @@ export function DocumentDetail({ id, call, close, settings }: { id: string; call
 }
 
 function DocumentEditor({ doc, settings, call, close, refresh }: { doc: DocumentData | null; settings: Settings; call: Call; close: () => void; refresh: () => void }) {
+  const { state } = useStore();
+  const [readers, setReaders] = useState(doc?.reader_bot_ids ?? []);
   const [title, setTitle] = useState(doc?.title ?? "");
   const [body, setBody] = useState(doc?.body ?? "");
   const [tags, setTags] = useState(doc?.tags.join(", ") ?? "");
@@ -70,7 +73,10 @@ function DocumentEditor({ doc, settings, call, close, refresh }: { doc: Document
   const [more, setMore] = useState(false);
   const operation = useOperation();
   const canEdit = settings.canWrite && (!doc || doc.can_write);
-  const dirty = title !== (doc?.title ?? "") || body !== (doc?.body ?? "") || tags !== (doc?.tags.join(", ") ?? "");
+  const canManageReaders = !!doc && canEdit && settings.canManage && doc.visibility === "private";
+  const readersDirty = canManageReaders && JSON.stringify([...readers].sort()) !== JSON.stringify(doc.reader_bot_ids ?? []);
+  const contentDirty = title !== (doc?.title ?? "") || body !== (doc?.body ?? "") || tags !== (doc?.tags.join(", ") ?? "");
+  const dirty = contentDirty || readersDirty;
   const closeEditor = () => { if (!dirty || window.confirm(lx("Bỏ các thay đổi chưa lưu?", "Discard unsaved changes?"))) close(); };
   const update = async () => {
     const content = { title, body, tags: tags.split(",").map(tag => tag.trim()).filter(Boolean) };
@@ -79,20 +85,35 @@ function DocumentEditor({ doc, settings, call, close, refresh }: { doc: Document
   };
   return <section className={card}>
     <div className="flex flex-wrap items-center justify-between gap-2"><button type="button" className={button} disabled={operation.busy} onClick={closeEditor}><ChevronLeft size={15}/>{lx("Danh sách tài liệu", "Documents")}</button>
-      {doc && <span className={caption}>v{doc.version} · {statusText(doc.verification_status)} · {doc.visibility === "shared" ? lx("Dùng chung", "Shared") : lx("Riêng tư", "Private")}</span>}
+      {doc && <span className={caption}>v{doc.version} · {statusText(doc.verification_status)} · {doc.visibility === "shared" ? lx("Dùng chung", "Shared") : doc.reader_bot_ids?.length ? lx("Chia sẻ với bot đã chọn", "Shared with selected bots") : lx("Riêng tư", "Private")}</span>}
     </div>
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void operation.run(update); }}>
-      <label className="block text-sm">{lx("Tiêu đề", "Title")}<input required maxLength={180} className={field} value={title} readOnly={!canEdit} onChange={e => setTitle(e.target.value)}/></label>
+      <label className="block text-sm">{lx("Tiêu đề", "Title")}<input required maxLength={180} className={field} value={title} readOnly={!canEdit || readersDirty} onChange={e => setTitle(e.target.value)}/></label>
       <div className="flex flex-wrap gap-3">
-        <label className="min-w-36 flex-1 text-sm">{lx("Thẻ (cách nhau bằng dấu phẩy)", "Tags (comma-separated)")}<input className={field} value={tags} readOnly={!canEdit} onChange={e => setTags(e.target.value)}/></label>
+        <label className="min-w-36 flex-1 text-sm">{lx("Thẻ (cách nhau bằng dấu phẩy)", "Tags (comma-separated)")}<input className={field} value={tags} readOnly={!canEdit || readersDirty} onChange={e => setTags(e.target.value)}/></label>
         {!doc && <>
           <label className="text-sm">{lx("Định dạng", "Format")}<select className={field} value={format} onChange={e => setFormat(e.target.value as typeof format)}><option value="md">Markdown</option><option value="canvas">JSON Canvas</option><option value="base">Bases</option></select></label>
           <label className="text-sm">{lx("Phạm vi", "Visibility")}<select className={field} value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="private">{lx("Riêng tư", "Private")}</option>{settings.shared && settings.canManage && <option value="shared">{lx("Dùng chung", "Shared")}</option>}</select></label>
         </>}
       </div>
-      <label className="block text-sm">{lx("Nội dung", "Content")}<textarea required maxLength={131072} rows={10} className={field + " mt-1 resize-y font-mono"} value={body} readOnly={!canEdit} onChange={e => setBody(e.target.value)}/></label>
+      <label className="block text-sm">{lx("Nội dung", "Content")}<textarea required maxLength={131072} rows={10} className={field + " mt-1 resize-y font-mono"} value={body} readOnly={!canEdit || readersDirty} onChange={e => setBody(e.target.value)}/></label>
+      {canManageReaders && doc && <fieldset className="space-y-2 border-t border-hairline pt-3" disabled={operation.busy || contentDirty}>
+        <legend className="text-sm font-medium">{lx("Cho bot cụ thể đọc", "Allow selected bots to read")}</legend>
+        <p className={caption}>{lx("Chỉ áp dụng cho tài liệu đã lưu. Bot nhận cần bật quyền tài liệu dùng chung. Bỏ chọn để thu hồi. Sửa nội dung sẽ xóa danh sách này.", "Applies to the saved document. Recipient bots need shared document access. Deselect to revoke. Editing content clears this list.")}</p>
+        <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+          {[...state.bots.filter(bot => bot.id !== doc.bot_id && !bot.hidden && !bot.movedTo).map(bot => ({ id: bot.id, name: bot.name })),
+            ...readers.filter(id => !state.bots.some(bot => bot.id === id && !bot.hidden && !bot.movedTo)).map(id => ({ id, name: id }))].map(bot =>
+            <label key={bot.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={readers.includes(bot.id)}
+              disabled={!readers.includes(bot.id) && readers.length >= 24}
+              onChange={event => setReaders(previous => event.target.checked ? [...previous, bot.id] : previous.filter(id => id !== bot.id))}/>{bot.name}</label>)}
+        </div>
+        <button type="button" className={button} disabled={!readersDirty || contentDirty} onClick={() => void operation.run(async () => {
+          await call("set_readers", { document_id: doc.document_id, version: doc.version, bot_ids: readers });
+          refresh();
+        })}>{lx("Lưu quyền đọc", "Save read access")}</button>
+      </fieldset>}
       <div className="flex flex-wrap gap-2">
-        {canEdit && <button className={primary} disabled={!title.trim() || !body.trim() || operation.busy || (Boolean(doc) && !dirty)}>{lx("Lưu tài liệu", "Save document")}</button>}
+        {canEdit && <button className={primary} disabled={!title.trim() || !body.trim() || operation.busy || (Boolean(doc) && (!contentDirty || readersDirty))}>{lx("Lưu tài liệu", "Save document")}</button>}
         {doc && <button type="button" className={button} aria-expanded={more} onClick={() => setMore(v => !v)}>{lx("Nguồn, liên kết và lịch sử", "Source, links and history")}</button>}
         {doc && canEdit && <button type="button" className={button + " text-danger"} disabled={operation.busy} onClick={() => setDeleting(v => !v)}>{lx("Xóa tài liệu", "Delete document")}</button>}
       </div>

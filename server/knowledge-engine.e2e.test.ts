@@ -52,3 +52,34 @@ it("grants the Knowledge Vault to one bot, cites real notes over MCP and revokes
     expect(await request(route(other.id) + "settings")).toMatchObject({ enabled: true });
   } finally { await fixture.close(); rmSync(dir, { recursive: true, force: true }); }
 }, hostTimeout(90_000));
+
+
+it("grants and revokes read-only access to a named bot through the isolated Knowledge API", async () => {
+  const fixture = await launchVerificationServer({});
+  const request = async (path: string, method: string, input: object, status = 200) => {
+    const response = await fetch(fixture.info.url + path, { method, headers: { origin: fixture.info.url, "content-type": "application/json" }, body: JSON.stringify(input) });
+    const body = await response.json() as { bot: { id: string }; document: { document_id: string }; results: unknown[] };
+    expect(response.status, JSON.stringify(body).slice(0, 180)).toBe(status);
+    return body;
+  };
+  try {
+    const { bot } = await request("/api/bots", "POST", { name: "Warehouse" }, 201);
+    const { bot: other } = await request("/api/bots", "POST", { name: "Support" }, 201);
+    const route = (id: string) => "/api/bots/" + id + "/knowledge/";
+    const api = (action: string, input: object = {}, status = 200) => request(route(bot.id) + action, "POST", input, status);
+    await request(route(bot.id) + "settings", "PUT", { enabled: true });
+    await request(route(other.id) + "settings", "PUT", { enabled: true });
+    const { bot: accounting } = await request("/api/bots", "POST", { name: "Accounting librarian" }, 201);
+    await request(route(accounting.id) + "settings", "PUT", { enabled: true, shared: true });
+    await request(route(other.id) + "settings", "PUT", { shared: true });
+    const scoped = (await api("create", { title: "Stock guide", body: "Camellia stock counts go to the warehouse." })).document;
+    const readers = { document_id: scoped.document_id, version: 1, bot_ids: [other.id] };
+    await api("set_readers", readers);
+    expect(await request(route(other.id) + "read", "POST", { document_id: scoped.document_id })).toMatchObject({ document: { can_write: false } });
+    expect((await request(route(other.id) + "search", "POST", { query: "Camellia" })).results).toMatchObject([{ document_id: scoped.document_id }]);
+    await request(route(accounting.id) + "read", "POST", { document_id: scoped.document_id }, 404);
+    await api("set_readers", { ...readers, version: 2, bot_ids: [] });
+    await request(route(other.id) + "read", "POST", { document_id: scoped.document_id }, 404);
+    expect((await request(route(other.id) + "search", "POST", { query: "Camellia" })).results).toEqual([]);
+  } finally { await fixture.close(); }
+}, hostTimeout(45_000));

@@ -7,7 +7,7 @@ import type { createPluginHub } from "../plugin-hub.ts";
 import { KnowledgeVault } from "./core.ts";
 import { KnowledgeCollection, renderKnowledgeBatch } from "../knowledge-collection.ts";
 import { knowledgePlugin } from "./plugin.ts";
-import { KnowledgeError, type KnowledgeScope } from "./schema.ts";
+import { documentReaders, KnowledgeError, type KnowledgeScope } from "./schema.ts";
 import { isKnowledgeAction, readActions, toolSchemas, webActions } from "./tools.ts";
 import { forgetKnowledgeVectors, semanticSearch } from "./semantic.ts";
 
@@ -55,6 +55,16 @@ export function createKnowledgeHost(dataDir: string, workspaceId: string, hub: P
     }
     if (active !== undefined) hub.configureBuiltin(bot, knowledgePlugin, active, actor.ownerId);
     return settings(id, actor);
+  }
+  function setReaders(id: string, actor: KnowledgeActor, input: unknown) {
+    if (!actor.human || !actor.canManage || !actor.canWrite) throw new KnowledgeError(403, "Human workspace administrator required.");
+    if (!enabled(botFor(id))) throw new KnowledgeError(403, "Knowledge access is disabled.");
+    const args = documentReaders.parse(input);
+    for (const target of args.bot_ids) botFor(target);
+    const result = database().setDocumentReaders({ workspaceId, ownerId: actor.ownerId, botId: id, review: true, canWrite: true },
+      args.document_id, args.version, args.bot_ids);
+    forgetKnowledgeVectors(args.document_id);
+    return result;
   }
   const auditFile = join(dataDir, "knowledge-audit.jsonl");
   function audit(botId: string, subject: string, action: string, outcome: string) {
@@ -139,5 +149,5 @@ export function createKnowledgeHost(dataDir: string, workspaceId: string, hub: P
       throw error;
     }
   }
-  return { settings, configure, run, enabled, close: () => { vault?.close(); collector?.close(); } };
+  return { settings, configure, setReaders, run, enabled, close: () => { vault?.close(); collector?.close(); } };
 }
