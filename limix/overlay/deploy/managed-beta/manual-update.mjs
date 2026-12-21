@@ -54,8 +54,7 @@ export async function serviceManualUpdate({ id, intent, store, latest, pull, app
     if (!newer(tag,'v'+intent.current)) { await report({ id:job.id, phase:'current' }); return; }
     if (entry.blocked===tag) { await report({ id:job.id, phase:'rolled-back', target:tag.slice(1) }); return; }
     if (!await report({ id:job.id, phase:'downloading', target:tag.slice(1), notes })) return;
-    const found=store.state.candidate;
-    const digest=found?.tag===tag && readyImage.test(found.image) ? found.image : await pull(tag);
+    const digest=await pull(tag);
     if (!readyImage.test(digest)) throw new Error('Invalid staged image');
     Object.assign(job,{tag,notes,image:digest});
     store.save();

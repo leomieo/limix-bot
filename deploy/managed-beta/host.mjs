@@ -1,7 +1,7 @@
 import { availableParallelism, totalmem } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { updateStore, checkUpdate, updateHome, recoverHome, latestManagedRelease, pullManagedImage } from "./updater.mjs";
+import { updateStore, scanUpdate, updateHome, recoverHome, latestManagedRelease, pullManagedImage } from "./updater.mjs";
 import { serviceManualUpdate } from "./manual-update.mjs";
 import { dockerInvocation } from "./docker-backend.mjs";
 import { execFile } from "node:child_process";
@@ -175,8 +175,7 @@ if (import.meta.main) {
         });
       };
       for (const id of homes) await recoverHome({id,command:docker,compose:updateCompose,store:updates});
-      const auto = process.env.LIMIX_AUTO_UPDATE !== "0";
-      if (auto) await checkUpdate({command:docker,store:updates}).catch(() => console.warn("Cloud update check failed; retrying in five minutes."));
+      await scanUpdate({store:updates}).catch(() => console.warn("Cloud update scan failed; retrying in five minutes."));
       const probeScript = readFileSync(new URL("./power-probe.mjs", import.meta.url), "utf8");
       const probe = (id, container, action, payload) => docker(
         ["exec","-e","LIMIX_PROBE_SECRET","-e","LIMIX_PROBE_HOST","-e","LIMIX_UPDATE_PROBE",container,"node","--input-type=module","-e",probeScript,"--",action],
@@ -201,8 +200,9 @@ if (import.meta.main) {
         try {
           if(intent.mode!=='legacy') await serviceManualUpdate({id,intent,store:updates,latest:()=>release??=latestManagedRelease(),
             pull:(tag)=>pullManagedImage(docker,tag), report, apply:(candidate)=>apply(candidate,{manualUpdateId:candidate.requestId,version:candidate.tag.slice(1)})});
-          if(auto && ['legacy','idle'].includes(intent.mode) && updates.state.candidate) {
-            await apply(updates.state.candidate,intent.mode==='legacy'?{}:{automaticUpdate:true});
+          const discovery=updates.state.discovery;
+          if (intent.mode==='idle' && Number.isSafeInteger(intent.scan) && discovery && intent.scan<discovery.checkedAt) {
+            await report({phase:'scan',target:discovery.tag.slice(1),notes:discovery.notes,checkedAt:discovery.checkedAt});
           }
         } catch {
           console.warn("Cloud home update failed:",id);

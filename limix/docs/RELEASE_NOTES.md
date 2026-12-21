@@ -1,3 +1,13 @@
+Limix Bot 0.3.185
+
+## Tiếng Việt
+
+- Limix Cloud tự tìm bản mới mỗi 3 tiếng, không tải hay cài ngầm. Bấm Kiểm tra bản cập nhật để tải, rồi bấm Cập nhật để cài khi máy rảnh. Cần nâng trình quản lý máy chủ cùng bản Cloud để dùng chế độ này.
+
+## English
+
+- Limix Cloud checks for release information every three hours without downloading or installing. Choose Check for updates to download, then Install update to apply it when idle. Upgrade the host manager as well as the Cloud app to enable this workflow.
+
 Limix Bot 0.3.184
 
 ## Tiếng Việt

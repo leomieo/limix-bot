@@ -17,6 +17,8 @@ export function createManagedUpdate(current: string, now = Date.now) {
   let ticket: Ticket | null = null;
   let heartbeat: number | null = null;
   let lastCheck = -Infinity;
+  let scannedAt = 0;
+  let discovery: { target: string; notes?: string } | null = null;
   const active = () => {
     if (ticket && ticket.expires <= now()) ticket = null;
     return ticket;
@@ -24,10 +26,13 @@ export function createManagedUpdate(current: string, now = Date.now) {
   const isLive = () => heartbeat !== null && now() - heartbeat < 3 * 60_000;
   function view() {
     const item = active();
+    const available = discovery && (!item || item.phase === "current");
+    const detail = available ? discovery : item;
     return {
-      current, hostReady: isLive(), phase: item?.phase ?? "idle",
-      ...(item?.target ? { latest: item.target, releaseUrl: "https://github.com/leomieo/limix-bot/releases/tag/v" + item.target } : {}),
-      ...(item?.notes ? { notes: item.notes } : {}),
+      current, hostReady: isLive(), phase: available ? "available" : item?.phase ?? "idle",
+      ...(scannedAt ? { scannedAt } : {}),
+      ...(detail?.target ? { latest: detail.target, releaseUrl: "https://github.com/leomieo/limix-bot/releases/tag/v" + detail.target } : {}),
+      ...(detail?.notes ? { notes: detail.notes } : {}),
     };
   }
   function requestCheck() {
@@ -56,12 +61,19 @@ export function createManagedUpdate(current: string, now = Date.now) {
       : item.phase === "queued" ? "install"
       : ["ready", "updating"].includes(item.phase) ? "hold"
       : "idle";
-    return { mode, current, ...(mode !== "idle" && item ? { id: item.id, target: item.target } : {}) };
+    return { mode, current, scan: scannedAt, ...(mode !== "idle" && item ? { id: item.id, target: item.target } : {}) };
   }
   function hostReport(value: unknown) {
     if (!value || typeof value !== "object") return false;
-    const { id, phase, target, notes } = value as Record<string, unknown>;
+    const { id, phase, target, notes, checkedAt } = value as Record<string, unknown>;
     const item = active();
+    if (phase === "scan") {
+      if (typeof checkedAt !== "number" || !Number.isSafeInteger(checkedAt) || checkedAt <= scannedAt ||
+          typeof target !== "string" || !version.test(target)) return false;
+      scannedAt = checkedAt;
+      discovery = isNewerVersion(target, current) ? { target, notes: typeof notes === "string" ? notes.slice(0, 1100) : undefined } : null;
+      return true;
+    }
     // Rollback restarts the old process and clears the in-memory ticket. Only the signed host may report that outcome.
     if (phase === "rolled-back" && (!item || item.id === id) && typeof target === "string" &&
       version.test(target) && isNewerVersion(target, current)) {
@@ -71,6 +83,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     if (!item || typeof id !== "string" || id !== item.id || !["checking", "downloading"].includes(item.phase)) return false;
     if (phase === "current" || phase === "error" || phase === "downloading") {
       item.phase = phase;
+      if (phase === "current") discovery = null;
       if (phase !== "downloading") item.expires = now() + idleMs;
       else if (typeof target === "string" && version.test(target) && isNewerVersion(target, current)) {
         item.target = target;
@@ -84,10 +97,6 @@ export function createManagedUpdate(current: string, now = Date.now) {
     } else return false;
     heartbeat = now();
     return true;
-  }
-  function allowsAutomatic() {
-    const item = active();
-    return !item || !["checking", "downloading", "ready", "queued", "updating"].includes(item.phase);
   }
   function mayPrepare(id: unknown, target: unknown) {
     const item = active();
@@ -105,7 +114,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     ticket.phase = "error";
     return true;
   }
-  return { view, requestCheck, requestInstall, hostIntent, hostReport, allowsAutomatic, mayPrepare, markUpdating, hostFailed };
+  return { view, requestCheck, requestInstall, hostIntent, hostReport, mayPrepare, markUpdating, hostFailed };
 }
 export type ManagedUpdate = ReturnType<typeof createManagedUpdate>;
 

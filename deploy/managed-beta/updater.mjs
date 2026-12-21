@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const UPDATE_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const imageId = /^sha256:[a-f0-9]{64}$/;
 const version = /^v(\d+)\.(\d+)\.(\d+)$/;
 export function newer(a,b) {
@@ -110,15 +110,11 @@ export async function pullManagedImage(command,tag) {
   return image.Id;
 }
 
-export async function checkUpdate({command,store,fetchImpl=fetch,now=Date.now()}) {
-  if(now-store.state.checked<UPDATE_INTERVAL_MS)return;
-  store.state.checked=now;store.save();
-  try {
-    const {tag}=await latestManagedRelease(fetchImpl);
-    if(store.state.candidate&&!newer(tag,store.state.candidate.tag))return;
-    store.state.candidate={image:await pullManagedImage(command,tag),tag};store.save();
-  } catch(error) {
-    // A missing just-published image or a network outage retries in five minutes.
-    store.state.checked=now-UPDATE_INTERVAL_MS+5*60*1000;store.save();throw error;
-  }
+export async function scanUpdate({store,fetchImpl=fetch,now=Date.now()}) {
+  const lastAttempt=store.state.scanAttempt;
+  if (lastAttempt && now<lastAttempt.next) return;
+  store.state.scanAttempt={next:now+5*60_000};store.save();
+  const release=await latestManagedRelease(fetchImpl);
+  store.state.discovery={...release,checkedAt:now};
+  store.state.scanAttempt={next:now+UPDATE_INTERVAL_MS};store.save();
 }

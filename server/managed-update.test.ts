@@ -10,7 +10,6 @@ describe("owner-controlled Cloud update", () => {
     expect(update.requestCheck()).toBe(true);
     const intent = update.hostIntent();
     expect(intent.mode).toBe("check");
-    expect(update.allowsAutomatic()).toBe(false);
     expect(update.hostReport({id:"other-home",phase:"ready",target:"0.3.184"})).toBe(false);
     expect(update.requestInstall("0.3.184")).toBe(false);
     expect(update.hostReport({id:intent.id,phase:"downloading",target:"0.3.184",notes:"Release notes"})).toBe(true);
@@ -27,6 +26,30 @@ describe("owner-controlled Cloud update", () => {
     update.markUpdating();
     expect(update.view().phase).toBe("updating");
     expect(update.mayPrepare(intent.id, "0.3.184")).toBe(false);
+  });
+
+  it("shows a background discovery without creating a download or install ticket", () => {
+    let now = 10_000;
+    const update = createManagedUpdate("0.3.184", () => now);
+    const other = createManagedUpdate("0.3.184", () => now);
+    expect(update.hostIntent()).toMatchObject({mode:"idle",scan:0});
+    expect(update.hostReport({phase:"scan",checkedAt:now,target:"0.3.185",notes:"New release"})).toBe(true);
+    expect(update.view()).toMatchObject({phase:"available",latest:"0.3.185",notes:"New release"});
+    expect(other.view().phase).toBe("idle");
+    expect(update.hostIntent()).toMatchObject({mode:"idle",scan:now});
+    expect(update.requestInstall("0.3.185")).toBe(false);
+    expect(update.requestCheck()).toBe(true);
+    const check = update.hostIntent();
+    expect(update.hostReport({phase:"ready",id:check.id,target:"0.3.185"})).toBe(true);
+    now += 3 * 60 * 60_000;
+    expect(update.hostReport({phase:"scan",checkedAt:now,target:"0.3.186"})).toBe(true);
+    expect(update.view()).toMatchObject({phase:"ready",latest:"0.3.185"});
+    expect(update.requestInstall("0.3.186")).toBe(false);
+    now += 24 * 60 * 60_000;
+    expect(update.hostIntent().mode).toBe("idle");
+    expect(update.view()).toMatchObject({phase:"available",latest:"0.3.186"});
+    expect(update.requestInstall("0.3.186")).toBe(false);
+    expect(update.hostReport({phase:"scan",checkedAt:now-24*60*60_000-1,target:"0.3.187"})).toBe(false);
   });
 
   it("hosts without a recent heartbeat cannot take an install request", () => {

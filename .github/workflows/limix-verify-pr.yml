@@ -34,6 +34,8 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain)"
       - run: pnpm install --frozen-lockfile
+      - name: Verify Cloud update schedule and installation guards
+        run: node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs deploy/managed-beta/manual-update.test.mjs
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify chat, Hybrid Plugins, and the sidebar
