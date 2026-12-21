@@ -40,6 +40,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Verify local MP4 routing
+        run: pnpm exec vitest run server/drivers/openai-compat-video.test.ts
       - name: Verify native sampling and large tool responses
         run: |
           cargo test --locked --manifest-path native/process-sampler/Cargo.toml

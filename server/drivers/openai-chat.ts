@@ -17,7 +17,7 @@ import { toolDetailPreview } from "../tool-summary.ts";
 import { ChatToolSessionError, chatToolNotices, mountChatTools, refitChatTools, type ChatToolDefinition, type ChatToolSession, type ChatToolResult } from "./chat-mcp-tools.ts";
 import { noteToolBudget } from "../tool-budgets.ts";
 import { chatToolLimitFor, chatToolLimitKey } from "../tool-count-limit.ts";
-import { assertImageTransport, chatImageBudget, chatToolImages, chatUserContent, type ChatContentPart } from "./chat-images.ts";
+import { assertImageTransport, CHAT_MP4_MAX_BYTES, chatImageBudget, chatToolImages, chatUserContent, type ChatContentPart } from "./chat-images.ts";
 import { promptHalves, volatileContextNote, withContextNote } from "./prompt-split.ts";
 import { createChatToolApproval, refusal } from "./chat-tool-approval.ts";
 import { ChatProtocolError, ChatReasoningDetails, ChatToolCalls, object, type ChatToolCall } from "./openai-chat-protocol.ts";
@@ -47,6 +47,9 @@ export interface OpenAIChatMessage {
   reasoning?: string;
   reasoning_details?: Record<string, unknown>[];
 }
+
+const hasVideo = (messages: OpenAIChatMessage[]) =>
+  messages.some(({ content }) => Array.isArray(content) && content.some(part => part.type === "video_url"));
 
 interface Usage {
   input: number;
@@ -117,6 +120,7 @@ interface RuntimeOptions<Config> {
   computerUse?: boolean;
   /** A text-only model keeps the computer and browser tools but never receives a screenshot or attachment. */
   imageInput?: (model: string) => boolean;
+  videoInput?: (model: string) => Promise<boolean>;
   /** Some models list `variants`; the picked one reaches `requestBody`. */ modelVariants?: boolean;
   /** False for a model its server says cannot call tools: its turns go without them instead of being refused. */ toolUse?: (model: string) => boolean;
   /** Why the server cannot answer now (not running, nothing to run), asked before the key is. */
@@ -291,7 +295,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       const response = await send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
         method: "POST",
-        ...(messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url")) ? { redirect: "error" as const } : {}),
+        ...(messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type !== "text")) ? { redirect: "error" as const } : {}),
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: payload,
         signal: activeSignal,
@@ -466,16 +470,17 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     tools: ChatToolDefinition[] = [],
     onUsage?: TextGenerationOptions["onUsage"], variant?: string,
   ): Promise<Completion> => {
+    const video = hasVideo(messages);
     for (;;) {
       let replied = false;
       try {
-        return await completeOn(routes.routeFor(model, tools.length > 0), messages, model, stream, signal, onDelta && ((text, kind) => {
+        return await completeOn(video ? "chat" : routes.routeFor(model, tools.length > 0), messages, model, stream, signal, onDelta && ((text, kind) => {
           replied = true;
           onDelta(text, kind);
         }), tools, onUsage, variant);
       } catch (error) {
         if (!(error instanceof ModelRouteRefused) || replied || signal?.aborted) throw error;
-        if (!routes.advance(model, error.refusal)) throw new ChatProtocolError(noRouteLeft(error.message));
+        if (video || !routes.advance(model, error.refusal)) throw new ChatProtocolError(noRouteLeft(error.message));
         console.warn(`${options.driverKind}: ${model} answered ${error.refusal}; now on ${routes.routeFor(model, true)}`);
       }
     }
@@ -522,7 +527,15 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
 
     const turnId = newId();
     const abort = new AbortController();
-    const messages = messagesFor(turn);
+    const clip = !turn.guestConfined && turn.videos?.length === 1 ? turn.videos[0] : undefined;
+    const sendVideo = clip?.mime === "video/mp4" && clip.bytes >= 12 && clip.bytes <= CHAT_MP4_MAX_BYTES &&
+      options.computerUse && seesImages(turn) && await options.videoInput?.(turn.model || options.models().default);
+    if (active.has(turn.threadId)) throw new Error("a turn is already running on this thread");
+    const messages = messagesFor({
+      ...turn,
+      videos: sendVideo ? [clip] : undefined,
+      images: sendVideo ? turn.images?.filter(image => image.source !== "video-frame") : turn.images,
+    });
     const request = messages.at(-1)!;
     const retainImages = chatImageBudget();
     for (const message of messages) retainImages(message.content);

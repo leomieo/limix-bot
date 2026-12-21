@@ -87,7 +87,7 @@ export function routeRefusal(route: ModelRoute, status: number, body: string): R
 function inputContent(content: ChatContentPart[]) {
   return content.map((part) => part.type === "image_url"
     ? { type: "input_image", image_url: part.image_url.url, detail: "auto" }
-    : { type: "input_text", text: part.text });
+    : { type: "input_text", text: part.type === "text" ? part.text : "[Video attachment]" });
 }
 
 function inputItems(message: OpenAIChatMessage, replay: ResponseItem[] | undefined): ResponseItem[] {

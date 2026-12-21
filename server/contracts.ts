@@ -92,7 +92,7 @@ export interface TurnImageInput {
   source?: "video-frame";
 }
 
-/** A video already admitted to the private attachment store; resolved into TurnImageInput frames before any driver sees it. */
+/** A video already admitted to the private attachment store. */
 export interface TurnVideoInput {
   path: string;
   mime: "video/mp4" | "video/webm" | "video/quicktime";
@@ -141,6 +141,8 @@ export interface SendTurnInput {
   confinedWhy?: string;
   /** Images for this user turn only; kept out of replay transcripts. */
   images?: TurnImageInput[];
+  /** Videos for this user turn only. */
+  videos?: TurnVideoInput[];
   model?: string;
   effort?: EffortLevel;
   variant?: string;

@@ -377,6 +377,26 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       models: () => catalog,
       refreshModels: fetchModels,
       imageInput: (model) => fact(model)?.vision ?? true,
+      videoInput: async (model) => {
+        try {
+          const url = new URL(config.url);
+          if (!isLoopback(url.hostname) || !["http:", "https:"].includes(url.protocol) ||
+              url.username || url.password || url.search || url.hash) return false;
+          url.pathname = url.pathname.replace(/\/v1\/?$/, "").replace(/\/$/, "") + "/props";
+          url.searchParams.set("model", model);
+          url.searchParams.set("autoload", "false");
+          const response = await fetch(url, {
+            redirect: "error",
+            headers: { authorization: 'Bearer ' + apiKey },
+            signal: AbortSignal.timeout(2_000),
+          });
+          if (!response.ok) return false;
+          const props = await response.json() as { modalities?: { video?: unknown } } | null;
+          return props?.modalities?.video === true;
+        } catch {
+          return false;
+        }
+      },
       toolUse: (model) => fact(model)?.tools ?? true,
       ...(ollamaCandidate ? {
         serverUnavailable: async () => {
