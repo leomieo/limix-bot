@@ -60,7 +60,7 @@ export async function updateHome({id,target,tag,command,compose,store,prepare=as
   if(!await prepare(id,container))return;
   const backup='limix-update-'+id;
   const old=info.Image;
-  const task=entry.pending={old,target,backup,volume,stage:'stopping'};
+  const task=entry.pending={old,target,backup,volume,tag,stage:'stopping'};
   store.save();
   try {
     await compose(id,['stop','home'],old);
@@ -88,23 +88,35 @@ export async function recoverHome({id,command,compose,store,pause=sleep}) {
   }
   await compose(id,['up','-d','--no-build','--force-recreate','home'],task.old);
   await waitHealthy(command,await compose(id,['ps','-q','home'],task.old),pause);
-  entry.image=task.old;entry.blocked=store.state.candidate?.tag;delete entry.pending;store.save();
+  entry.image=task.old;entry.blocked=version.test(task.tag)?task.tag:store.state.candidate?.tag;
+  if(entry.manual?.tag===entry.blocked && entry.manual)entry.manual.rollback=true;
+  delete entry.pending;store.save();
+}
+
+/** Resolve release metadata only from Limix's stable public release; browsers cannot supply a tag or registry. */
+export async function latestManagedRelease(fetchImpl=fetch) {
+  const response=await fetchImpl('https://api.github.com/repos/leomieo/limix-bot/releases/latest',{headers:{accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw new Error('Release check HTTP '+response.status);
+  const release=await response.json(),tag=release.tag_name;
+  if(release.draft||release.prerelease||!version.test(tag))throw new Error('Invalid stable release');
+  return {tag,notes:typeof release.body==='string'?release.body.trim().slice(0,1100):''};
+}
+export async function pullManagedImage(command,tag) {
+  if(!version.test(tag))throw new Error('Invalid managed release');
+  const ref='ghcr.io/leomieo/limix-bot:managed-'+tag;
+  await command(['pull',ref]);
+  const [image]=JSON.parse(await command(['image','inspect',ref]));
+  if(!imageId.test(image.Id)||image.Config?.Labels?.['com.limix.managed-update']!=='1'||image.Config?.Labels?.['org.opencontainers.image.version']!==tag.slice(1))throw new Error('Managed image identity mismatch');
+  return image.Id;
 }
 
 export async function checkUpdate({command,store,fetchImpl=fetch,now=Date.now()}) {
   if(now-store.state.checked<UPDATE_INTERVAL_MS)return;
   store.state.checked=now;store.save();
   try {
-    const response=await fetchImpl('https://api.github.com/repos/leomieo/limix-bot/releases/latest',{headers:{accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw new Error('Release check HTTP '+response.status);
-    const release=await response.json(),tag=release.tag_name;
-    if(release.draft||release.prerelease||!version.test(tag))throw new Error('Invalid stable release');
+    const {tag}=await latestManagedRelease(fetchImpl);
     if(store.state.candidate&&!newer(tag,store.state.candidate.tag))return;
-    const ref='ghcr.io/leomieo/limix-bot:managed-'+tag;
-    await command(['pull',ref]);
-    const [image]=JSON.parse(await command(['image','inspect',ref]));
-    if(!imageId.test(image.Id)||image.Config?.Labels?.['com.limix.managed-update']!=='1'||image.Config?.Labels?.['org.opencontainers.image.version']!==tag.slice(1))throw new Error('Managed image identity mismatch');
-    store.state.candidate={image:image.Id,tag};store.save();
+    store.state.candidate={image:await pullManagedImage(command,tag),tag};store.save();
   } catch(error) {
     // A missing just-published image or a network outage retries in five minutes.
     store.state.checked=now-UPDATE_INTERVAL_MS+5*60*1000;store.save();throw error;
