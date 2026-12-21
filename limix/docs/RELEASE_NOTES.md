@@ -1,3 +1,13 @@
+Limix Bot 0.3.183
+
+## Tiếng Việt
+
+- Thêm 9Router trong Cài đặt → AI của bạn. Kết nối riêng bằng khóa 9Router, hỗ trợ tải mô hình hoặc chọn Combo; không đổi mô hình mặc định của bot.
+
+## English
+
+- Your AI now includes 9Router, an opt-in Chat Completions connection with its own key and support for model discovery or explicit combo aliases.
+
 Limix Bot 0.3.182
 
 ## Tiếng Việt
