@@ -7,8 +7,8 @@ import { chunks, foldedTitle, hash, MAX_DOCUMENTS, QUOTA, serialize } from "./do
 import { fileParts, projectNote, safeFile, secureDir } from "./files.ts";
 import { KnowledgeError, type KnowledgeDocument, type KnowledgeScope, type ListDocuments } from "./schema.ts";
 
-export const readable = (alias: string) => `${alias}.workspace=? AND ((${alias}.owner=? AND ${alias}.bot=? AND ${alias}.visibility='private') OR (?=1 AND ${alias}.visibility='shared'))`;
-export const scopeArgs = (scope: KnowledgeScope): SQLInputValue[] => [scope.workspaceId, scope.ownerId, scope.botId, Number(!!(scope.readShared || scope.writeShared))];
+export const readable = (alias: string) => `${alias}.workspace=? AND ((${alias}.owner=? AND ${alias}.bot=? AND ${alias}.visibility='private') OR (?=1 AND ${alias}.visibility='shared') OR (?=1 AND ${alias}.visibility='private' AND ${alias}.owner=? AND EXISTS (SELECT 1 FROM json_each(${alias}.payload,'$.reader_bot_ids') AS audience WHERE audience.value=?)))`;
+export const scopeArgs = (scope: KnowledgeScope): SQLInputValue[] => [scope.workspaceId, scope.ownerId, scope.botId, Number(!!(scope.readShared || scope.writeShared)), Number(!!scope.readShared), scope.ownerId, scope.botId];
 export function mayWrite(scope: KnowledgeScope, doc: KnowledgeDocument): boolean {
   return scope.canWrite !== false && doc.workspace_id === scope.workspaceId && (doc.visibility === "shared" ? !!scope.writeShared : doc.bot_id === scope.botId && doc.owner_id === scope.ownerId);
 }

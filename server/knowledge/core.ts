@@ -61,7 +61,7 @@ export class KnowledgeVault extends KnowledgeRetrieval {
     return { document: { ...doc, can_write: true }, duplicate: false };
   }
   private revise(scope: KnowledgeScope, doc: KnowledgeDocument, changes: Partial<KnowledgeDocument>, action: string) {
-    const next: KnowledgeDocument = { ...doc, verification_status: "unverified", confidence: null, ...changes, updated_at: new Date().toISOString(), version: doc.version + 1 };
+    const next: KnowledgeDocument = { ...doc, verification_status: "unverified", confidence: null, ...changes, ...(action !== "readers" && action !== "review" && doc.reader_bot_ids?.length ? { reader_bot_ids: [] } : {}), updated_at: new Date().toISOString(), version: doc.version + 1 };
     next.quality = { has_source: !!next.source_url, has_substance: next.body.length >= 120, needs_review: next.verification_status !== "verified" };
     this.save(scope, next, action);
     return { document: { ...next, can_write: true } };
@@ -176,6 +176,16 @@ export class KnowledgeVault extends KnowledgeRetrieval {
     } else this.persist(scope, run);
     return { imported, duplicates, dry_run: dryRun };
   }
+  setDocumentReaders(scope: KnowledgeScope, id: string, version: number, botIds: string[]) {
+    if (!scope.review) throw new KnowledgeError(403, "Human workspace administrator required.");
+    return this.persist(scope, () => {
+      const doc = this.owned(scope, id, version);
+      if (doc.visibility !== "private") throw new KnowledgeError(400, "Only private documents support selected bots.");
+      const reader_bot_ids = [...new Set(botIds)].filter(bot => bot !== scope.botId).sort();
+      if (JSON.stringify(reader_bot_ids) === JSON.stringify(doc.reader_bot_ids ?? [])) return { document: { ...doc, can_write: true } };
+      return this.revise(scope, doc, { reader_bot_ids, verification_status: doc.verification_status, confidence: doc.confidence }, "readers");
+    });
+  }
   execute(scope: KnowledgeScope, action: KnowledgeAction, input: unknown = {}): Record<string, unknown> {
     checkScope(scope);
     this.flush(scope);
@@ -188,6 +198,7 @@ export class KnowledgeVault extends KnowledgeRetrieval {
         const a = argumentsOf(s.read, input);
         const current = this.document(scope, a.document_id);
         if (!a.version || current.version === a.version) return { document: { ...current, can_write: mayWrite(scope, current) } };
+        if (current.visibility === "private" && current.bot_id !== scope.botId) throw new KnowledgeError(404, "Version not found.");
         const row = this.db.prepare("SELECT payload FROM versions WHERE doc=? AND version=?").get(a.document_id, a.version);
         if (!row) throw new KnowledgeError(404, "Version not found.");
         return { document: { ...decode(row), can_write: false } };
@@ -223,7 +234,8 @@ export class KnowledgeVault extends KnowledgeRetrieval {
       }
       case "history": {
         const { document_id } = argumentsOf(s.history, input);
-        this.document(scope, document_id);
+        const current = this.document(scope, document_id);
+        if (current.visibility === "private" && current.bot_id !== scope.botId) return { history: [] };
         const history = this.db.prepare("SELECT version,action,json_extract(payload,'$.updated_at') AS updated_at,json_extract(payload,'$.content_hash') AS content_hash FROM versions WHERE doc=? ORDER BY version DESC").all(document_id);
         return { history };
       }

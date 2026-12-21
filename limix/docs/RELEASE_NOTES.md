@@ -1,3 +1,13 @@
+Limix Bot 0.3.181
+
+## Tiếng Việt
+
+- Kho Tri Thức: quản trị viên có thể cấp hoặc thu hồi quyền đọc tài liệu riêng cho từng bot được chọn. Sửa nội dung sẽ thu hồi quyền đã cấp.
+
+## English
+
+- In Knowledge Vault, administrators can grant or revoke read access to a private document for selected bots. Editing content clears existing grants.
+
 Limix Bot 0.3.180
 
 ## Tiếng Việt

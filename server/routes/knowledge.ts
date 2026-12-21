@@ -29,6 +29,7 @@ export function knowledgeRoutes(host: ReturnType<typeof createKnowledgeHost>, ac
         }
       } else if (method === "POST") {
         const input = await readBody(req, action === "import" ? 2_000_000 : 256_000);
+        if (action === "set_readers") return json(res, 200, host.setReaders(id, identify(), input));
         return json(res, 200, await host.run(id, action, input, identify, controller.signal));
       }
       return json(res, 405, { error: "Method not allowed." });

@@ -66,7 +66,8 @@ export async function semanticSearch(vault: KnowledgeVault, authorize: () => Kno
     const prefix = JSON.stringify([scope.workspaceId, scope.botId, scope.ownerId, scope.readShared, p.endpoint, p.kind, p.model]);
     for (const row of metadata) {
       const result = vault.execute(scope, "read", { document_id: row.document_id });
-      const { body } = z.object({ document: z.object({ body: z.string() }) }).parse(result).document;
+      const { body, reader_bot_ids } = z.object({ document: z.object({ body: z.string(), reader_bot_ids: z.array(z.string()).optional() }) }).parse(result).document;
+      if (reader_bot_ids?.length) continue;
       const snippet = body.slice(0, 600);
       if (!holdsCredential(row.title + "\n" + snippet)) candidates.push({ row: { ...row, snippet, start_line: 1, end_line: snippet.split("\n").length },
         key: prefix + "/" + row.document_id + "/" + row.version, score: 0 });

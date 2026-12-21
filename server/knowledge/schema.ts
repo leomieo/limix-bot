@@ -15,6 +15,8 @@ const versioned = docRef.extend({ version });
 const list = z.strictObject({ limit, offset: z.number().int().min(0).max(100_000).optional(), tags: tags.optional(), verified_only: z.boolean().optional() });
 const empty = z.strictObject({});
 
+export const documentReaders = versioned.extend({ bot_ids: z.array(z.string().regex(/^[\w-]{1,128}$/)).max(24) });
+
 export const knowledgeSchemas = {
   create: z.strictObject({ title, body, tags: tags.optional(), visibility: visibility.optional(),
     source_type: z.enum(["note", "web", "import", "analysis"]).optional(),
@@ -60,6 +62,7 @@ export type KnowledgeDocument = {
   verification_status: "unverified" | "verified" | "rejected"; confidence: number | null;
   tags: string[]; version: number; retention_policy: "manual"; warnings: string[]; summary: string; entities: string[];
   properties?: NonNullable<CreateDocument["properties"]>;
+  reader_bot_ids?: string[];
   category?: string; quality?: { has_source: boolean; has_substance: boolean; needs_review: boolean };
 };
 

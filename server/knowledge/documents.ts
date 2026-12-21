@@ -74,7 +74,7 @@ export function analyze(body: string, tags: string[]) {
     category, warnings, summary: (plain || body).slice(0, 420), entities };
 }
 
-const RESERVED = new Set(["document_id", "workspace_id", "owner_id", "bot_id", "visibility", "title", "body", "source_url", "source_type", "content_hash",
+const RESERVED = new Set(["document_id", "workspace_id", "owner_id", "bot_id", "visibility", "reader_bot_ids", "title", "body", "source_url", "source_type", "content_hash",
   "created_at", "updated_at", "fetched_at", "verification_status", "confidence", "tags", "version", "retention_policy", "warnings", "summary", "entities",
   "format", "archive_id", "source_hash", "author", "category", "quality", "properties", "__proto__", "prototype", "constructor"]);
 export function cleanProperties(input: Record<string, unknown> = {}): NonNullable<CreateDocument["properties"]> {
@@ -96,7 +96,7 @@ export function publicMetadata(doc: KnowledgeDocument) {
 
 export function serialize(doc: KnowledgeDocument, linked?: (title: string) => string | undefined): string {
   if (doc.format !== "md") return doc.body;
-  const { summary: _summary, entities: _entities, warnings: _warnings, quality: _quality, properties, ...meta } = publicMetadata(doc);
+  const { reader_bot_ids: _readers, summary: _summary, entities: _entities, warnings: _warnings, quality: _quality, properties, ...meta } = publicMetadata(doc);
   const previous = properties?.aliases;
   const aliases = [...new Set([doc.title, ...(Array.isArray(previous) ? previous : typeof previous === "string" ? [previous] : [])])];
   const fields = Object.entries({ ...properties, ...meta, aliases }).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n");
