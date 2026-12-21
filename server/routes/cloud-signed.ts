@@ -12,6 +12,7 @@ import { CLOUD_TEAM_ADMIN_PATH, type TeamAdminSummary } from "../cloud-team-admi
 import { CLOUD_TEAM_POLICY_CHANGED_PATH } from "../cloud-team-policy.ts";
 import type { CloudHealth } from "../cloud-health.ts";
 import { CLOUD_IDLE_ACTIVITY_MS, CLOUD_POWER_PATH, CLOUD_POWER_SLEEP_PATH, type CloudPower } from "../cloud-power.ts";
+import { MANAGED_UPDATE_STATUS_PATH, type ManagedUpdate } from "../managed-update.ts";
 import { json } from "../harness/http.ts";
 import { requestSource } from "../request-auth.ts";
 import type { SessionRegistry } from "../sessions.ts";
@@ -56,12 +57,14 @@ export function createCloudSignedRoutes(deps: {
   plan?: ((cancelled: boolean) => void) | null;
   /** Which plan this Cloud is on now; absent on a server that is not a Cloud home. */
   planTier?: ((tier: string) => void) | null;
+  managedUpdate?: ManagedUpdate | null;
   now?: () => number;
 }) {
   const pairing = createCloudPairing({ secret: deps.secret, sessions: deps.sessions, team: deps.team ?? null, ...(deps.invited ? { invited: deps.invited } : {}), ...(deps.memberBrowserOff ? { memberBrowserOff: deps.memberBrowserOff } : {}), now: deps.now });
   const deviceRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const healthRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const powerReads = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
+  const updateReports = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const sleepRequests = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const boxReads = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   const teamAdminReads = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
@@ -70,17 +73,29 @@ export function createCloudSignedRoutes(deps: {
   const policyNudges = createCloudRequestVerifier({ secret: deps.secret, now: deps.now });
   /** True when the request was one of these and has been answered. */
   return async ({ req, res, url, path, method }: CloudSignedRequest): Promise<boolean> => {
+    const update = path === MANAGED_UPDATE_STATUS_PATH ? deps.managedUpdate : null;
     const devices = path === CLOUD_DEVICES_PATH && !deps.team ? deps.devices : undefined;
     const power = path === CLOUD_POWER_PATH || path === CLOUD_POWER_SLEEP_PATH ? deps.power?.() ?? null : null;
     const teamAdmin = path === CLOUD_TEAM_ADMIN_PATH && deps.team ? deps.teamAdmin ?? null : null;
     const memberLeft = path === CLOUD_TEAM_MEMBER_LEFT_PATH && deps.team ? deps.memberLeft ?? null : null;
     const plan = path === CLOUD_PLAN_PATH && (deps.plan || deps.planTier) ? true : null;
     const policyChanged = path === CLOUD_TEAM_POLICY_CHANGED_PATH && deps.team ? deps.policyChanged ?? null : null;
-    if (path !== CLOUD_PAIRING_PATH && path !== CLOUD_HEALTH_PATH && path !== CLOUD_BOX_PATH && !devices && !power && !teamAdmin && !memberLeft && !plan && !policyChanged) return false;
+    if (path !== CLOUD_PAIRING_PATH && path !== CLOUD_HEALTH_PATH && path !== CLOUD_BOX_PATH && !devices && !power && !teamAdmin && !memberLeft && !plan && !policyChanged && !update) return false;
     res.setHeader("cache-control", "no-store");
     const source = requestSource(req);
     const header = (name: string) => { const value = req.headers[name]; return typeof value === "string" ? value : undefined; };
     const signed = { timestamp: header("x-omb-cloud-timestamp"), nonce: header("x-omb-cloud-nonce"), signature: header("x-omb-cloud-signature") };
+    if (update) {
+      if (method !== "POST") { json(res, 405, { error: "method_not_allowed" }); return true; }
+      const body = await readSignedBody(req);
+      const verdict = updateReports.verify({ ...signed, method, target: path, body });
+      if (!verdict.ok) { json(res, verdict.status, { error: verdict.error }); return true; }
+      let report;
+      try { report = JSON.parse(body.toString("utf8")); } catch { json(res, 400, { error: "invalid_body" }); return true; }
+      const ok = report?.phase === "install-failed" ? update.hostFailed(report.id) : update.hostReport(report);
+      json(res, ok ? 200 : 409, { ok });
+      return true;
+    }
     if (devices) {
       if (method !== "POST") { json(res, 405, { error: "method_not_allowed" }); return true; }
       const body = await readSignedBody(req);
@@ -104,7 +119,8 @@ export function createCloudSignedRoutes(deps: {
       if (!verdict.ok) { console.warn(`cloud power read refused from ${source}: ${verdict.error}`); json(res, verdict.status, { error: verdict.error }); return true; }
       const minutes = url.searchParams.get("idleMinutes");
       const window = minutes !== null && /^\d{1,4}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 24 * 60 ? Number(minutes) * 60_000 : CLOUD_IDLE_ACTIVITY_MS;
-      json(res, 200, power.report(window));
+      const managed = url.searchParams.get("updates") === "1" ? deps.managedUpdate?.hostIntent() : undefined;
+      json(res, 200, { ...power.report(window), ...(managed ? { managed } : {}) });
       return true;
     }
     if (power) {
@@ -117,7 +133,17 @@ export function createCloudSignedRoutes(deps: {
       try { parsed = body.length ? JSON.parse(body.toString("utf8")) : {}; } catch { json(res, 400, { error: "invalid_body" }); return true; }
       const minutes = (parsed as { idleMinutes?: unknown } | null)?.idleMinutes;
       if (minutes !== undefined && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= 24 * 60)) { json(res, 400, { error: "invalid_idle_minutes" }); return true; }
-      const answer = power.prepareSleep(minutes === undefined ? CLOUD_IDLE_ACTIVITY_MS : (minutes as number) * 60_000);
+      const request = parsed as { automaticUpdate?: unknown; manualUpdateId?: unknown; version?: unknown } | null;
+      if (request?.automaticUpdate === true && deps.managedUpdate && !deps.managedUpdate.allowsAutomatic()) {
+        json(res, 409, { ok: false }); return true;
+      }
+      const manual = request?.manualUpdateId !== undefined;
+      if (manual && !deps.managedUpdate?.mayPrepare(request?.manualUpdateId, request?.version)) {
+        json(res, 409, { ok: false }); return true;
+      }
+      // A requested update need not wait out the browser idle timer. The active bot/job guards still apply.
+      const answer = power.prepareSleep(manual ? 0 : minutes === undefined ? CLOUD_IDLE_ACTIVITY_MS : (minutes as number) * 60_000);
+      if (manual && answer.ok) deps.managedUpdate?.markUpdating();
       json(res, answer.ok ? 200 : 409, answer);
       return true;
     }

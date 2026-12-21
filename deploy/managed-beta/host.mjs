@@ -1,7 +1,8 @@
 import { availableParallelism, totalmem } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { updateStore, checkUpdate, updateHome, recoverHome } from "./updater.mjs";
+import { updateStore, checkUpdate, updateHome, recoverHome, latestManagedRelease, pullManagedImage } from "./updater.mjs";
+import { serviceManualUpdate } from "./manual-update.mjs";
 import { dockerInvocation } from "./docker-backend.mjs";
 import { execFile } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -174,13 +175,38 @@ if (import.meta.main) {
         });
       };
       for (const id of homes) await recoverHome({id,command:docker,compose:updateCompose,store:updates});
-      if (process.env.LIMIX_AUTO_UPDATE !== "0") {
-        await checkUpdate({command:docker,store:updates}).catch(() => console.warn("Cloud update check failed; retrying in five minutes."));
-        const candidate=updates.state.candidate;
-        if(candidate) for(const id of homes) {
-          if(power?.[id] === "asleep" || !originFor(id,origins))continue;
-          try { await updateHome({id,target:candidate.image,tag:candidate.tag,command:docker,compose:updateCompose,store:updates,prepare: async (homeId,container) => await docker(["exec","-e","LIMIX_PROBE_SECRET","-e","LIMIX_PROBE_HOST",container,"node","--input-type=module","-e",readFileSync(new URL("./power-probe.mjs",import.meta.url),"utf8"),"--","--prepare-update"],{LIMIX_PROBE_SECRET:homeBootstrapSecret(token,homeId),LIMIX_PROBE_HOST:new URL(originFor(homeId,origins)).host}).catch(()=>"unknown") === "prepared"}); }
-          catch { console.warn("Cloud home update failed:",id); if(updates.state.homes[id]?.pending)throw new Error("Cloud update recovery requires attention"); }
+      const auto = process.env.LIMIX_AUTO_UPDATE !== "0";
+      if (auto) await checkUpdate({command:docker,store:updates}).catch(() => console.warn("Cloud update check failed; retrying in five minutes."));
+      const probeScript = readFileSync(new URL("./power-probe.mjs", import.meta.url), "utf8");
+      const probe = (id, container, action, payload) => docker(
+        ["exec","-e","LIMIX_PROBE_SECRET","-e","LIMIX_PROBE_HOST","-e","LIMIX_UPDATE_PROBE",container,"node","--input-type=module","-e",probeScript,"--",action],
+        {LIMIX_PROBE_SECRET:homeBootstrapSecret(token,id), LIMIX_PROBE_HOST:new URL(originFor(id,origins)).host, LIMIX_UPDATE_PROBE:JSON.stringify(payload ?? {})}
+      ).catch(()=>"unknown");
+      let release;
+      for (const id of homes) {
+        if (power?.[id] === "asleep" || !originFor(id,origins)) continue;
+        const entry=updates.state.homes[id];
+        const container=await updateCompose(id,['ps','-q','home'],entry?.image).catch(()=>'');
+        if(!container)continue;
+        let intent;
+        try { intent=JSON.parse(await probe(id,container,'--update-intent')); } catch { continue; }
+        const report = async (payload) => {
+          const up=await updateCompose(id,['ps','-q','home'],updates.state.homes[id]?.image).catch(()=>'');
+          return Boolean(up && await probe(id,up,'--update-status',payload)==='reported');
+        };
+        const apply = (candidate, payload) => updateHome({
+          id, target:candidate.target ?? candidate.image, tag:candidate.tag, command:docker, compose:updateCompose, store:updates,
+          prepare: async (homeId,c) => await probe(homeId,c,'--prepare-update',payload)==='prepared'
+        });
+        try {
+          if(intent.mode!=='legacy') await serviceManualUpdate({id,intent,store:updates,latest:()=>release??=latestManagedRelease(),
+            pull:(tag)=>pullManagedImage(docker,tag), report, apply:(candidate)=>apply(candidate,{manualUpdateId:candidate.requestId,version:candidate.tag.slice(1)})});
+          if(auto && ['legacy','idle'].includes(intent.mode) && updates.state.candidate) {
+            await apply(updates.state.candidate,intent.mode==='legacy'?{}:{automaticUpdate:true});
+          }
+        } catch {
+          console.warn("Cloud home update failed:",id);
+          if(updates.state.homes[id]?.pending)throw new Error("Cloud update recovery requires attention");
         }
       }
       const images=Object.fromEntries(Object.entries(updates.state.homes).filter(([,entry])=>entry.image).map(([id,entry])=>[id,entry.image]));

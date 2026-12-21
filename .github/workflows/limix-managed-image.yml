@@ -30,7 +30,7 @@ jobs:
         env:
           LIMIX_DESKTOP_IMAGE: limix-desktop:fixture
         run: |
-          node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs
+          node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs deploy/managed-beta/manual-update.test.mjs
           LIMIX_HOME_IMAGE=limix-managed-home:beta node deploy/managed-beta/smoke.mjs
           LIMIX_HOME_IMAGE=limix-managed-home:beta node deploy/managed-beta/update-smoke.mjs
       - name: Publish versioned managed image

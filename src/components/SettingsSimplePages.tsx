@@ -1,7 +1,7 @@
 import { BillingPlans } from "./BillingPlans";
 import { pageIsThisComputer } from "@/lib/companion-bridge";
 import type { ReactNode } from "react";
-import type { AppSettingsSection } from "@/state/store";
+import { useStore, type AppSettingsSection } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { appVersion } from "@/lib/app-links";
 import { SIMPLE_ONLY } from "@/lib/simple-only";
@@ -38,6 +38,7 @@ import { AwayEmailsSetting } from "./AwayEmailsSetting";
 import { ImportSettings } from "./ImportSettings";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
+import { CloudUpdatesRow } from "./CloudUpdatesRow";
 import { AdvancedModeRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, LanguageRow, ReplayTourRow, ChatSuggestionsRow, SendKeyRow, ToolCallsRow, UpdatesRow } from "./AppSettingsRows";
 import { RoomTurnTimeoutSettings } from "./RoomTurnTimeoutSettings";
 import { McpCallTimeoutSettings } from "./McpCallTimeoutSettings";
@@ -285,10 +286,11 @@ function ServerUpdatesRow() {
 }
 
 export function SimpleUpdatesPage({ remoteActive }: { remoteActive: boolean }) {
+  const { state } = useStore();
   return (
     <SettingsGroup block="updates">
       <SettingsRows>
-        {window.ogb?.updater ? <UpdatesRow title={versionTitle()} /> : <ServerUpdatesRow />}
+        {state.config?.cloudHome ? <AdminOnly><CloudUpdatesRow /></AdminOnly> : window.ogb?.updater ? <UpdatesRow title={versionTitle()} /> : <ServerUpdatesRow />}
         <UpdatesConsentRow />
         {!remoteActive && <ReplayTourRow />}
         <DiagnosticsRow simple />
