@@ -18,7 +18,7 @@ it("shows release notes while prefetching and sends install only after the expli
   const download = { ...current, phase: "downloading", latest: "0.3.184", notes: "New Cloud update controls" };
   const get = () => fixture.api.mock.calls.filter(c => !c[1]?.method);
   const posts = () => fixture.api.mock.calls.filter(c => c[1]?.method === "POST").map(c => JSON.parse(c[1].body));
-  fixture.api.mockResolvedValueOnce({ ...current, phase: "idle" })
+  fixture.api.mockResolvedValueOnce({ ...download, phase: "available" })
     .mockResolvedValueOnce(download)
     .mockResolvedValueOnce({ ...download, phase: "ready" })
     .mockResolvedValueOnce({ ...download, phase: "queued" })
@@ -27,6 +27,8 @@ it("shows release notes while prefetching and sends install only after the expli
     await act(async () => root.render(createElement(CloudUpdatesRow)));
     expect(get()).toHaveLength(1);
     expect(posts()).toEqual([]);
+    expect(host.textContent).toContain("A new version is available");
+    expect(host.querySelector("button")?.textContent).toBe("Check for updates");
     await act(async () => host.querySelector("button")!.click());
     expect(posts()).toEqual([{ action: "check" }]);
     expect(host.textContent).toContain("Version 0.3.184");

@@ -134,7 +134,7 @@ export function createCloudSignedRoutes(deps: {
       const minutes = (parsed as { idleMinutes?: unknown } | null)?.idleMinutes;
       if (minutes !== undefined && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= 24 * 60)) { json(res, 400, { error: "invalid_idle_minutes" }); return true; }
       const request = parsed as { automaticUpdate?: unknown; manualUpdateId?: unknown; version?: unknown } | null;
-      if (request?.automaticUpdate === true && deps.managedUpdate && !deps.managedUpdate.allowsAutomatic()) {
+      if (request?.automaticUpdate === true && deps.managedUpdate) {
         json(res, 409, { ok: false }); return true;
       }
       const manual = request?.manualUpdateId !== undefined;

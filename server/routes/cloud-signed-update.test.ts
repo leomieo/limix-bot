@@ -31,6 +31,12 @@ it("uses the signed host for download status and respects queued, busy and appro
     return {status,body:JSON.parse(text)};
   }
   expect((await request("GET",CLOUD_POWER_PATH+"?updates=1")).body.managed.mode).toBe("idle");
+  const scan={phase:"scan",checkedAt:now(),target:"0.3.184"};
+  expect((await request("POST",MANAGED_UPDATE_STATUS_PATH,scan,"incorrect-fixture-key")).status).toBe(401);
+  expect((await request("POST",MANAGED_UPDATE_STATUS_PATH,scan)).status).toBe(200);
+  expect(update.view().phase).toBe("available");
+  expect((await request("POST",CLOUD_POWER_SLEEP_PATH,{automaticUpdate:true})).status).toBe(409);
+  expect(prepareSleep).not.toHaveBeenCalled();
   expect(update.requestCheck()).toBe(true);
   const intent=(await request("GET",CLOUD_POWER_PATH+"?updates=1")).body.managed;
   const ready={id:intent.id,phase:"ready",target:"0.3.184"};

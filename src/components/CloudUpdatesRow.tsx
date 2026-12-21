@@ -6,10 +6,10 @@ import { productName } from "@/lib/brand";
 import { SettingRow } from "./SettingsPrimitives";
 
 const endpoint = "/api/updates/managed";
-type Phase = "idle" | "checking" | "downloading" | "ready" | "queued" | "updating" | "current" | "error" | "rolled-back";
+type Phase = "available" | "idle" | "checking" | "downloading" | "ready" | "queued" | "updating" | "current" | "error" | "rolled-back";
 type Update = { current: string; hostReady: boolean; phase: Phase; latest?: string; releaseUrl?: string; notes?: string };
 const texts = {
-  idle: "cloudUpdate.idle", checking: "cloudUpdate.checking", downloading: "cloudUpdate.downloading",
+  available: "cloudUpdate.available", idle: "cloudUpdate.idle", checking: "cloudUpdate.checking", downloading: "cloudUpdate.downloading",
   ready: "cloudUpdate.ready", queued: "cloudUpdate.queued", updating: "cloudUpdate.updating",
   current: "cloudUpdate.current", error: "cloudUpdate.error", "rolled-back": "cloudUpdate.rolledBack",
 } as const;
