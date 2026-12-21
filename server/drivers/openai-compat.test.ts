@@ -71,6 +71,60 @@ describe("OpenAICompatDriver", () => {
     }
   });
 
+
+  it.each([200, 401])("uses only the 9Router catalog and Chat Completions (%s)", async (modelStatus) => {
+    const previousModel = process.env.OPENAI_COMPAT_MODEL;
+    process.env.OPENAI_COMPAT_MODEL = "do-not-inherit-this-model";
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (raw: string | URL, init?: RequestInit) => {
+      const url = String(raw);
+      calls.push({ url, init });
+      if (url.endsWith("/models")) {
+        return Response.json(modelStatus === 200 ? { data: [{ id: "fixture-combo" }] } : {}, { status: modelStatus });
+      }
+      return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        { headers: { "content-type": "text/event-stream" } });
+    }));
+    const inst = await OpenAICompatDriver.create({
+      instanceId: "router", displayName: "9Router", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "https://9router.limixmedia.com/v1", profile: "limix-9router", key: "router-test-secret", tools: false }),
+      environment: { OPENAI_COMPAT_API_KEY: "not-the-router-key" },
+    });
+    const events = recordEvents(inst.adapter);
+    try {
+      await inst.refreshModels?.();
+      expect(inst.models.options.map(model => model.id)).toEqual(modelStatus === 200 ? ["fixture-combo"] : []);
+      if (modelStatus === 200) {
+        await inst.adapter.sendTurn({ threadId: "router", text: "Say OK." });
+        expect(await events.until(e => e.type === "turn.completed")).toMatchObject({ ok: true });
+        const chat = calls.find(c => c.url.endsWith("/chat/completions"))!;
+        expect(JSON.parse(String(chat.init?.body)).model).toBe("fixture-combo");
+      }
+      expect(calls.every(call => call.url.startsWith("https://9router.limixmedia.com/v1/") &&
+        call.init?.redirect === "error" && new Headers(call.init?.headers).get("authorization") === "Bearer router-test-secret")).toBe(true);
+    } finally {
+      events.stop();
+      await inst.dispose();
+      if (previousModel === undefined) delete process.env.OPENAI_COMPAT_MODEL;
+      else process.env.OPENAI_COMPAT_MODEL = previousModel;
+    }
+  });
+
+  it("does not try the workspace key if a saved 9Router preset has no key", async () => {
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    const inst = await OpenAICompatDriver.create({
+      instanceId: "router", displayName: "9Router", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "https://9router.limixmedia.com/v1", profile: "limix-9router" }),
+      environment: { OPENAI_COMPAT_API_KEY: "unrelated-workspace-key" },
+    });
+    try {
+      await inst.refreshModels?.();
+      expect(request).not.toHaveBeenCalled();
+      expect(inst.models.options).toEqual([]);
+    } finally { await inst.dispose(); }
+  });
+
   it("honours an explicit url and apiKeyEnv override", () => {
     const cfg = OpenAICompatDriver.decodeConfig({
       url: "https://api.groq.com/openai/v1/",

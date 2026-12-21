@@ -15,7 +15,7 @@ ICONS = {
     "icon.icns": ("build/icon.icns",),
 }
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
-CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding", "chat-retry-211", "release-199-211", "openai-local-video")
+CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding", "chat-retry-211", "release-199-211", "openai-local-video", "nine-router")
 
 
 def apply_layer(source, edits, label):
@@ -62,6 +62,17 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
     def source(rel):
         contents = planned[rel] if rel in planned else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
+
+    # Restore the preceding runtime layer before replaying this dependent gateway patch.
+    nine_router = json.loads((root / "limix/patches/nine-router.json").read_text(encoding="utf-8"))
+    for rel, edits in nine_router.items():
+        current = source(rel)
+        previous = current
+        for edit in reversed(edits):
+            if edit["after"] in previous:
+                previous = previous.replace(edit["after"], edit["before"], 1)
+        if previous != current:
+            planned[rel] = previous.encode("utf-8")
 
     creative = json.loads((root / "limix/patches/ai-creative-stack.json").read_text(encoding="utf-8"))
     for rel, edits in creative.items():
