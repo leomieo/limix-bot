@@ -20,6 +20,8 @@ import { Select } from "./Select";
 import { SettingsDisclosureRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { OllamaModels, ollamaShortStatus } from "./OllamaStatusLine";
 import { InstanceProviderMark } from "./ProviderIcons";
+import { NineRouterRow } from "./OpenAiCompatServers";
+import { LIMIX_9ROUTER_URL } from "../../shared/limix-9router";
 
 interface ProbeResult {
   ok: boolean;
@@ -431,10 +433,12 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
   more: { id: string; open: boolean; onToggle: () => void };
 }) {
   const [opened, setOpened] = useState<string | null>(null);
-  const featured = rows.filter((instance) => isReady(instance) || instance.authentication !== undefined || instance.codexEndpoint || instance.claudeEndpoint);
   const [addingXingchi, setAddingXingchi] = useState(false);
   const canAdd = !rows.length || rows.some(instance => !instance.readOnly);
-  const others = rows.filter((instance) => !featured.includes(instance));
+  const otherRows = rows.filter(instance => !(canAdd && !instance.readOnly && !instance.managed &&
+    instance.instanceId.startsWith("openai-compat-") && instance.url === LIMIX_9ROUTER_URL));
+  const featured = otherRows.filter((instance) => isReady(instance) || instance.authentication !== undefined || instance.codexEndpoint || instance.claudeEndpoint);
+  const others = otherRows.filter((instance) => !featured.includes(instance));
   return (
     <>
       <SettingsGroup label={t("settings.simple.ai.yours")} actions={<RefreshEngines />}>
@@ -459,6 +463,7 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
               </div>
             );
           })}
+          <NineRouterRow canAdd={canAdd} />
         </SettingsRows>
       </SettingsGroup>
       {(others.length > 0 || canAdd) && (

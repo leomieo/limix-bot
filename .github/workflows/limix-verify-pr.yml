@@ -40,6 +40,9 @@ jobs:
         run: >-
           pnpm exec vitest run
           server/drivers/openai-compat-video.test.ts
+          server/drivers/openai-compat.test.ts
+          server/routes/openai-compat-endpoints.test.ts
+          src/components/AgentEndpoints.dom.test.ts
           server/workspace-read.e2e.test.ts
           server/hybrid-plugin.e2e.test.ts
           server/plugin-hub-hybrid.test.ts

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { LIMIX_9ROUTER_PROFILE, LIMIX_9ROUTER_URL } from "../shared/limix-9router.ts";
 import type { InstanceConfig, InstanceConfigMap } from "./contracts.ts";
 
 export const ADDED_ENDPOINT_PREFIX = "openai-compat-";
@@ -31,6 +32,7 @@ export const addEndpointSchema = z.object({
   key: z.string().trim().min(1).max(4096),
   models: z.array(z.string().trim().min(1).max(200)).max(64).optional(),
   catalog: z.enum(["lmstudio", "ollama"]).optional(),
+  profile: z.literal(LIMIX_9ROUTER_PROFILE).optional(),
 }).strict();
 
 export type AddEndpoint = z.infer<typeof addEndpointSchema>;
@@ -43,11 +45,12 @@ export function addEndpoint(instances: InstanceConfigMap, body: AddEndpoint): { 
   const url = endpointBaseUrl(body.url);
   if (!url) return { error: "Enter an http or https base URL without a user name, password or query string." };
   if (/^https?:\/\//i.test(body.key)) return { error: "That API key looks like a URL. Paste the secret key itself, not a web address." };
+  if (body.profile && (url !== LIMIX_9ROUTER_URL || body.catalog)) return { error: "Use the preset 9Router HTTPS address with Chat Completions." };
   const instanceId = `${ADDED_ENDPOINT_PREFIX}${randomUUID()}`;
   const models = [...new Set(body.models ?? [])];
   instances[instanceId] = {
     driver: "openai-compat", displayName: body.displayName, access: "api",
-    config: { key: body.key, url, ...(models.length ? { managedModels: models } : {}), ...(body.catalog ? { catalog: body.catalog } : {}) },
+    config: { key: body.key, url, ...(body.profile ? { profile: body.profile } : {}), ...(models.length ? { managedModels: models } : {}), ...(body.catalog ? { catalog: body.catalog } : {}) },
   };
   return { instanceId };
 }

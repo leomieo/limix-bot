@@ -4,6 +4,7 @@ import { titleCaseModelId, type ModelCatalog, type ProviderDriver } from "../con
 import { operatorEnvKey } from "../credential-env.ts";
 import { isIP } from "node:net";
 import { isLoopback } from "../provider-key-check.ts";
+import { LIMIX_9ROUTER_PROFILE, LIMIX_9ROUTER_URL } from "../../shared/limix-9router.ts";
 import { lmStudioV1Catalog } from "./local-inject.ts";
 import { isContextName, isOllama, pickedName, serveWithWindow } from "./ollama-context.ts";
 import { isOllamaServer, OLLAMA_PLACEHOLDER_KEY, ollamaOrigin, ollamaUnavailable, onOllamaPort, probeOllama, thinkingEffort, type OllamaModel, type OllamaStatus } from "./ollama.ts";
@@ -92,6 +93,7 @@ export function isOpenAIChatModel(id: string): boolean {
 
 export interface OpenAICompatConfig {
   tools?: boolean;
+  profile?: typeof LIMIX_9ROUTER_PROFILE;
   url: string;
   apiKeyEnv: string;
   /** Which model list the server serves besides /models: OpenAI's own, LM Studio's native /api/v1/models, or
@@ -148,12 +150,15 @@ function decodeConfig(raw: unknown): OpenAICompatConfig {
   const config = (raw ?? {}) as Record<string, unknown>;
   if (config.tools !== undefined && typeof config.tools !== "boolean") throw new Error("tools must be a boolean");
   if (config.managedModels !== undefined && (!Array.isArray(config.managedModels) || !config.managedModels.length || config.managedModels.some(model => typeof model !== "string" || !model.trim()))) throw new Error("Invalid managed models.");
-  const ownKey = typeof config.apiKeyEnv === "string" && OWN_KEY_ENVS.has(config.apiKeyEnv);
+  const nineRouter = config.profile === LIMIX_9ROUTER_PROFILE;
+  if (nineRouter && (config.url !== LIMIX_9ROUTER_URL || config.catalog)) throw new Error("Invalid 9Router preset address or catalog.");
+  const ownKey = nineRouter || (typeof config.apiKeyEnv === "string" && OWN_KEY_ENVS.has(config.apiKeyEnv));
   if (config.catalog !== undefined && !CATALOGS.includes(config.catalog as never)) throw new Error("catalog must be \"openai\", \"lmstudio\" or \"ollama\"");
   if (config.replyWaitMinutes !== undefined && !isReplyWait(config.replyWaitMinutes)) throw new Error(`replyWaitMinutes must be a whole number from 1 to ${MAX_REPLY_WAIT_MINUTES}`);
   const envUrl = ownKey ? undefined : process.env.OPENAI_COMPAT_URL;
   return {
     ...(config.tools !== undefined ? { tools: config.tools as boolean } : {}),
+    ...(nineRouter ? { profile: LIMIX_9ROUTER_PROFILE } : {}),
     ...(config.managedModels ? { managedModels: config.managedModels as string[] } : {}),
     ...(isReplyWait(config.replyWaitMinutes) ? { replyWaitMinutes: config.replyWaitMinutes } : {}),
     url: (typeof config.url === "string" && config.url ? config.url : envUrl || "https://openrouter.ai/api/v1")
@@ -191,10 +196,12 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
 
   async create(input) {
     const { config } = input;
+    const nineRouter = config.profile === LIMIX_9ROUTER_PROFILE;
     // An instance naming its own key variable reads only that one: the workspace key must not reach its host.
     const ownKeyVariable = config.apiKeyEnv !== DEFAULT_KEY_ENV;
     const savedKey =
       config.key ??
+      (nineRouter ? "" : undefined) ??
       input.environment[config.apiKeyEnv] ??
       (ownKeyVariable ? undefined : input.environment[DEFAULT_KEY_ENV]) ??
       operatorEnvKey(config.apiKeyEnv) ??
@@ -209,7 +216,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const missingKey = !ownKeyVariable || OWN_KEY_ENVS.has(config.apiKeyEnv)
       ? "No API key — open Settings → API keys."
       : `no API key — set ${config.apiKeyEnv} or add it to the instance config`;
-    const seeded = config.catalog === "openai" ? OPENAI_MODELS : isOllamaServer(config) ? NO_MODELS : DEFAULT_MODELS;
+    const seeded = nineRouter ? NO_MODELS : config.catalog === "openai" ? OPENAI_MODELS : isOllamaServer(config) ? NO_MODELS : DEFAULT_MODELS;
     let catalog: ModelCatalog = config.managedModels
       ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) }
       : config.model
@@ -294,6 +301,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         const response = await fetch(`${config.url}/models`, {
           headers: { authorization: `Bearer ${apiKey}` },
           signal: AbortSignal.timeout(8_000),
+          ...(nineRouter ? { redirect: "error" as const } : {}),
         });
         if (!response.ok) return;
         type Row = OpenRouterModelRow & Record<string, unknown> & { name?: unknown; created?: unknown; owned_by?: unknown };
@@ -373,6 +381,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       apiUrl: config.url,
       tools: config.tools,
       computerUse: true,
+      chatCompletionsOnly: nineRouter,
       nudgeAnnouncedAction: true,
       models: () => catalog,
       refreshModels: fetchModels,

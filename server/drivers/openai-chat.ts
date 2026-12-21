@@ -121,6 +121,7 @@ interface RuntimeOptions<Config> {
   /** A text-only model keeps the computer and browser tools but never receives a screenshot or attachment. */
   imageInput?: (model: string) => boolean;
   videoInput?: (model: string) => Promise<boolean>;
+  chatCompletionsOnly?: boolean;
   /** Some models list `variants`; the picked one reaches `requestBody`. */ modelVariants?: boolean;
   /** False for a model its server says cannot call tools: its turns go without them instead of being refused. */ toolUse?: (model: string) => boolean;
   /** Why the server cannot answer now (not running, nothing to run), asked before the key is. */
@@ -295,7 +296,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       const response = await send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
         method: "POST",
-        ...(messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type !== "text")) ? { redirect: "error" as const } : {}),
+        ...(options.chatCompletionsOnly || messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type !== "text")) ? { redirect: "error" as const } : {}),
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: payload,
         signal: activeSignal,
@@ -470,17 +471,17 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     tools: ChatToolDefinition[] = [],
     onUsage?: TextGenerationOptions["onUsage"], variant?: string,
   ): Promise<Completion> => {
-    const video = hasVideo(messages);
+    const chatOnly = options.chatCompletionsOnly || hasVideo(messages);
     for (;;) {
       let replied = false;
       try {
-        return await completeOn(video ? "chat" : routes.routeFor(model, tools.length > 0), messages, model, stream, signal, onDelta && ((text, kind) => {
+        return await completeOn(chatOnly ? "chat" : routes.routeFor(model, tools.length > 0), messages, model, stream, signal, onDelta && ((text, kind) => {
           replied = true;
           onDelta(text, kind);
         }), tools, onUsage, variant);
       } catch (error) {
         if (!(error instanceof ModelRouteRefused) || replied || signal?.aborted) throw error;
-        if (video || !routes.advance(model, error.refusal)) throw new ChatProtocolError(noRouteLeft(error.message));
+        if (chatOnly || !routes.advance(model, error.refusal)) throw new ChatProtocolError(noRouteLeft(error.message));
         console.warn(`${options.driverKind}: ${model} answered ${error.refusal}; now on ${routes.routeFor(model, true)}`);
       }
     }

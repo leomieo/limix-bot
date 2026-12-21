@@ -89,6 +89,23 @@ describe("added OpenAI-compatible servers", () => {
     expect(listed.body.instances.find((row: any) => row.instanceId === "openaiCompat")).not.toHaveProperty("url");
   });
 
+
+  it("pins the 9Router preset to its HTTPS address and keeps the existing provider unchanged", async () => {
+    const { cfg, persisted, call } = await serve();
+    const before = structuredClone(cfg.instances?.openaiCompat);
+    const gateway = { displayName: "9Router", profile: "limix-9router", key: SECRET };
+    const wrong = await call("POST", "/api/instances/openai-compat", { ...gateway, url: "https://different.example/v1" });
+    expect(wrong.status).toBe(400);
+    expect(persisted).toHaveLength(0);
+    const added = await call("POST", "/api/instances/openai-compat", { ...gateway, url: "https://9router.limixmedia.com/v1" });
+    expect(added.status, added.text).toBe(201);
+    expect(added.text).not.toContain(SECRET);
+    expect(cfg.instances?.[added.body.instanceId]?.config).toEqual({
+      key: SECRET, profile: "limix-9router", url: "https://9router.limixmedia.com/v1",
+    });
+    expect(cfg.instances?.openaiCompat).toEqual(before);
+  });
+
   it("refuses base URLs carrying credentials or query strings, and keys that are URLs", async () => {
     const { cfg, call } = await serve();
     for (const url of ["https://user:pass@example.com/v1", "https://example.com/v1?api-key=secret", "ftp://example.com/v1", "example.com/v1"]) {
