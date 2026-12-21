@@ -3,7 +3,9 @@ import type { SendTurnInput } from "../contracts.ts";
 
 export interface ChatImagePart { type: "image_url"; image_url: { url: string } }
 export interface ChatTextPart { type: "text"; text: string }
-export type ChatContentPart = ChatTextPart | ChatImagePart;
+export interface ChatVideoPart { type: "video_url"; video_url: { url: string } }
+export type ChatContentPart = ChatTextPart | ChatImagePart | ChatVideoPart;
+export const CHAT_MP4_MAX_BYTES = 12 * 1024 * 1024;
 const IMAGE_BYTES = 20 * 1024 * 1024;
 const MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 export const CHAT_IMAGE_BUDGET = 32 * 1024 * 1024;
@@ -13,7 +15,7 @@ export function chatImageBudget() {
   let used = 0;
   return (parts: string | ChatContentPart[] | null) => {
     if (!Array.isArray(parts)) return;
-    const added = parts.reduce((total, part) => total + (part.type === "image_url" ? part.image_url.url.length : 0), 0);
+    const added = parts.reduce((total, part) => total + (part.type === "image_url" ? part.image_url.url.length : part.type === "video_url" ? part.video_url.url.length : 0), 0);
     if (used + added > CHAT_IMAGE_BUDGET) throw new Error("Turn image budget exceeded (32 MiB encoded); screenshot cannot be retained. An operation may already have taken effect; inspect its state before retrying.");
     used += added;
   };
@@ -44,14 +46,24 @@ export function chatImage(item: { mimeType?: unknown; data?: unknown }): ChatIma
 }
 
 export function chatUserContent(turn: SendTurnInput): string | ChatContentPart[] {
-  if (!turn.images?.length) return turn.text;
+  const video = turn.videos?.[0];
+  if (!turn.images?.length && !video) return turn.text;
   const budget = chatImageBudget();
-  return [{ type: "text", text: turn.text }, ...turn.images.map(image => {
+  const parts: ChatContentPart[] = [{ type: "text", text: turn.text }, ...(turn.images ?? []).map(image => {
     if (statSync(image.path).size > IMAGE_BYTES) throw new Error("Image exceeds 20 MB");
     const part = chatImage({ mimeType: image.mime, data: readFileSync(image.path).toString("base64") });
     budget([part]);
     return part;
   })];
+  if (video) {
+    const details = statSync(video.path);
+    const length = details.size;
+    if (!details.isFile() || video.mime !== "video/mp4" || length !== video.bytes || length > CHAT_MP4_MAX_BYTES) throw new Error("Invalid MP4 attachment size or type.");
+    const bytes = readFileSync(video.path);
+    if (bytes.length !== length || bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("Invalid MP4 attachment.");
+    parts.push({ type: "video_url", video_url: { url: "data:video/mp4;base64," + bytes.toString("base64") } });
+  }
+  return parts;
 }
 
 export function chatToolImages(callId: string, images?: ChatImagePart[]): ChatContentPart[] {

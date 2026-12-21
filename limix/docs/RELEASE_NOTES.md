@@ -1,3 +1,13 @@
+Limix Bot 0.3.182
+
+## Tiếng Việt
+
+- Chat gửi trực tiếp một MP4 tối đa 12 MiB cho máy chủ mô hình tương thích OpenAI trên cùng máy khi mô hình hỗ trợ video. Kết nối khác giữ cách xử lý video hiện có.
+
+## English
+
+- Chat can send a single MP4 up to 12 MiB to an OpenAI-compatible loopback server that declares video support for the selected model. Other connections retain existing video handling.
+
 Limix Bot 0.3.181
 
 ## Tiếng Việt

@@ -8674,6 +8674,7 @@ async function beginTurn(
         text: withTurnClock(clock, withRecalled(recalled, attachmentsForBox(dispatchContext.turnText, cwd) + shareNote.text + devsReports.note(threadId, Boolean(integrations.agents)))),
         ...(recalled ? { recalled } : {}),
         images: dispatchContext.images,
+        videos: opts?.compactOnly ? undefined : resolvedImages.videos,
         approvalMode: approvalModeForTurn(bot, commsDepth > 0, threadId),
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
         toolScope: guestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? toolScope : operatorIndustryScope(bot.id, toolScope, instance.driverKind),
@@ -10059,12 +10060,14 @@ async function runClaimedGroupMemberTurn(
   const burstIds = new Set(operation?.queuedQueueIds ?? []);
   const burstOverrides: Array<{ messageId: string; text: string }> = [];
   const burstImages: ReturnType<typeof extractTurnImages>["images"] = [];
+  const burstVideos: ReturnType<typeof extractTurnImages>["videos"] = [];
   if (usesNativeImageInput && !cardContinuation) {
     for (const message of store.activePath(threadId)) {
       if (message.role !== "user" || message.kind !== "text" || !message.text) continue;
       if (!message.queueId || !burstIds.has(message.queueId)) continue;
       const resolved = extractTurnImages(message.text);
       burstOverrides.push({ messageId: message.id, text: resolved.text });
+      burstVideos.push(...resolved.videos);
       burstImages.push(...resolved.images, ...await videoFramesWithin(burstImages.length + resolved.images.length, resolved.videos));
     }
   }
@@ -10627,6 +10630,7 @@ async function runClaimedGroupMemberTurn(
         text: roomSession.text,
         ...(roomRecalled ? { recalled: roomRecalled } : {}),
         images: turnImages,
+        videos: [...burstVideos, ...resolvedLatestImages.videos],
         approvalMode: turnApprovalMode,
         toolScope: roomGuestConfined || outsideDrivenThread(threadId) || proactive.fence.confines(threadId) ? roomToolScope : operatorIndustryScope(readyBot.id, roomToolScope, instance.driverKind),
         ...(roomGuestConfined ? { guestConfined: true, confinedWhy: confinedWhy(threadId) } : {}),
