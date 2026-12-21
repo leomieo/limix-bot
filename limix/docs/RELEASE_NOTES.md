@@ -1,3 +1,13 @@
+Limix Bot 0.3.184
+
+## Tiếng Việt
+
+- Limix Cloud có thể hiện phiên bản mới và ghi chú phát hành, tự tải gói sau khi kiểm tra, rồi chờ chủ máy bấm Cập nhật. Chỉ cài khi bot rảnh và khôi phục bản trước nếu bản mới không khởi động. Cần cập nhật trình quản lý Cloud trên máy chủ một lần để mở tính năng này.
+
+## English
+
+- Limix Cloud can show release details, prefetch a verified update, then install it after the owner confirms and the home is idle. Health-check failure rolls back to the previous release. The feature requires a one-time upgrade of the Cloud host manager.
+
 Limix Bot 0.3.183
 
 ## Tiếng Việt
