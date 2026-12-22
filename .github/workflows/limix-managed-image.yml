@@ -41,5 +41,12 @@ jobs:
           v=$(node -p "require('./package.json').version")
           docker tag limix-managed-home:beta "ghcr.io/leomieo/limix-bot:managed-v$v"
           docker tag limix-desktop:fixture "ghcr.io/leomieo/limix-bot:desktop-v$v"
-          docker push "ghcr.io/leomieo/limix-bot:desktop-v$v"
-          docker push "ghcr.io/leomieo/limix-bot:managed-v$v"
+          push_with_retry() {
+            for delay in 0 10 25; do
+              sleep "$delay"
+              if docker push "$1"; then return 0; fi
+            done
+            return 1
+          }
+          push_with_retry "ghcr.io/leomieo/limix-bot:desktop-v$v"
+          push_with_retry "ghcr.io/leomieo/limix-bot:managed-v$v"
