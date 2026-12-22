@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { setLocalCallProvider, useLocalCallProvider } from "@/lib/local-call-provider";
-import { api, useStore } from "@/state/store";
+import type { LimixVoiceRoute } from "../../shared/limix-voice";
+import { api, useStore, type ConfigStatus } from "@/state/store";
 import type { LiveProvider, LiveSettings } from "../../shared/wire";
 import { Select } from "./Select";
 
@@ -15,7 +16,30 @@ export function LiveProviderSettings() {
   const live: LiveSettings = state.config?.live ?? { configured: false, voice: "", readTypedReplies: true, idleMinutes: 5 };
   const provider: LiveProvider = live.provider ?? "openai";
   const local = useLocalCallProvider();
-  const localConfigured = state.config?.tts?.dedicatedLocalCall === true;
+  const route = state.config?.tts?.limixVoiceRoute;
+  const [account, setAccount] = useState<{ access: "internal" | "customer" | "guest" | "local" | "unknown"; ready: boolean } | null>(null);
+  useEffect(() => {
+    if (route === undefined) return;
+    let pending = true;
+    api<{ access: "internal" | "customer" | "guest" | "local" | "unknown"; ready: boolean }>("/api/tts/limix-account")
+      .then((data) => { if (pending) setAccount(data); })
+      .catch(() => { if (pending) setAccount(null); });
+    return () => { pending = false; };
+  }, [route, state.config?.tts?.limixVoicePublicReady, state.config?.tts?.limixVoicePrivateReady]);
+  const localConfigured = account?.ready ?? (state.config?.tts?.dedicatedLocalCall === true);
+  const privateAllowed = account?.access === "internal" || account?.access === "local";
+  const setVoiceRoute = async (next: LimixVoiceRoute) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const config = await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ tts: { limixVoiceRoute: next } }) });
+      dispatch({ type: "configStatus", config });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
   const [endpoint, setEndpoint] = useState(live.azureEndpoint ?? "");
   const [deployment, setDeployment] = useState(live.azureDeployment ?? "");
   const [saving, setSaving] = useState(false);
@@ -61,6 +85,23 @@ export function LiveProviderSettings() {
       <div className="text-[12px] text-ink-tertiary">
         {t(localConfigured ? "call.live.provider.vietnamese.hint" : "call.live.provider.vietnamese.pending")}
       </div>
+      {route !== undefined && (
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-[13px] text-ink-secondary">{t("call.live.voiceRoute")}</span>
+          <Select size="sm" value={route} disabled={saving} onChange={(event) => {
+            const mode = event.target.value;
+            if (mode === "auto" || mode === "private" || mode === "public") void setVoiceRoute(mode);
+          }}>
+            <option value="auto">{t("call.live.voiceRoute.auto")}</option>
+            <option value="private" disabled={!state.config?.tts?.limixVoicePrivateReady || !privateAllowed}>{t("call.live.voiceRoute.private")}</option>
+            <option value="public" disabled={!state.config?.tts?.limixVoicePublicReady}>{t("call.live.voiceRoute.public")}</option>
+          </Select>
+        </label>
+      )}
+      {route !== undefined && <div className="text-[12px] text-ink-tertiary">
+        {account?.access === "internal" ? t("call.live.voiceRoute.internalAccount") :
+          account?.access === "customer" ? t("call.live.voiceRoute.customerAccount") : t("call.live.voiceRoute.hint")}
+      </div>}
       {!local && provider === "azure" && (
         <form
           className="flex flex-col gap-2"

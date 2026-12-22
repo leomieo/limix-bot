@@ -373,6 +373,7 @@ const appConfigSchema = z.object({
   tts: z.object({
     key: optionalText,
     fishKey: optionalText,
+    limixVoiceRoute: z.enum(["auto", "private", "public"]).optional(),
     limixVoiceKey: z.string().trim().regex(/^(?:lv_[a-f0-9]{64})?$/).optional(),
     geminiKey: optionalText,
     voice: optionalText,
@@ -477,7 +478,7 @@ export interface AppConfig extends HelperConfig {
   /** A named host from the user's SSH config. Authentication stays with SSH. */
   vps?: { sshAlias?: string };
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
-  tts?: { key?: string; fishKey?: string; limixVoiceKey?: string; geminiKey?: string; voice?: string; provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai"; baseUrl?: string; model?: string; fishModel?: FishTtsModel; everyReply?: boolean };
+  tts?: { key?: string; fishKey?: string; limixVoiceKey?: string; limixVoiceRoute?: "auto" | "private" | "public"; geminiKey?: string; voice?: string; provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai"; baseUrl?: string; model?: string; fishModel?: FishTtsModel; everyReply?: boolean };
   decider?: DeciderConfig;
   imageGen?: ImageGenerationConfig;
   live?: LiveConfig;

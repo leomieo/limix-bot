@@ -1,3 +1,17 @@
+Limix Bot 0.3.191
+
+## Tiếng Việt
+
+- Thêm Cổng API Limix Voice trong Cài đặt → AI → Giọng nói và cuộc gọi. Chọn kết nối nội bộ, cổng công khai vc.limixmedia.com hoặc giữ chế độ tự động.
+- Đường nội bộ dùng kết nối do quản trị viên cấu hình, không gửi khóa công khai tới mạng LAN. Khi chọn riêng một đường, bot không tự chuyển sang đường khác.
+- Quản trị viên phân loại quyền thoại của tài khoản Cloud tại Máy Cloud trên admin.limixmedia.com. Tài khoản nội bộ ưu tiên kết nối riêng; khách hàng dùng cổng công khai.
+
+## English
+
+- Adds a Limix Voice API route selector under Settings → AI → Voice and calls. Choose the private route, public vc.limixmedia.com, or the existing automatic behavior.
+- The private route is operator configured. Public keys are never sent to the private network, and explicit route choices do not fall back.
+- Cloud voice access is classified by the administrator: internal accounts default to the private route; customers use the public gateway.
+
 Limix Bot 0.3.190
 
 ## Tiếng Việt

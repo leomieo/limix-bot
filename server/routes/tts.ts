@@ -1,9 +1,10 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
 import { once } from "node:events";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
+import type { VoiceAccountAccess } from "../tts/limix-voice-account.ts";
 import { limixCallService, LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
 import { streamVieNeuPcm, VIENEU_PCM_RATE, VIENEU_RUST_MODEL } from "../tts/chatterbox.ts";
-import { LIMIX_VOICE_ORIGIN } from "../../shared/limix-voice.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import * as fish from "../tts/fish.ts";
@@ -18,14 +19,33 @@ export const TRANSCRIBE_MAX_BYTES = 12 * 1024 * 1024;
 
 export interface TtsRouteDeps {
   config(): AppConfig;
+  voiceAccess?(): Promise<VoiceAccountAccess>;
 }
 
 export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
   let localTranscriptions = 0;
   let dedicatedSpeakers = 0;
-  return async ({ req, res, url, path, method, json, readBody }) => {
+  const accessFor = async (auth: RequestAuth) => !ownerOrAdmin(auth) ? "guest" : deps.voiceAccess ? deps.voiceAccess() : "local";
+  const selectVoice = (cfg: AppConfig, access: VoiceAccountAccess | "local" | "guest") => {
+    if (access === "guest") return undefined;
+    const chosen = cfg.tts?.limixVoiceRoute ?? "auto";
+    if (access === "internal" && chosen === "auto") {
+      return limixCallService(cfg.tts?.limixVoiceKey, process.env, "private");
+    }
+    if (access !== "internal" && access !== "local") {
+      if (chosen === "private") return undefined;
+      return limixCallService(cfg.tts?.limixVoiceKey, process.env, "public");
+    }
+    return limixCallService(cfg.tts?.limixVoiceKey, process.env, chosen);
+  };
+  return async ({ req, res, url, path, method, json, readBody, auth }) => {
     if (!path.startsWith("/api/tts/")) return PASS;
     const cfg = deps.config();
+    if (method === "GET" && path === "/api/tts/limix-account") {
+      const access = await accessFor(auth);
+      res.setHeader("cache-control", "no-store");
+      return json(res, 200, { access, ready: Boolean(selectVoice(cfg, access)) });
+    }
     if (method === "POST" && path === "/api/tts/prepare") {
       const body = await readBody(req);
       // Replies speak while they are still being written, from text no stored message has scrubbed yet: held secrets
@@ -70,7 +90,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const voice = typeof body.voiceId === "string" ? body.voiceId : undefined;
       const pcm = body.format === "pcm";
       const dedicated = body.localCall === true;
-      const local = dedicated ? limixCallService(cfg.tts?.limixVoiceKey) : undefined;
+      const local = dedicated ? selectVoice(cfg, await accessFor(auth)) : undefined;
       if (dedicated && (!pcm || !local)) return json(res, 409, { error: "Local call voice is not configured" });
       if (dedicated && dedicatedSpeakers >= 2) return json(res, 429, { error: "Local call voice is busy" });
       const rustBase = local?.base ?? cfg.tts?.baseUrl?.trim();
@@ -128,8 +148,8 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
     }
     if (method === "POST" && (path === "/api/tts/transcribe-local" || path === "/api/tts/local-call/transcribe")) {
       const dedicated = path === "/api/tts/local-call/transcribe";
-      const local = dedicated ? limixCallService(cfg.tts?.limixVoiceKey) : undefined;
-      const port = dedicated ? (local?.port ?? (local?.base === LIMIX_VOICE_ORIGIN ? LIMIX_VOICE_ORIGIN : undefined)) : localSttPort();
+      const local = dedicated ? selectVoice(cfg, await accessFor(auth)) : undefined;
+      const port = dedicated ? (local?.port ?? local?.base) : localSttPort();
       if (!port || (!dedicated && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL))) {
         req.resume();
         return json(res, 409, { error: "Local voice is not enabled" });
