@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw)!=n: return self.reply(400,{'error':'incomplete input'})
             pcm=np.frombuffer(raw,dtype='<i2').astype(np.float32)/32768
             if np.max(np.abs(pcm))<0.012: return self.reply(200,{'text':''})
-            segments,_=model.transcribe(np.pad(pcm,(2400,2400)),language='vi',beam_size=1,temperature=0,condition_on_previous_text=False,max_new_tokens=100)
+            segments,_=model.transcribe(np.pad(pcm,(4000,4000)),language='vi',beam_size=1,temperature=0,condition_on_previous_text=False,max_new_tokens=100)
             self.reply(200,{'text':' '.join(s.text.strip() for s in segments).strip()[:2000]})
         except (BrokenPipeError,ConnectionResetError): pass
         except Exception: self.reply(500,{'error':'recognition failed'})

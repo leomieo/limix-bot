@@ -21,3 +21,9 @@ The reference adapter is deploy/local-voice/phowhisper.py. Install its requireme
 PhoWhisper is not bundled. Use local model files only and verify the download against its publisher's checksum. The CT100 pilot used the community conversion quocphu/PhoWhisper-ct2-FasterWhisper at revision 259886b7eab5b9dceebac333eb1ddc080968cb0a. Its Base model.bin SHA-256 was 749e2389ff33ce4149f2edcdb5dbf9b7c6a3ada8ffc5fa071d04b8ec4f6352f8. The service accepts one inference at a time and rejects excess work. It does not save microphone audio or transcripts.
 
 Bộ nối mẫu không đóng kèm mô hình, chỉ đọc mô hình đã tải về và đã kiểm tra mã SHA-256. Dịch vụ chỉ nghe trên địa chỉ nội bộ của máy và không lưu đoạn ghi âm hay bản chép lời.
+
+## Account scope / Quyền theo tài khoản
+
+The preview uses the normal session and send permissions on the workspace where it runs. A signed-in desktop window attached to that same Cloud workspace is the same client boundary; a standalone desktop workspace is separate. Do not enable standalone access to a Hosted workspace's speech services using an embedded Mini LT key. An account-managed release needs a server-owned audio relay, workspace membership checked for each session, short-lived device authorization that can be revoked, resource ceilings per account, and a private upstream. Do not forward the end user's account credential to the recognizer or log audio contents; external TTS-only API keys are a different feature.
+
+Bản thử chỉ dùng quyền sẵn có của workspace nơi nó chạy. Bản desktop mở chính workspace Cloud và workspace desktop chạy độc lập là hai trường hợp khác nhau. Chưa tuyên bố cả hai dùng chung quyền thoại cho đến khi kiểm tra quyền đăng nhập, thu hồi quyền và hạn mức; không nhúng khóa máy Mini LT vào ứng dụng.
