@@ -7,7 +7,8 @@ import { SettingRow } from "./SettingsPrimitives";
 
 const endpoint = "/api/updates/managed";
 type Phase = "available" | "idle" | "checking" | "downloading" | "ready" | "queued" | "updating" | "current" | "error" | "rolled-back";
-type Update = { current: string; hostReady: boolean; phase: Phase; latest?: string; releaseUrl?: string; notes?: string };
+type Update = { current: string; hostReady: boolean; phase: Phase; latest?: string; releaseUrl?: string; notes?: string; backupTicket?: string };
+type Backup = { phase: "preparing" | "backing-up" | "complete" | "error"; percent: number | null };
 const texts = {
   available: "cloudUpdate.available", idle: "cloudUpdate.idle", checking: "cloudUpdate.checking", downloading: "cloudUpdate.downloading",
   ready: "cloudUpdate.ready", queued: "cloudUpdate.queued", updating: "cloudUpdate.updating",
@@ -21,6 +22,7 @@ export function CloudUpdatesRow() {
   const [sending, setSending] = useState(false);
   const sendingNow = useRef(false);
   const requestOrder = useRef(0);
+  const [backup, setBackup] = useState<Backup | null>(null);
   const [installed, setInstalled] = useState<string | null>(null);
   const installTarget = useRef<string | null>(null);
 
@@ -51,6 +53,30 @@ export function CloudUpdatesRow() {
     return () => { active = false; clearInterval(timer); };
   }, []);
 
+  const backupTicket = update?.backupTicket;
+  useEffect(() => {
+    setBackup(null);
+    if (!backupTicket) return;
+    let active = true, reading = false;
+    const abort = new AbortController();
+    const poll = async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        const next = await fetch(endpoint + "/backup", {
+          headers: { "x-limix-update-ticket": backupTicket }, cache: "no-store",
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(2500)]),
+        }).then(r => r.ok ? r.json() as Promise<Backup> : null);
+        if (active && next && ["preparing", "backing-up", "complete", "error"].includes(next.phase) &&
+            (next.percent === null || (Number.isInteger(next.percent) && next.percent >= 0 && next.percent <= 100))) setBackup(next);
+      } catch { /* The previous value is retained only for this install ticket. */ }
+      finally { reading = false; }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 3000);
+    return () => { active = false; clearInterval(timer); abort.abort(); };
+  }, [backupTicket]);
+
   async function request(action: "check" | "install") {
     if (sendingNow.current || !update?.hostReady || (action === "install" && (update.phase !== "ready" || !update.latest))) return;
     const order = ++requestOrder.current;
@@ -75,6 +101,10 @@ export function CloudUpdatesRow() {
   const busy = sending || busyPhase;
   const reload = Boolean(installed || (update?.current && appVersion() !== "dev" && update.current !== appVersion()));
   const status = reload ? t("cloudUpdate.installed", { version: update?.current ?? installed! })
+    : backupTicket && backup?.phase === "preparing" ? t("cloudUpdate.backupPreparing")
+    : backupTicket && backup?.phase === "backing-up" && backup.percent !== null ? t("cloudUpdate.backupPercent", { percent: backup.percent })
+    : backupTicket && backup?.phase === "complete" ? t("cloudUpdate.backupComplete")
+    : backupTicket && backup?.phase === "error" ? t("cloudUpdate.backupError")
     : failure && !installTarget.current ? t("cloudUpdate.connection")
     : failure && installTarget.current ? t("cloudUpdate.reconnect")
     : update && !update.hostReady && !busy ? t("cloudUpdate.hostUnavailable")

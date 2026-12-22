@@ -38,6 +38,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     return {
       current, hostReady: isLive(), phase: available ? "available" : item?.phase ?? "idle",
       ...(scannedAt ? { scannedAt } : {}),
+      ...(item && ["queued", "updating"].includes(item.phase) ? { backupTicket: item.id } : {}),
       ...(detail?.target ? { latest: detail.target, releaseUrl: "https://github.com/leomieo/limix-bot/releases/tag/v" + detail.target } : {}),
       ...(detail?.notes ? { notes: detail.notes } : {}),
     };

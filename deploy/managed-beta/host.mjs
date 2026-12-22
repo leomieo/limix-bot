@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { updateStore, scanUpdate, updateHome, recoverHome, latestManagedRelease, pullManagedImage } from "./updater.mjs";
 import { createManualUpdateStager, serviceManualUpdate } from "./manual-update.mjs";
+import { BACKUP_PROGRESS_VOLUME } from "./backup-progress.mjs";
 import { dockerInvocation } from "./docker-backend.mjs";
 import { execFile } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -144,11 +145,37 @@ if (import.meta.main) {
   await ensureTunnel((await call("tunnel")).token);
   console.log("Cloud tunnel ready; preparing wake proxy");
   const wakeRunning = await docker(["ps", "-a", "--filter", "name=^"+wakeName+"$", "--format", "{{.State}}"]);
-  if (!wakeRunning) await docker(["run", "-d", "--name", wakeName, "--restart", "unless-stopped", "--network", EDGE_NETWORK,
+  const progressImage = await docker(["image", "inspect", "--format",
+    '{{index .Config.Labels "com.limix.backup-progress"}}', process.env.LIMIX_HOME_IMAGE]).catch(() => "") === "1";
+  const proxyHasProgress = Boolean(wakeRunning && await docker(["inspect","--format",
+    '{{range .Mounts}}{{println .Name}}{{end}}',wakeName]).then(s=>s.split(/\r?\n/).includes(BACKUP_PROGRESS_VOLUME)).catch(()=>false));
+  const startWake = (withProgress) => docker(["run", "-d", "--name", wakeName, "--restart", "unless-stopped", "--network", EDGE_NETWORK,
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--read-only", "--user", "1000:1000", "--memory", "128m", "--pids-limit", "64",
+    ...(withProgress ? ["--mount", "type=volume,source="+BACKUP_PROGRESS_VOLUME+",target=/var/lib/limix-update-progress,readonly"] : []),
     "--no-healthcheck", "-e", "LIMIX_WAKE_HOST_TOKEN", "-e", "LIMIX_WAKE_SUFFIX", "--entrypoint", "node", process.env.LIMIX_HOME_IMAGE, "/opt/limix-wake-proxy.mjs"],
     { LIMIX_WAKE_HOST_TOKEN: createHmac("sha256", token).update("limix-wake-proxy-v1").digest("base64url"), LIMIX_WAKE_SUFFIX: process.env.LIMIX_WAKE_SUFFIX || "limixmedia.com" });
-  else if (wakeRunning !== "running") await docker(["start", wakeName]);
+  let progressEnabled = proxyHasProgress;
+  if (!wakeRunning) {
+    await startWake(progressImage);
+    progressEnabled = progressImage;
+  } else if (progressImage && !proxyHasProgress) {
+    const previous = wakeName + "-prior";
+    await docker(["rename", wakeName, previous]);
+    try {
+      if (wakeRunning === "running") await docker(["stop", previous]);
+      await startWake(true);
+      await delay(1000);
+      if (await docker(["inspect","--format","{{.State.Running}}",wakeName]) !== "true")
+        throw new Error("New wake proxy did not start");
+      progressEnabled = true;
+    } catch {
+      await docker(["rm", "-f", wakeName]).catch(() => {});
+      await docker(["rename", previous, wakeName]);
+      await docker(["start", wakeName]);
+      console.warn("Backup progress unavailable; previous wake proxy restored.");
+    }
+    if (progressEnabled) await docker(["rm", previous]).catch(() => {});
+  } else if (wakeRunning !== "running") await docker(["start", wakeName]);
   const updates = updateStore();
   const stageManualUpdate = createManualUpdateStager();
   let tunnelReady = true;
@@ -196,6 +223,7 @@ if (import.meta.main) {
         };
         const apply = (candidate, payload) => updateHome({
           id, target:candidate.target ?? candidate.image, tag:candidate.tag, command:docker, compose:updateCompose, store:updates,
+          progressTicket: progressEnabled ? candidate.requestId : undefined,
           prepare: async (homeId,c) => await probe(homeId,c,'--prepare-update',payload)==='prepared'
         });
         try {

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync } from '
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { backupWithProgress, BACKUP_PROGRESS_VOLUME } from "./backup-progress.mjs";
 
 export const UPDATE_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const imageId = /^sha256:[a-f0-9]{64}$/;
@@ -43,7 +44,7 @@ export function homeVolume(id,info) {
   return expected;
 }
 
-export async function updateHome({id,target,tag,command,compose,store,prepare=async()=>false,pause=sleep}) {
+export async function updateHome({id,target,tag,command,compose,store,prepare=async()=>false,pause=sleep,progressTicket}) {
   const entry=store.state.homes[id] ||= {};
   if(entry.blocked===tag)return;
   const container=await compose(id,['ps','-q','home'],entry.image);
@@ -67,7 +68,14 @@ export async function updateHome({id,target,tag,command,compose,store,prepare=as
     const oldBackup=await command(['volume','ls','--filter','name=^'+backup+'$','--format','{{.Name}}']);
     if(oldBackup===backup)await command(['volume','rm',backup]);
     await command(['volume','create',backup]);
-    await command(['run','--rm','--user','0','--entrypoint','tar','--mount','type=volume,source='+volume+',target=/source,readonly','--mount','type=volume,source='+backup+',target=/backup',old,'-czf','/backup/data.tgz','-C','/source','.']);
+    const mounts=['--mount','type=volume,source='+volume+',target=/source,readonly','--mount','type=volume,source='+backup+',target=/backup'];
+    if (typeof progressTicket === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(progressTicket)) {
+      const code='await ('+backupWithProgress.toString()+')(...process.argv.slice(1));';
+      await command(['run','--rm','--user','0',...mounts,'--mount','type=volume,source='+BACKUP_PROGRESS_VOLUME+',target=/progress',
+        '--entrypoint','node',old,'--input-type=module','-e',code,'--','/source','/backup/data.tgz','/progress/'+id+'.json',progressTicket]);
+    } else {
+      await command(['run','--rm','--user','0','--entrypoint','tar',...mounts,old,'-czf','/backup/data.tgz','-C','/source','.']);
+    }
     task.stage='backed-up';store.save();
     await compose(id,['up','-d','--no-build','--force-recreate','home'],target);
     await waitHealthy(command,await compose(id,['ps','-q','home'],target),pause);

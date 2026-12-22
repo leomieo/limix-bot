@@ -19,3 +19,18 @@ Trình quản lý tự kiểm tra thông tin bản phát hành mỗi 3 tiếng, 
 Each provisioned Cloud machine has separate storage and sign-in sessions. Bots can receive messages from connected channels while their environment is running and online. For hosting on Windows, see the [Limix Cloud Server guide](../windows-server-app/README.md).
 
 The host checks release information every three hours without downloading or installing an image. Check for updates in Settings to download the verified package, then explicitly choose Install update. Updates are deferred while a Cloud machine is busy. The host takes a data snapshot before replacing the image and attempts recovery if the new version fails to start. Allow disk space for snapshots and a brief interruption.
+
+### Tiến độ sao lưu cập nhật / Update backup progress
+
+Tiến độ được tính theo số byte của luồng TAR dữ liệu đã xử lý, không theo thời gian.
+Bước đo ban đầu không hiện phần trăm. Sau khi ghi xong tệp nén mới hiện 100%; bước
+kiểm tra bản mới và khôi phục vẫn tách riêng. Proxy đọc trạng thái từ volume riêng
+ngay cả khi ứng dụng Cloud đang dừng.
+
+Progress counts actual archive-input bytes. Measuring is indeterminate. 100% means
+the compressed backup was finalized, not that the upgrade succeeded. Deploy the
+host manager and its managed image together, setting LIMIX_HOME_IMAGE to the new
+verified managed image. The first host restart replaces the wake proxy to add its
+read-only progress volume; schedule it in a maintenance window. Older proxies
+fall back to the existing update status. A workspace's owner-issued ticket permits
+only its current numeric backup status, not its files or update controls.
