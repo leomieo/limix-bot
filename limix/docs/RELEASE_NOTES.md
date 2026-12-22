@@ -1,3 +1,13 @@
+Limix Bot 0.3.186
+
+## Tiếng Việt
+
+- Nếu tiến trình Codex đã thoát nhưng tiến trình con vẫn giữ luồng nhật ký mở, Limix Bot kết thúc lượt lỗi thay vì để cuộc trò chuyện kẹt ở “Đang xử lý”. Lượt đã bắt đầu không tự chạy lại.
+
+## English
+
+- If Codex exits but a helper keeps its output pipes open, Limix Bot ends the failed turn instead of leaving the chat stuck on “Working”. Accepted turns are not replayed.
+
 Limix Bot 0.3.185
 
 ## Tiếng Việt

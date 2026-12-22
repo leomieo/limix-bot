@@ -1,9 +1,12 @@
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { codexLaunchesStarting, codexLaunchLimit, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, tryCodexLaunchSlot } from "./codex-process.ts";
+import { codexLaunchesStarting, codexLaunchLimit, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, observeCodexExit, tryCodexLaunchSlot } from "./codex-process.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe("Codex launch slots", () => {
@@ -51,5 +54,32 @@ describe("keepStopping", () => {
     await expect(keepStopping(async () => { calls++; return false; }, () => true)).resolves.toBe(false);
     expect(calls).toBe(12);
     await expect(keepStopping(async () => true, () => false)).resolves.toBe(false);
+  });
+});
+
+describe("Codex exit observation", () => {
+  it("settles once when exit is known but an inherited pipe prevents close", async () => {
+    vi.useFakeTimers();
+    const child = new EventEmitter();
+    const ended = vi.fn();
+    observeCodexExit(child as unknown as ChildProcess, ended);
+    child.emit("exit", null, "SIGKILL");
+    expect(ended).not.toHaveBeenCalled();
+    await vi.runAllTimersAsync();
+    expect(ended).toHaveBeenCalledExactlyOnceWith(null, "SIGKILL");
+    child.emit("close", null, "SIGKILL");
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses close immediately if output drains before the fallback", async () => {
+    vi.useFakeTimers();
+    const child = new EventEmitter();
+    const ended = vi.fn();
+    observeCodexExit(child as unknown as ChildProcess, ended);
+    child.emit("exit", 0, null);
+    child.emit("close", 0, null);
+    expect(ended).toHaveBeenCalledExactlyOnceWith(0, null);
+    await vi.runAllTimersAsync();
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 });

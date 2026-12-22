@@ -36,6 +36,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Verify Cloud update schedule and installation guards
         run: node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs deploy/managed-beta/manual-update.test.mjs
+      - name: Verify Codex exit recovery
+        run: >-
+          pnpm exec vitest run
+          server/drivers/codex-process.test.ts server/drivers/codex.test.ts
+          -t 'Codex exit observation|exited app-server never closes'
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify chat, Hybrid Plugins, and the sidebar

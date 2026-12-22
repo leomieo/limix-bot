@@ -65,6 +65,28 @@ export function spawnHoldingSlot<T extends ChildProcess>(release: () => void, sp
   }
 }
 
+const CODEX_EXIT_DRAIN_MS = 1_000;
+
+/** Node may emit exit without close while descendants retain the stdio pipes. */
+export function observeCodexExit(
+  child: ChildProcess,
+  ended: (code: number | null, signal: NodeJS.Signals | null) => void,
+): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const closed = (code: number | null, signal: NodeJS.Signals | null) => {
+    clearTimeout(timer);
+    child.off("exit", exited);
+    child.off("close", closed);
+    ended(code, signal);
+  };
+  const exited = (code: number | null, signal: NodeJS.Signals | null) => {
+    timer = setTimeout(() => closed(code, signal), CODEX_EXIT_DRAIN_MS);
+    timer.unref();
+  };
+  child.once("exit", exited);
+  child.once("close", closed);
+}
+
 const STARTUP_METHODS = new Set(["initialize", "config/read", "thread/start", "thread/resume", "thread/unarchive", "turn/start"]);
 
 /** A loaded host can take minutes to start an app-server and its MCP servers; later calls answer quickly. */
