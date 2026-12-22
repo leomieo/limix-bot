@@ -1,3 +1,17 @@
+Limix Bot 0.3.190
+
+## Tiếng Việt
+
+- Thêm Khóa API Limix Voice trong Cài đặt → AI → Giọng nói và cuộc gọi, cùng mục với các nhà cung cấp giọng khác. Địa chỉ API cố định: https://vc.limixmedia.com.
+- Khi chọn Tiếng Việt (Limix Voice), một khóa xử lý cả nghe lẫn đọc; nếu không nhập khóa, vẫn dùng được kết nối nội bộ do quản trị viên đã bật. Không đổi mô hình hay dịch vụ mặc định của bot.
+- Trang cấp khóa dùng tài khoản Limix Bot. Có thể tạo một khóa, cấp lại hoặc thu hồi mà không ảnh hưởng các tài khoản khác.
+
+## English
+
+- Adds the Limix Voice key in Settings → AI → Voice and calls, with https://vc.limixmedia.com as its fixed API origin.
+- One key handles speech recognition and playback when Vietnamese (Limix Voice) is selected. An operator-configured private connection remains available without a personal key. Existing provider defaults and bot models are unchanged.
+- Sign in with Limix Bot to create, replace, or revoke your voice API key.
+
 Limix Bot 0.3.189
 
 ## Tiếng Việt
