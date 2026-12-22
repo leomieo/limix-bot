@@ -3991,6 +3991,33 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       delete process.env.FAKE_CODEX_ACK_CRASH;
     }
   }, 20_000);
+  it("fails an accepted turn without replay when an exited app-server never closes its pipes", async () => {
+    const ackGate = join(scratch, "ack-crash-open-pipes-gate");
+    process.env.FAKE_CODEX_ACK_CRASH = ackGate;
+    const realSpawnCli = procs.spawnCli;
+    const spawnSpy = vi.spyOn(procs, "spawnCli").mockImplementation((...args: Parameters<typeof procs.spawnCli>) => {
+      const child = realSpawnCli(...args);
+      if (!args[1].includes("app-server")) return child;
+      child.once("exit", () => child.removeAllListeners("close"));
+      let stdout = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString();
+        if (stdout.includes('"result":{"turn":{"id":"turn-1"}}')) writeFileSync(ackGate, "");
+      });
+      return child;
+    });
+    try {
+      await create();
+      await instance.adapter.sendTurn({ threadId: "exit-with-inherited-pipes", text: "hi" });
+      const done = await recorder.until((e) => e.type === "turn.completed");
+      expect(done).toMatchObject({ ok: false, stopReason: "exit_before_result" });
+      expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
+      expect(recorder.events.some((e) => e.type === "turn.retrying")).toBe(false);
+    } finally {
+      spawnSpy.mockRestore();
+      delete process.env.FAKE_CODEX_ACK_CRASH;
+    }
+  }, 20_000);
   it("does not blame stale stderr when the app-server is killed mid-turn", async () => {
     const stderrGate = join(scratch, "exit-mid-turn-stderr-gate");
     const killGate = join(scratch, "exit-mid-turn-kill-gate");
