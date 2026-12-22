@@ -49,6 +49,8 @@ const IDLE: SpeechSnapshot = { status: "idle" };
 const PREFETCH_WINDOW = 3;
 
 export class Speaker {
+  constructor(private readonly prefetchWindow = PREFETCH_WINDOW) {}
+
   private snapshot: SpeechSnapshot = IDLE;
   private watchers = new Set<(s: SpeechSnapshot) => void>();
   private token = 0;
@@ -220,7 +222,7 @@ export class Speaker {
       let index = 0;
       let playedAll = false;
       for (;;) {
-        while (inFlight.length < PREFETCH_WINDOW && index + inFlight.length < pending.length) {
+        while (inFlight.length < this.prefetchWindow && index + inFlight.length < pending.length) {
           const block = index + inFlight.length;
           inFlight.push(render(pending[block]!, block));
         }

@@ -5,6 +5,7 @@ import {
   liveMedia, onLiveStreamConnected, onServerCall, resetLiveMedia, setLiveMuted, startLiveCall, subscribeLiveMedia, takeLiveCallAction,
 } from "./live-call-media";
 import { ApiError } from "@/state/store";
+import { Speaker, type SpeechStream } from "./tts";
 
 class FakeTrack { enabled = true; stopped = false; stop() { this.stopped = true; } }
 class FakeChannel {
@@ -74,6 +75,29 @@ const windowIs = (dictation: Partial<DesktopCapabilities["dictation"]>) => () =>
 afterEach(() => { resetLiveMedia(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("live call media", () => {
+  it("opts into the configured speaker without playing provider audio or extending the Live wire", async () => {
+    const playRemote = vi.fn();
+    const output = { push: vi.fn(), cancel: vi.fn(), end: vi.fn(async () => {}) };
+    const begin = vi.spyOn(Speaker.prototype, "begin").mockReturnValue(output as unknown as SpeechStream);
+    try {
+      configureLiveMedia({ ...fakes(), playRemote });
+      await startLiveCall({ botId: "b1", threadId: "t1", localVoice: { voiceId: "Trúc Ly" } });
+      peer.ontrack?.({ track });
+      expect(playRemote).not.toHaveBeenCalled();
+      expect(JSON.parse(String(request.mock.calls[0][1].body))).not.toHaveProperty("localVoice");
+      const event = (type: string, delta: string) => peer.channel.onmessage?.({ data: JSON.stringify({ type, delta }) });
+      event("session.output_transcript.delta", "Đang kiểm tra. ");
+      expect(begin).toHaveBeenCalledWith({ botId: "b1", voiceId: "Trúc Ly" });
+      expect(output.push).toHaveBeenCalledWith("Đang kiểm tra.");
+      event("session.input_transcript.delta", "Dừng");
+      expect(output.cancel).toHaveBeenCalledOnce();
+      expect(peer.channel.sent).toEqual([]);
+      event("session.output_transcript.delta", "Em nghe đây. ");
+      await hangUpLiveCall();
+      expect(output.cancel).toHaveBeenCalledTimes(2);
+      expect(track.stopped).toBe(true);
+    } finally { begin.mockRestore(); }
+  });
   it("sends the offer as a desktop call and applies the answer", async () => {
     configureLiveMedia({ ...fakes(), capabilities: windowIs({ available: true, engine: "apple-speech", onDevice: true }) });
     await startLiveCall({ botId: "b1", threadId: "t1" });

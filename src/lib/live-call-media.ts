@@ -6,6 +6,8 @@ import { openExternalLink } from "./app-links";
 import { endCall, startCall } from "./call";
 import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
+import { Speaker } from "./tts";
+import { LiveLocalVoice, watchLiveSpeech } from "./live-local-voice";
 
 export type LiveMediaPhase = "idle" | "starting" | "live" | "ending" | "ended" | "failed";
 
@@ -102,6 +104,9 @@ let connectTimer: ReturnType<typeof setTimeout> | null = null;
 let stopGestureWait: (() => void) | null = null;
 let serverCall: LiveCallState | null = null;
 let serverAttached = false;
+let localVoice: LiveLocalVoice | null = null;
+let stopLocalMic: (() => void) | null = null;
+let stopLocalErrors: (() => void) | null = null;
 const watchers = new Set<() => void>();
 
 function set(patch: Partial<LiveMediaState>) {
@@ -177,7 +182,7 @@ function liveClient(capabilities: DesktopCapabilities): "desktop" | "web" {
   return inWebBrowser(capabilities) ? "web" : "desktop";
 }
 
-export async function startLiveCall(target: { botId: string; threadId: string }): Promise<void> {
+export async function startLiveCall(target: { botId: string; threadId: string; localVoice?: { voiceId?: string } }): Promise<void> {
   if (isLiveCallRunning(state.phase)) return;
   release();
   const mine = ++generation;
@@ -188,11 +193,21 @@ export async function startLiveCall(target: { botId: string; threadId: string })
     const stream = await deps.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (mine !== generation) return void stream.getTracks().forEach((track) => track.stop());
     microphone = stream;
+    if (target.localVoice) {
+      const localSpeaker = new Speaker(1);
+      const opts = { botId: target.botId, voiceId: target.localVoice.voiceId };
+      const output = new LiveLocalVoice(() => localSpeaker.begin(opts));
+      localVoice = output;
+      stopLocalMic = watchLiveSpeech(stream, () => !state.muted && output.active, () => output.interrupt());
+      stopLocalErrors = localSpeaker.subscribe(({ error }) => {
+        if (error && mine === generation) set({ notice: t("call.live.localVoiceError") });
+      });
+    }
     for (const track of stream.getAudioTracks()) track.enabled = !state.muted;
     const connection = deps.createPeer();
     peer = connection;
     connection.ontrack = (event) => {
-      if (mine !== generation) return;
+      if (mine !== generation || target.localVoice) return;
       void Promise.resolve(deps.playRemote(event.track)).catch(() => {
         if (mine !== generation) return;
         set({ notice: t("call.live.clickToHear") });
@@ -416,6 +431,10 @@ function onChannelMessage(raw: unknown) {
     closeTimer ??= setTimeout(() => finish({ text: t("call.live.ended"), dropped: false }), SERVER_CLOSE_GRACE_MS);
     return;
   }
+  if (typeof event.delta === "string" && event.delta.trim()) {
+    if (event.type === "session.input_transcript.delta") localVoice?.heard();
+  }
+  if (event.type === "session.output_transcript.delta" && typeof event.delta === "string") localVoice?.add(event.delta);
   const next = applyCaption(state, event);
   if (next.caption === state.caption && next.heard === state.heard) return;
   set(next);
@@ -462,8 +481,16 @@ function sendClose() {
 }
 
 function stopCapturing() {
+  closeLocalVoice();
   microphone?.getTracks().forEach((track) => track.stop());
   microphone = null;
+}
+
+function closeLocalVoice() {
+  stopLocalMic?.();
+  stopLocalErrors?.();
+  localVoice?.close();
+  stopLocalMic = stopLocalErrors = localVoice = null;
 }
 
 function release() {
