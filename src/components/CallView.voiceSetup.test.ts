@@ -16,6 +16,7 @@ const fixture = vi.hoisted(() => ({
   showThreads: true,
   dispatch: vi.fn(),
   startCall: vi.fn(),
+  startOffline: vi.fn(),
   endCall: vi.fn(),
   track: vi.fn(),
   dialog: null as Record<string, unknown> | null,
@@ -62,6 +63,8 @@ vi.mock("./VoiceSetupDialog", () => ({
     return createElement("div", { "data-voice-setup-stub": (props.bot as Bot).id });
   },
 }));
+
+vi.mock("./OfflineCall", () => ({ OfflineCall: () => null, startOfflineCall: fixture.startOffline }));
 
 const { CallButton, CallTargetButton } = await import("./CallView");
 const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
@@ -277,4 +280,14 @@ describe("setting up a voice from the call button", () => {
     expect(after.html).not.toContain("Choose This computer");
     expect(fixture.dialog).toBeNull();
   });
+});
+
+it("uses the normal call button for the configured local microphone and Rust voice, without starting a hosted call", () => {
+  fixture.startOffline.mockClear();
+  vi.stubGlobal("window", { navigator: { mediaDevices: { getUserMedia: vi.fn() } } });
+  fixture.config = { tts: { configured: true, ready: true, provider: "chatterbox", model: "vieneu-rust-q8", localSpeech: true } };
+  click(find(render(), "data-call-button"));
+  expect(fixture.startOffline).toHaveBeenCalledExactlyOnceWith("pepper", "t");
+  expect(fixture.startCall).not.toHaveBeenCalled();
+  expect(fixture.track).not.toHaveBeenCalled();
 });

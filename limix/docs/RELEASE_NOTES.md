@@ -1,3 +1,15 @@
+Limix Bot 0.3.188
+
+- Thêm tùy chọn thử nghiệm gọi hai chiều bằng PhoWhisper và VieNeu, không cần OpenAI Live hay Azure cho âm thanh.
+- Không tự bật trên Cloud. Quản trị viên phải cấu hình cả hai dịch vụ thoại riêng trước khi thử; chưa hỗ trợ quyền gọi dùng chung cho bản cài độc lập.
+- Kiểm thử tự động đã đạt trên bản thử. Khả năng chen lời và khử vọng bằng mic, loa thật chưa được xác nhận.
+
+## English
+
+- Adds an opt-in two-way voice preview with PhoWhisper and VieNeu, without OpenAI Live or Azure for audio.
+- Cloud defaults stay unchanged. Operators must configure both private voice services; shared calling entitlement for standalone desktop is not available.
+- Automated preview tests passed. Physical microphone and speaker echo and interruption testing remain pending.
+
 Limix Bot 0.3.187
 
 ## Tiếng Việt

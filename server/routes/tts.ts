@@ -1,6 +1,7 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
 import { once } from "node:events";
+import { LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
 import { streamVieNeuPcm, VIENEU_PCM_RATE, VIENEU_RUST_MODEL } from "../tts/chatterbox.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -19,6 +20,7 @@ export interface TtsRouteDeps {
 }
 
 export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
+  let localTranscriptions = 0;
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/tts/")) return PASS;
     const cfg = deps.config();
@@ -114,6 +116,44 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       } finally {
         res.off("close", cancel);
       }
+    }
+    if (method === "POST" && path === "/api/tts/transcribe-local") {
+      const port = localSttPort();
+      if (!port || tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL) {
+        req.resume();
+        return json(res, 409, { error: "Local voice is not enabled" });
+      }
+      const size = Number(req.headers["content-length"]);
+      if (req.headers["content-type"] !== "application/octet-stream" ||
+          !Number.isInteger(size) || size < 3200 || size > LOCAL_PCM_MAX || size % 2) {
+        req.resume();
+        return json(res, 400, { error: "Expected up to 12 seconds of mono PCM16" });
+      }
+      if (localTranscriptions >= 2) {
+        req.resume();
+        return json(res, 429, { error: "Local speech recognition is busy" });
+      }
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      res.once("close", cancel);
+      localTranscriptions++;
+      req.setTimeout(8_000, () => req.destroy());
+      try {
+        const pcm = await readLocalPcm(req, size);
+        if (controller.signal.aborted) return;
+        if (!pcm) return json(res, 400, { error: "Incomplete microphone audio" });
+        const result = await recognizeLocalPcm(port, pcm, controller.signal);
+        if (controller.signal.aborted) return;
+        res.setHeader("cache-control", "no-store");
+        if (result.status === 200) return json(res, 200, { text: result.text });
+        return json(res, result.status, { error: "Local speech recognition is unavailable" });
+      } catch {
+        if (!controller.signal.aborted) return json(res, 502, { error: "Local speech recognition is unavailable" });
+      } finally {
+        res.off("close", cancel);
+        localTranscriptions--;
+      }
+      return;
     }
     if (method === "POST" && path === "/api/tts/transcribe") {
       const rawType = req.headers["content-type"];
