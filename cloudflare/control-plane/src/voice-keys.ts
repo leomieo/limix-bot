@@ -64,7 +64,7 @@ export async function authorizeVoice(request: Request, env: Env) {
   throw new HTTPError(limited ? 429 : 401, limited ? "rate_limited" : "unauthorized");
 }
 
-export const voiceAccountContent = '<p class="intro">Một khóa dùng cho cả nghe và đọc tại voicecall.limixmedia.com. Chỉ hiển thị toàn bộ khóa khi tạo hoặc cấp lại.</p><p id="key-summary"></p><input id="key-value" aria-label="Khóa mới" readonly hidden><button class="secondary" id="copy-key" hidden>Sao chép khóa</button><button class="secondary" id="make-key" disabled>Tạo khóa</button><button class="secondary" id="revoke-key" hidden>Thu hồi khóa</button><p><code>POST /v1/transcribe</code> · <code>POST /v1/audio/speech</code></p><button class="secondary" id="voice-signout">Đăng xuất</button>';
+export const voiceAccountContent = '<p class="intro">Một khóa dùng cho cả nghe và đọc tại vc.limixmedia.com. Chỉ hiển thị toàn bộ khóa khi tạo hoặc cấp lại.</p><p id="key-summary"></p><input id="key-value" aria-label="Khóa mới" readonly hidden><button class="secondary" id="copy-key" hidden>Sao chép khóa</button><button class="secondary" id="make-key" disabled>Tạo khóa</button><button class="secondary" id="revoke-key" hidden>Thu hồi khóa</button><p>Địa chỉ API: <code>https://vc.limixmedia.com</code></p><p><code>POST /v1/transcribe</code> · <code>POST /v1/audio/speech</code></p><button class="secondary" id="voice-signout">Đăng xuất</button>';
 export const voiceAccountScript = [
   'const byId=id=>document.getElementById(id), status=byId("status"), value=byId("key-value"), change=byId("make-key"), revoke=byId("revoke-key"), copy=byId("copy-key");',
   'let current=null, enabled=false;',
