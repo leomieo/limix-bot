@@ -12,6 +12,20 @@ Thử nghiệm cuộc gọi hai chiều nội bộ: mic chuyển qua PhoWhisper,
 
 Chỉ bật cho môi trường thử bằng cấu hình máy chủ, không mở cổng nhận dạng ra Internet. Kiểm tra với tai nghe rồi mic và loa thật: loa không được tạo lượt mới, chen lời phải dừng phát mà không hủy công việc, gác máy phải tắt mic và tiếng, đổi chat không được phát lại câu cũ. Bản thử nhận dạng sau khi anh ngừng nói một nhịp, chưa có phụ đề theo từng từ.
 
+## Physical acceptance / Kiểm thử bằng mic và loa thật
+
+Run on the isolated fake-bot preview, first with a headset as a baseline, then with the speakers used for normal calls. The speech detector can stop playback before the transcript filter runs, so “no new chat turn” is not enough.
+
+| Scenario | Pass |
+| --- | --- |
+| Stay silent while Trúc Ly reads a full sentence | Playback runs to the end without cutting off, and no new user turn appears. |
+| Say “Khoan, nói chậm lại” while Trúc Ly is speaking | Old audio stops and does not resume; one new turn retains the first word; no existing bot task is canceled. |
+| Hang up during playback or recognition | Microphone and playback stop; no late turn or audio arrives. |
+
+If the first word is missing, compare a prepared audio clip fed directly to the recognizer with the same clip through the browser capture path before changing model size. Measure mic-end to transcript and transcript to first audible playback separately. Do not store real call audio or transcripts as test artifacts.
+
+Thử tai nghe làm mốc, sau đó thử loa thường dùng. Khi im lặng, giọng Trúc Ly phải đọc hết câu và không gửi tin nhắn. Khi nói chen, tiếng cũ phải dừng, giữ được chữ “Khoan”, chỉ gửi một lượt mới và không hủy việc đang chạy. Khi gác máy, mic và tiếng phải tắt, không được gửi tin muộn. Kiểm thử tự động không thay thế bước này.
+
 ## Local adapter / Bộ nối nội bộ
 
 The reference adapter is deploy/local-voice/phowhisper.py. Install its requirements in an isolated Python 3.11 environment and run it as an unprivileged user with a local CTranslate2 conversion of vinai/PhoWhisper-base that you trust:
