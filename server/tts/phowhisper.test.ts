@@ -1,13 +1,22 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
-import { localSttPort, recognizeLocalPcm } from "./phowhisper.ts";
+import { dedicatedLocalCall, localSttPort, recognizeLocalPcm } from "./phowhisper.ts";
 
 it("only permits a numeric local recognition port", () => {
   for (const invalid of ["", "0", "65536", "http://elsewhere:18084", "1.2", " 18084"]) {
     expect(localSttPort({ LIMIX_LOCAL_STT_PORT: invalid })).toBeUndefined();
   }
   expect(localSttPort({ LIMIX_LOCAL_STT_PORT: "18084" })).toBe(18084);
+});
+
+it("requires a loopback gateway port, a shared voice key and a pinned preset", () => {
+  const key = "a".repeat(48);
+  const env = { LIMIX_LOCAL_CALL_API_PORT: "18085", LIMIX_LOCAL_CALL_API_KEY: key, LIMIX_LOCAL_CALL_VOICE_ID: "truc_ly" };
+  expect(dedicatedLocalCall(env)).toEqual({ port: 18085, base: "http://127.0.0.1:18085", authorization: "Bearer " + key, voice: "truc_ly" });
+  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_API_KEY: "" })).toBeUndefined();
+  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_API_PORT: "https://example.test" })).toBeUndefined();
+  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_VOICE_ID: "" })).toBeUndefined();
 });
 
 it("sends raw PCM only to the configured loopback endpoint and refuses redirects", async () => {

@@ -9,6 +9,15 @@ export function localSttPort(env = process.env): number | undefined {
   return port <= 65_535 ? port : undefined;
 }
 
+export function dedicatedLocalCall(env = process.env) {
+  const port = localSttPort({ LIMIX_LOCAL_STT_PORT: env.LIMIX_LOCAL_CALL_API_PORT });
+  const key = env.LIMIX_LOCAL_CALL_API_KEY?.trim();
+  const voice = env.LIMIX_LOCAL_CALL_VOICE_ID?.trim();
+  return port && key && /^[a-zA-Z0-9_-]{40,96}$/.test(key) && voice && /^[a-z0-9_]{1,64}$/.test(voice)
+    ? { port, base: "http://127.0.0.1:" + port, authorization: "Bearer " + key, voice }
+    : undefined;
+}
+
 export async function readLocalPcm(req: IncomingMessage, size: number): Promise<ArrayBuffer | null> {
   const pcm = new Uint8Array(size);
   let received = 0;
@@ -21,10 +30,10 @@ export async function readLocalPcm(req: IncomingMessage, size: number): Promise<
   return received === size ? pcm.buffer : null;
 }
 
-export async function recognizeLocalPcm(port: number, pcm: ArrayBuffer, signal: AbortSignal) {
+export async function recognizeLocalPcm(port: number, pcm: ArrayBuffer, signal: AbortSignal, authorization?: string) {
   const response = await fetch("http://127.0.0.1:" + port + "/v1/transcribe", {
     method: "POST",
-    headers: { "content-type": "application/octet-stream", accept: "application/json" },
+    headers: { "content-type": "application/octet-stream", accept: "application/json", connection: "close", ...(authorization ? { authorization } : {}) },
     body: pcm,
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),

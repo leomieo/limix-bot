@@ -13,7 +13,7 @@ export function decodePcm16(bytes: Uint8Array): Float32Array<ArrayBuffer> {
 
 export function createLivePcmVoice(
   context: AudioContext,
-  opts: { voiceId?: string },
+  opts: { voiceId?: string; localCall?: boolean },
   onError: () => void,
 ): LiveVoiceStream {
   const controller = new AbortController();
@@ -55,7 +55,7 @@ export function createLivePcmVoice(
     const response = await fetch("/api/tts/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, voiceId: opts.voiceId, format: "pcm" }),
+      body: JSON.stringify({ text, voiceId: opts.voiceId, format: "pcm", ...(opts.localCall ? { localCall: true } : {}) }),
       signal: controller.signal,
     });
     const type = response.headers.get("content-type")?.split(";").map((s) => s.trim());

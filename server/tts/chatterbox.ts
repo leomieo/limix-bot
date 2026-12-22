@@ -150,11 +150,14 @@ export async function synthesizeChatterbox(
   return { bytes: new Uint8Array(await res.arrayBuffer()), mime };
 }
 
-export async function streamVieNeuPcm(text: string, voice: string, baseUrl: string, signal: AbortSignal) {
+export async function streamVieNeuPcm(text: string, voice: string, baseUrl: string, signal: AbortSignal, localAuthorization?: string) {
+  if (localAuthorization && !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(baseUrl)) {
+    throw new Error("The local speech key is only for the loopback gateway");
+  }
   const response = await request(`${apiRoot(baseUrl)}/audio/speech`, {
     method: "POST",
     redirect: "error",
-    headers: { "content-type": "application/json", accept: "audio/pcm", ...vieNeuAuthorization(baseUrl) },
+    headers: { "content-type": "application/json", accept: "audio/pcm", connection: "close", ...(localAuthorization ? { authorization: localAuthorization } : vieNeuAuthorization(baseUrl)) },
     body: JSON.stringify({ model: "tts-1-hd", input: text, voice, response_format: "pcm", stream: true }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   }, "streaming speech", baseUrl);

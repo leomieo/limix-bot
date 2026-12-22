@@ -99,6 +99,7 @@ export interface ConfigStatus {
     everyReply?: boolean;
     /** Fish Audio speech model; present only while Fish is the provider. */
     localSpeech?: boolean;
+    dedicatedLocalCall?: boolean;
     fishModel?: "s2.1-pro" | "s2.1-pro-free";
     /** ElevenLabs voice comes with Cloud Pro; no key is saved. */
     included?: boolean;

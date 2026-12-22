@@ -9,12 +9,12 @@ import { t } from "@/lib/i18n";
 import { BotAvatar } from "./Avatar";
 import { pendingApprovals } from "./PendingApproval";
 
-type LocalLine = ReturnType<typeof openOfflineMicrophone> & { shutdown: AbortController; threadId: string };
+type LocalLine = ReturnType<typeof openOfflineMicrophone> & { shutdown: AbortController; threadId: string; dedicated: boolean };
 const lines = new Map<string, LocalLine>();
 
-export function startOfflineCall(botId: string, threadId: string) {
+export function startOfflineCall(botId: string, threadId: string, dedicated = false) {
   if (currentCall() !== null) return;
-  const line = { ...openOfflineMicrophone(), threadId, shutdown: new AbortController() };
+  const line = { ...openOfflineMicrophone(), threadId, dedicated, shutdown: new AbortController() };
   void line.mic.catch(() => {});
   lines.set(botId, line);
   startCall(botId, () => {
@@ -48,7 +48,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
     let source: MediaStreamAudioSourceNode | undefined;
     const canContinue = () => !disposed && !shutdown.signal.aborted
       && currentCall() === bot.id && latest.current.threadId === line.threadId;
-    const play = new LiveLocalVoice(() => createLivePcmVoice(audio, { voiceId: bot.voice },
+    const play = new LiveLocalVoice(() => createLivePcmVoice(audio, { voiceId: bot.voice, localCall: line.dedicated },
       () => { if (canContinue()) { setNote(t("call.live.localVoiceError")); setPhase("listening"); } }));
     active.current = play;
     const stop = () => {
@@ -77,7 +77,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
           recognizing.current = true;
           setPhase("sending");
           try {
-            const { text } = await api<{ text?: string }>("/api/tts/transcribe-local", {
+            const { text } = await api<{ text?: string }>(line.dedicated ? "/api/tts/local-call/transcribe" : "/api/tts/transcribe-local", {
               method: "POST", headers: { "content-type": "application/octet-stream" },
               body: pcm, signal: shutdown.signal, timeoutMs: 14_000,
             });
