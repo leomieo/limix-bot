@@ -44,6 +44,7 @@ import type { SharedComputers } from "../shared-computers.ts";
 import { parseSkillMd } from "../skills.ts";
 import type { Store } from "../store.ts";
 import * as tts from "../tts/index.ts";
+import { verifyLimixVoiceKey } from "../tts/phowhisper.ts";
 import * as vps from "../vps-computer.ts";
 import { refusalBody, userError, userErrorFields } from "../user-errors.ts";
 import type { ServerErrorBody } from "../../shared/server-text.ts";
@@ -530,6 +531,13 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         const check = await tts.verifyKey("fish", newTts.fishKey.trim());
         if (!check.ok) return json(res, 400, { error: check.message });
       }
+      if (newTts?.limixVoiceKey) {
+        try {
+          if (!(await verifyLimixVoiceKey(newTts.limixVoiceKey))) return json(res, 400, { error: "Limix Voice từ chối khóa API." });
+        } catch {
+          return json(res, 503, { error: "Chưa kết nối được Limix Voice." });
+        }
+      }
       if (newTts?.geminiKey !== undefined) newTts.geminiKey = newTts.geminiKey.trim();
       if (newTts?.geminiKey) {
         const check = await tts.verifyKey("gemini", newTts.geminiKey);
@@ -622,6 +630,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (persisted.opencodeGo?.apiKey !== undefined) persisted.opencodeGo.apiKey = "";
           if (persisted.tts?.key !== undefined) persisted.tts.key = "";
           if (persisted.tts?.fishKey !== undefined) persisted.tts.fishKey = "";
+          if (persisted.tts?.limixVoiceKey !== undefined) persisted.tts.limixVoiceKey = "";
           if (persisted.tts?.geminiKey !== undefined) persisted.tts.geminiKey = "";
           if (persisted.decider?.key !== undefined) persisted.decider.key = "";
           if (persisted.decider?.openrouterKey !== undefined) persisted.decider.openrouterKey = "";
