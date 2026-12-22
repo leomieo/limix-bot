@@ -15,6 +15,7 @@ import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, u
 import { t } from "@/lib/i18n";
 import { speaker } from "@/lib/tts";
 import { localSystemVoiceActive } from "@/lib/local-voice";
+import { useLocalCallProvider } from "@/lib/local-call-provider";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { pushToTalkKeys, usePushToTalk } from "@/lib/push-to-talk";
 import { BotAvatar } from "./Avatar";
@@ -121,9 +122,12 @@ export function CallTargetButton({
   const offlineReady = canLive && voiceReady && state.config?.tts?.localSpeech === true &&
     state.config?.tts?.provider === "chatterbox" && state.config.tts.model === "vieneu-rust-q8" &&
     typeof window !== "undefined" && !!window.navigator?.mediaDevices?.getUserMedia;
-  const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady && !offlineReady;
+  const dedicated = useLocalCallProvider();
+  const dedicatedReady = canLive && state.config?.tts?.dedicatedLocalCall === true &&
+    typeof window !== "undefined" && !!window.navigator?.mediaDevices?.getUserMedia;
+  const unavailable = !active && !liveElsewhere && (dedicated ? !dedicatedReady : !liveMode && !turnsReady && !offlineReady);
   const lineHeldElsewhere = (liveMode || offlineReady) && !onCall && liveLineHeldElsewhere(media, state.liveCall);
-  const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
+  const voiceSetupRequired = !dedicated && capabilitiesReady && supported && !voiceReady;
   const cloudHome = state.config?.cloudHome === true;
   const [helpOpen, setHelpOpen] = useState(false);
   const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
@@ -133,7 +137,7 @@ export function CallTargetButton({
   const setupBot = shownSetupBotId ? state.bots.find((candidate) => candidate.id === shownSetupBotId) : undefined;
   const helpMotion = useMenuMotion(Boolean(unavailable && helpOpen));
   const [menuOpen, setMenuOpen] = useState(false);
-  const startPrompt = canLive && !active && media.needsKey && media.botId === targetId;
+  const startPrompt = !dedicated && canLive && !active && media.needsKey && media.botId === targetId;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -148,7 +152,7 @@ export function CallTargetButton({
     ? t("call.hangUpOn", { name: targetName })
     : liveElsewhere
       ? elsewhereName ? t("call.live.pill", { name: elsewhereName }) : t("call.live.badge")
-      : liveMode
+      : dedicatedReady || (!dedicated && liveMode)
       ? t("call.live.callWith", { name: targetName })
       : !capabilitiesReady
       ? t("call.turns.checking")
@@ -160,7 +164,7 @@ export function CallTargetButton({
             ? t("call.turns.pickVoice")
             : t("call.turns.callName", { name: targetName });
 
-  const reason = !capabilitiesReady
+  const reason = dedicated ? t("call.live.provider.vietnamese.pending") : !capabilitiesReady
     ? t("call.turns.checkingReason")
     : capabilityHelp
       ? capabilityHelp.reason
@@ -181,6 +185,7 @@ export function CallTargetButton({
   useEffect(() => () => dismissStartPrompt(targetId), [targetId]);
 
   const start = (next: CallMode, outputLocalVoice = false) => {
+    if (dedicated) return;
     setHelpOpen(false);
     setMenuOpen(false);
     if (next === "live" && liveThreadId !== undefined) {
@@ -201,6 +206,12 @@ export function CallTargetButton({
   // The Simple composer's + menu: the same choice as this button's own call-mode menu, which it replaces there.
   const requestedStart = useRef<(next: CallMode) => void>(() => {});
   requestedStart.current = (next) => {
+    if (dedicated) {
+      if (active || liveElsewhere || lineHeldElsewhere) return;
+      if (!dedicatedReady || liveThreadId === undefined) { setHelpOpen(true); return; }
+      try { startOfflineCall(targetId, liveThreadId, true); } catch { setHelpOpen(true); }
+      return;
+    }
     // Hidden below while Live's line is held on another device: the + menu must not start a second call either.
     if (active || liveElsewhere || (next === "live" && !canLive) || lineHeldElsewhere) return;
     closePopovers();
@@ -257,8 +268,11 @@ export function CallTargetButton({
             setHelpOpen((open) => !open);
             return;
           }
-          if (offlineReady && liveThreadId !== undefined) {
-            try { startOfflineCall(targetId, liveThreadId); }
+          if ((dedicated ? dedicatedReady : offlineReady) && liveThreadId !== undefined) {
+            try {
+              if (dedicated) startOfflineCall(targetId, liveThreadId, true);
+              else startOfflineCall(targetId, liveThreadId);
+            }
             catch { setHelpOpen(true); }
             return;
           }
@@ -298,7 +312,7 @@ export function CallTargetButton({
           <span className="absolute right-1 top-1 size-1.5 rounded-full bg-warning ring-2 ring-app" aria-hidden="true" />
         )}
       </button>
-      {canLive && !round && (
+      {canLive && !round && !dedicated && (
         <button
           ref={chevronRef}
           type="button"
@@ -359,7 +373,7 @@ export function CallTargetButton({
         >
           <div className="text-[13px] font-medium text-ink">{t("call.turns.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
-          {canLive && (
+          {canLive && !dedicated && (
             <button
               type="button"
               onClick={() => {

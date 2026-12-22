@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   config: { tts: { configured: false } } as Record<string, unknown> | null,
   bots: [] as unknown[],
   showThreads: true,
+  dedicated: false,
   dispatch: vi.fn(),
   startCall: vi.fn(),
   startOffline: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock("@/lib/local-voice", async (importOriginal) => ({
   localSystemVoiceActive: () => false,
 }));
 vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
+vi.mock("@/lib/local-call-provider", () => ({ useLocalCallProvider: () => fixture.dedicated }));
 // No exit animation, so the help card shows exactly while it is open.
 vi.mock("./MenuMotion", async (importOriginal) => ({
   ...await importOriginal<typeof import("./MenuMotion")>(),
@@ -120,6 +122,7 @@ beforeEach(() => {
   fixture.config = { tts: { configured: false } };
   fixture.bots = [pepper, basil];
   fixture.showThreads = true;
+  fixture.dedicated = false;
   fixture.dispatch.mockClear();
   fixture.startCall.mockClear();
   fixture.endCall.mockClear();
@@ -280,6 +283,33 @@ describe("setting up a voice from the call button", () => {
     expect(after.html).not.toContain("Choose This computer");
     expect(fixture.dialog).toBeNull();
   });
+});
+
+it("starts explicitly selected Vietnamese calling without inheriting the global voice provider", () => {
+  fixture.dedicated = true;
+  try {
+    fixture.startOffline.mockClear();
+    vi.stubGlobal("window", { navigator: { mediaDevices: { getUserMedia: vi.fn() } } });
+    fixture.config = { tts: { configured: true, ready: true, provider: "openai", dedicatedLocalCall: true } };
+    click(find(render(), "data-call-button"));
+    expect(fixture.startOffline).toHaveBeenCalledExactlyOnceWith("pepper", "t", true);
+    expect(fixture.startCall).not.toHaveBeenCalled();
+    expect(fixture.track).not.toHaveBeenCalled();
+  } finally { fixture.dedicated = false; }
+});
+
+it("does not fall back to a hosted call if selected Vietnamese speech loses its configuration", () => {
+  fixture.dedicated = true;
+  try {
+    fixture.startOffline.mockClear();
+    fixture.config = { tts: { configured: true, ready: true, provider: "openai" } };
+    click(find(render(), "data-call-button"));
+    expect(render().html).not.toContain("Switch to Live");
+    expect(render().html).not.toContain("Set up voice in an agent profile");
+    expect(fixture.startOffline).not.toHaveBeenCalled();
+    expect(fixture.startCall).not.toHaveBeenCalled();
+    expect(fixture.track).not.toHaveBeenCalled();
+  } finally { fixture.dedicated = false; }
 });
 
 it("uses the normal call button for the configured local microphone and Rust voice, without starting a hosted call", () => {

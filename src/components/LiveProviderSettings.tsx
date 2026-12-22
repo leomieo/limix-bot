@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { t } from "@/lib/i18n";
+import { setLocalCallProvider, useLocalCallProvider } from "@/lib/local-call-provider";
 import { api, useStore } from "@/state/store";
 import type { LiveProvider, LiveSettings } from "../../shared/wire";
 import { Select } from "./Select";
@@ -13,6 +14,8 @@ export function LiveProviderSettings() {
   const { state, dispatch } = useStore();
   const live: LiveSettings = state.config?.live ?? { configured: false, voice: "", readTypedReplies: true, idleMinutes: 5 };
   const provider: LiveProvider = live.provider ?? "openai";
+  const local = useLocalCallProvider();
+  const localConfigured = state.config?.tts?.dedicatedLocalCall === true;
   const [endpoint, setEndpoint] = useState(live.azureEndpoint ?? "");
   const [deployment, setDeployment] = useState(live.azureDeployment ?? "");
   const [saving, setSaving] = useState(false);
@@ -38,15 +41,27 @@ export function LiveProviderSettings() {
         <span className="text-[13px] text-ink-secondary">{t("call.live.provider")}</span>
         <Select
           size="sm"
-          value={provider}
+          value={local ? "vietnamese" : provider}
           disabled={saving}
-          onChange={(event) => void save({ provider: event.target.value as LiveProvider })}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next === "vietnamese") {
+              if (localConfigured) setLocalCallProvider(true);
+              return;
+            }
+            setLocalCallProvider(false);
+            if (next === "openai" || next === "azure") void save({ provider: next });
+          }}
         >
           <option value="openai">{t("call.live.provider.openai")}</option>
           <option value="azure">{t("call.live.provider.azure")}</option>
+          <option value="vietnamese" disabled={!localConfigured}>{t("call.live.provider.vietnamese")}</option>
         </Select>
       </label>
-      {provider === "azure" && (
+      <div className="text-[12px] text-ink-tertiary">
+        {t(localConfigured ? "call.live.provider.vietnamese.hint" : "call.live.provider.vietnamese.pending")}
+      </div>
+      {!local && provider === "azure" && (
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {

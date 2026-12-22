@@ -35,6 +35,7 @@ const { BOAT_OFFER_NOTICE } = await import("@/lib/notices");
 const { applyBrand, DEFAULT_BRAND } = await import("@/lib/brand");
 const { LiveKeyNeeded } = await import("../LiveKeyNeeded");
 const { openKeySettings } = await import("./key-focus");
+const { setLocalCallProvider } = await import("@/lib/local-call-provider");
 
 let host: HTMLDivElement;
 let root: Root;
@@ -77,6 +78,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  setLocalCallProvider(false);
 });
 afterEach(() => {
   flushSync(() => root.unmount());
@@ -99,9 +101,24 @@ describe("the keys page", () => {
     setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
     page();
     const select = row("liveKey")!.querySelector<HTMLSelectElement>("select")!;
-    expect([...select.options].map((option) => option.value)).toEqual(["openai", "azure"]);
+    expect([...select.options].map((option) => option.value)).toEqual(["openai", "azure", "vietnamese"]);
+    expect(select.querySelector<HTMLOptionElement>('option[value="vietnamese"]')?.disabled).toBe(true);
     expect(select.value).toBe("azure");
     expect(row("liveKey")!.querySelector('input[type="url"]')).not.toBeNull();
+  });
+
+  it("switches to configured Vietnamese speech without requesting or saving a provider key", () => {
+    setConfig({ ...fx.config, tts: { dedicatedLocalCall: true }, live: { configured: true, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
+    page();
+    const select = row("liveKey")!.querySelector<HTMLSelectElement>("select")!;
+    expect(select.querySelector<HTMLOptionElement>('option[value="vietnamese"]')?.disabled).toBe(false);
+    flushSync(() => {
+      select.value = "vietnamese";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(row("liveKey")!.querySelector("select")!.value).toBe("vietnamese");
+    expect(row("liveKey")!.querySelector("input")).toBeNull();
+    expect(fx.api).not.toHaveBeenCalled();
   });
 
   it("with Azure chosen, the Live key row asks for an Azure key: required, no OpenAI wording, and no row saying Live uses the OpenAI key", () => {

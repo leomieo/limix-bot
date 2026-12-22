@@ -1,7 +1,7 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
 import { once } from "node:events";
-import { LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
+import { dedicatedLocalCall, LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
 import { streamVieNeuPcm, VIENEU_PCM_RATE, VIENEU_RUST_MODEL } from "../tts/chatterbox.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -21,6 +21,7 @@ export interface TtsRouteDeps {
 
 export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
   let localTranscriptions = 0;
+  let dedicatedSpeakers = 0;
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/tts/")) return PASS;
     const cfg = deps.config();
@@ -67,16 +68,21 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const text = redactSecretsInText(rawText);
       const voice = typeof body.voiceId === "string" ? body.voiceId : undefined;
       const pcm = body.format === "pcm";
-      const rustBase = cfg.tts?.baseUrl?.trim();
-      if (pcm && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL || !rustBase)) {
+      const dedicated = body.localCall === true;
+      const local = dedicated ? dedicatedLocalCall() : undefined;
+      if (dedicated && (!pcm || !local)) return json(res, 409, { error: "Local call voice is not configured" });
+      if (dedicated && dedicatedSpeakers >= 2) return json(res, 429, { error: "Local call voice is busy" });
+      const rustBase = local?.ttsBase ?? cfg.tts?.baseUrl?.trim();
+      if (pcm && !local && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL || !rustBase)) {
         return json(res, 409, { error: "PCM streaming requires the configured VieNeu Rust voice server" });
       }
       const controller = new AbortController();
       const cancel = () => { if (!res.writableEnded) controller.abort(); };
       res.on("close", cancel);
+      if (dedicated) dedicatedSpeakers++;
       try {
         if (pcm && rustBase) {
-          const selected = voice || cfg.tts?.voice;
+          const selected = local?.voice ?? (voice || cfg.tts?.voice);
           if (!selected) return json(res, 409, { error: "Select a VieNeu voice first" });
           const stream = await streamVieNeuPcm(text, selected, rustBase, controller.signal);
           const reader = stream.getReader();
@@ -114,12 +120,14 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         if (failure) return json(res, failure.status, failure.body);
         return json(res, 502, { error: e instanceof Error ? e.message : String(e) });
       } finally {
+        if (dedicated) dedicatedSpeakers--;
         res.off("close", cancel);
       }
     }
-    if (method === "POST" && path === "/api/tts/transcribe-local") {
-      const port = localSttPort();
-      if (!port || tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL) {
+    if (method === "POST" && (path === "/api/tts/transcribe-local" || path === "/api/tts/local-call/transcribe")) {
+      const dedicated = path === "/api/tts/local-call/transcribe";
+      const port = dedicated ? dedicatedLocalCall()?.stt : localSttPort();
+      if (!port || (!dedicated && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL))) {
         req.resume();
         return json(res, 409, { error: "Local voice is not enabled" });
       }

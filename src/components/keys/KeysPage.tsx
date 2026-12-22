@@ -4,6 +4,7 @@ import { useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
+import { useLocalCallProvider } from "@/lib/local-call-provider";
 import { BoatOfferPanel } from "../BoatOffer";
 import { LiveProviderSettings } from "../LiveProviderSettings";
 import { VoiceEveryReplySetting } from "../VoiceEveryReplySetting";
@@ -75,6 +76,10 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
 }
 
 export function KeyCatalogRow({ entry, visible }: { entry: KeyEntry; visible: boolean }) {
+  const localCall = useLocalCallProvider();
+  if (localCall && entry.id === "liveKey") {
+    return <div className={KEY_ROW} data-key-row={entry.id}><LiveProviderSettings /></div>;
+  }
   if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} />;
   if (entry.kind === "panel") return <PanelRow entry={entry} visible={visible} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
@@ -151,7 +156,8 @@ export function KeysPage() {
 
   // With Azure chosen, Live calls do not use the OpenAI key that row points at.
   const azureLive = state.config?.live?.provider === "azure";
-  const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q) && !(azureLive && entry.id === "liveCalls"));
+  const localCall = useLocalCallProvider();
+  const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q) && !((azureLive || localCall) && entry.id === "liveCalls"));
   const sections = KEY_SECTIONS.flatMap((section) => {
     const own = rows.filter((entry) => entry.section === section.id);
     return own.length > 0 ? [{ id: section.id, rows: own }] : [];

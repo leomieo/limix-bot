@@ -154,7 +154,7 @@ export async function streamVieNeuPcm(text: string, voice: string, baseUrl: stri
   const response = await request(`${apiRoot(baseUrl)}/audio/speech`, {
     method: "POST",
     redirect: "error",
-    headers: { "content-type": "application/json", accept: "audio/pcm", ...vieNeuAuthorization(baseUrl) },
+    headers: { "content-type": "application/json", accept: "audio/pcm", connection: "close", ...vieNeuAuthorization(baseUrl) },
     body: JSON.stringify({ model: "tts-1-hd", input: text, voice, response_format: "pcm", stream: true }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   }, "streaming speech", baseUrl);
