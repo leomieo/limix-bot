@@ -1,3 +1,13 @@
+Limix Bot 0.3.187
+
+## Tiếng Việt
+
+- Thêm tùy chọn thử nghiệm Gọi Live bằng giọng nội bộ trên giao diện web và desktop. Bot vẫn giữ mô hình và quyền đã chọn. VieNeu Rust q8 phát giọng tiếng Việt theo luồng qua máy đọc riêng khi được cấu hình. Chế độ Live hiện tại và cấu hình mặc định không đổi; dịch vụ Live vẫn xử lý mic và tính phí theo nhà cung cấp.
+
+## English
+
+- Added an opt-in Live local voice preview for web and desktop. The bot keeps its model and approvals. A configured private VieNeu Rust q8 service can stream Vietnamese speech. Default Live behavior is unchanged; the Live provider still receives microphone audio and bills the call.
+
 Limix Bot 0.3.186
 
 ## Tiếng Việt

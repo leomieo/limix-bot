@@ -1,5 +1,7 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
+import { once } from "node:events";
+import { streamVieNeuPcm, VIENEU_PCM_RATE, VIENEU_RUST_MODEL } from "../tts/chatterbox.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import * as fish from "../tts/fish.ts";
@@ -56,15 +58,45 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
     }
     if (method === "POST" && path === "/api/tts/speak") {
       const body = await readBody(req);
-      const text = String(body.text ?? "").trim();
-      if (!text) return json(res, 400, { error: "text required" });
+      const rawText = String(body.text ?? "").trim();
+      if (!rawText) return json(res, 400, { error: "text required" });
       // A hard ceiling, so an arbitrary local request cannot turn the hosted voice account into an unbounded billable job.
-      if (text.length > 500) return json(res, 413, userError("serverError.voice.utteranceTooLong"));
+      if (rawText.length > 500) return json(res, 413, userError("serverError.voice.utteranceTooLong"));
+      const text = redactSecretsInText(rawText);
+      const voice = typeof body.voiceId === "string" ? body.voiceId : undefined;
+      const pcm = body.format === "pcm";
+      const rustBase = cfg.tts?.baseUrl?.trim();
+      if (pcm && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL || !rustBase)) {
+        return json(res, 409, { error: "PCM streaming requires the configured VieNeu Rust voice server" });
+      }
       const controller = new AbortController();
       const cancel = () => { if (!res.writableEnded) controller.abort(); };
       res.on("close", cancel);
       try {
-        const audio = await tts.speak(cfg, text, typeof body.voiceId === "string" ? body.voiceId : undefined, undefined, controller.signal);
+        if (pcm && rustBase) {
+          const selected = voice || cfg.tts?.voice;
+          if (!selected) return json(res, 409, { error: "Select a VieNeu voice first" });
+          const stream = await streamVieNeuPcm(text, selected, rustBase, controller.signal);
+          const reader = stream.getReader();
+          let bytes = 0;
+          try {
+            res.writeHead(200, { "content-type": `audio/pcm; rate=${VIENEU_PCM_RATE}; bits=16; channels=1`,
+              "cache-control": "no-store", "x-accel-buffering": "no" });
+            for (;;) {
+              const frame = await reader.read();
+              if (frame.done) break;
+              bytes += frame.value.byteLength;
+              if (bytes > 60 * VIENEU_PCM_RATE * 2) throw new Error("Voice stream exceeded its limit");
+              if (!res.write(frame.value)) await once(res, "drain", { signal: controller.signal });
+            }
+            res.end();
+          } finally {
+            await reader.cancel().catch(() => undefined);
+            reader.releaseLock();
+          }
+          return;
+        }
+        const audio = await tts.speak(cfg, text, voice, undefined, controller.signal);
         if (controller.signal.aborted) return;
         res.writeHead(200, {
           "content-type": audio.mime,
@@ -75,6 +107,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         return;
       } catch (e) {
         if (controller.signal.aborted) return;
+        if (res.headersSent) { res.destroy(); return; }
         const failure = voiceFailure(e);
         if (failure) return json(res, failure.status, failure.body);
         return json(res, 502, { error: e instanceof Error ? e.message : String(e) });

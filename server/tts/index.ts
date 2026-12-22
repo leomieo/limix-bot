@@ -142,7 +142,7 @@ export async function listVoices(
   if (provider === "system") return systemVoices.listSystemVoices(run);
   if (provider === "chatterbox") {
     const baseUrl = cfg.tts?.baseUrl?.trim();
-    return baseUrl ? chatterbox.listChatterboxVoices(baseUrl) : [];
+    return baseUrl ? chatterbox.listChatterboxVoices(baseUrl, cfg.tts?.model) : [];
   }
   if (provider === "fish") {
     const key = cfg.tts?.fishKey;

@@ -41,6 +41,13 @@ jobs:
           pnpm exec vitest run
           server/drivers/codex-process.test.ts server/drivers/codex.test.ts
           -t 'Codex exit observation|exited app-server never closes'
+      - name: Verify Live local voice and PCM streaming
+        run: >-
+          pnpm exec vitest run
+          src/lib/live-local-voice.test.ts src/lib/live-pcm-voice.test.ts
+          src/lib/live-call-media.test.ts src/components/CallView.voiceSetup.test.ts
+          server/routes/tts.test.ts server/tts/tts.test.ts server/tts/vieneu-auth.test.ts server/request-auth.test.ts
+          server/live-call.test.ts server/live-call-controller.test.ts
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify chat, Hybrid Plugins, and the sidebar

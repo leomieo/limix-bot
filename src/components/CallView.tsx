@@ -116,6 +116,7 @@ export function CallTargetButton({
   const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive });
   const liveMode = canLive && mode === "live";
   const turnsReady = capabilitiesReady && supported && voiceReady;
+  const localLiveReady = canLive && state.config?.tts?.provider === "chatterbox" && voiceReady;
   const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady;
   const lineHeldElsewhere = liveMode && !onCall && liveLineHeldElsewhere(media, state.liveCall);
   const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
@@ -175,12 +176,14 @@ export function CallTargetButton({
 
   useEffect(() => () => dismissStartPrompt(targetId), [targetId]);
 
-  const start = (next: CallMode) => {
+  const start = (next: CallMode, outputLocalVoice = false) => {
     setHelpOpen(false);
     setMenuOpen(false);
     if (next === "live" && liveThreadId !== undefined) {
       onStart("live");
-      void startLiveCall({ botId: targetId, threadId: liveThreadId });
+      void startLiveCall({ botId: targetId, threadId: liveThreadId,
+        ...(outputLocalVoice ? { localVoice: { voiceId: voices[0], pcm: state.config?.tts?.model === "vieneu-rust-q8" } } : {}),
+      });
       return;
     }
     if (!turnsReady) {
@@ -319,6 +322,7 @@ export function CallTargetButton({
           turnsUnavailable={turnsHere ? null : capabilityHelp}
           placement={placement}
           cloudHome={cloudHome}
+          onChooseLocalVoice={localLiveReady ? () => start("live", true) : undefined}
           onClose={closePopovers}
           onChoose={(next) => {
             setCallMode(next);
@@ -398,13 +402,14 @@ export function CallTargetButton({
   );
 }
 
-export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header", cloudHome = false, turnsUnavailable = null }: {
+export function CallModeMenu({ id, mode, onChoose, onChooseLocalVoice, onClose, placement = "header", cloudHome = false, turnsUnavailable = null }: {
   id: string;
   mode: CallMode;
   turnsUnavailable?: CallCapabilityHelp | null;
   placement?: CallButtonPlacement;
   cloudHome?: boolean;
   onChoose: (mode: CallMode) => void;
+  onChooseLocalVoice?: () => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -451,6 +456,13 @@ export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header"
           </button>
         );
       })}
+      {onChooseLocalVoice && (
+        <button type="button" role="menuitem" onClick={onChooseLocalVoice}
+          className="w-full rounded-md px-2 py-1.5 text-left hover:bg-menu-hover">
+          <span className="block text-[14px] text-ink">{t("call.live.localVoiceLabel")}</span>
+          <span className="mt-0.5 block text-[12px] text-ink-secondary">{t("call.live.localVoiceHint")}</span>
+        </button>
+      )}
     </div>
   );
 }
