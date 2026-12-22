@@ -1,3 +1,17 @@
+Limix Bot 0.3.189
+
+## Tiếng Việt
+
+- Thêm tùy chọn Tiếng Việt (nội bộ) trong Cài đặt → AI → Giọng nói và cuộc gọi. PhoWhisper nghe, VieNeu đọc và bot tiếp tục dùng mô hình đã chọn.
+- Hai chức năng dùng chung một API nội bộ do quản trị viên cấu hình. Người gọi trong Limix không phải nhập khóa. Không đổi chế độ gọi mặc định.
+- Chưa bao gồm trang cấp khóa thoại cho ứng dụng bên ngoài. Kiểm tra mic, loa và chen lời trên thiết bị thật trước khi bật rộng.
+
+## English
+
+- Adds a Vietnamese (local) choice to Settings → AI → Voice and calls. PhoWhisper transcribes, VieNeu speaks, and the bot keeps its selected model.
+- Both operations share one private operator-configured voice API. In-app callers do not enter a key. The existing default is unchanged.
+- This release does not include account-issued keys for external clients. Verify physical microphone, speaker, and interruption behavior before wider rollout.
+
 Limix Bot 0.3.188
 
 - Thêm tùy chọn thử nghiệm gọi hai chiều bằng PhoWhisper và VieNeu, không cần OpenAI Live hay Azure cho âm thanh.
