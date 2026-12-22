@@ -182,7 +182,7 @@ export function CallTargetButton({
     if (next === "live" && liveThreadId !== undefined) {
       onStart("live");
       void startLiveCall({ botId: targetId, threadId: liveThreadId,
-        ...(outputLocalVoice ? { localVoice: { voiceId: voices[0] } } : {}),
+        ...(outputLocalVoice ? { localVoice: { voiceId: voices[0], pcm: state.config?.tts?.model === "vieneu-rust-q8" } } : {}),
       });
       return;
     }

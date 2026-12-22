@@ -2,6 +2,8 @@
 import type { Audio, Voice } from "./elevenlabs.ts";
 
 export const DEFAULT_MODEL = "chatterbox-turbo";
+export const VIENEU_RUST_MODEL = "vieneu-rust-q8";
+export const VIENEU_PCM_RATE = 48000;
 
 /** Most Chatterbox servers speak with one built-in voice unless told otherwise. */
 export const FALLBACK_VOICES: Voice[] = [
@@ -41,8 +43,22 @@ async function request(url: string, init: RequestInit, what: string, baseUrl: st
   }
 }
 
-export async function listChatterboxVoices(baseUrl: string): Promise<Voice[]> {
+export async function listChatterboxVoices(baseUrl: string, model?: string): Promise<Voice[]> {
   try {
+    if (model?.trim() === VIENEU_RUST_MODEL) {
+      const res = await request(
+        `${apiRoot(baseUrl)}/voices`,
+        { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) },
+        "listing voices", baseUrl,
+      );
+      if (!res.ok) return [];
+      const body = await safeJson(res);
+      if (!Array.isArray(body?.presets)) return [];
+      return body.presets.slice(0, 128).flatMap((v: any) =>
+        typeof v?.id === "string" && /^[a-z0-9_]{1,64}$/.test(v.id) && typeof v.name === "string"
+          ? [{ id: v.id, label: v.name.slice(0, 100) }]
+          : []);
+    }
     try {
       const res = await request(
         `${apiRoot(baseUrl)}/models`,
@@ -80,7 +96,7 @@ export async function listChatterboxVoices(baseUrl: string): Promise<Voice[]> {
     }
   } catch {
   }
-  return FALLBACK_VOICES;
+  return model?.trim() === VIENEU_RUST_MODEL ? [] : FALLBACK_VOICES;
 }
 
 /** wav: every browser plays it and every compatible server makes it. The server's own content-type wins. */
@@ -95,7 +111,8 @@ export async function synthesizeChatterbox(
     {
       method: "POST",
       headers: { "content-type": "application/json", accept: "audio/wav" },
-      body: JSON.stringify({ model: model?.trim() || DEFAULT_MODEL, input: text, voice: voiceId, response_format: "wav" }),
+      body: JSON.stringify({ model: model?.trim() === VIENEU_RUST_MODEL ? "tts-1-hd" : model?.trim() || DEFAULT_MODEL,
+        input: text, voice: voiceId, response_format: "wav" }),
       signal: AbortSignal.timeout(60_000),
     },
     "speaking",
@@ -112,4 +129,23 @@ export async function synthesizeChatterbox(
           ? header
           : "audio/wav";
   return { bytes: new Uint8Array(await res.arrayBuffer()), mime };
+}
+
+export async function streamVieNeuPcm(text: string, voice: string, baseUrl: string, signal: AbortSignal) {
+  const response = await request(`${apiRoot(baseUrl)}/audio/speech`, {
+    method: "POST",
+    redirect: "error",
+    headers: { "content-type": "application/json", accept: "audio/pcm" },
+    body: JSON.stringify({ model: "tts-1-hd", input: text, voice, response_format: "pcm", stream: true }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+  }, "streaming speech", baseUrl);
+  if (!response.ok) throw new Error(message(response.status, "speaking", await safeJson(response)));
+  const type = response.headers.get("content-type") ?? "";
+  const fields = type.toLowerCase().split(";").map((s) => s.trim());
+  if (fields[0] !== "audio/pcm" || !fields.includes("rate=48000") || !fields.includes("bits=16")
+    || !fields.includes("channels=1") || !fields.includes("encoding=signed-int") || !response.body) {
+    await response.body?.cancel();
+    throw new Error("Unexpected VieNeu PCM audio format");
+  }
+  return response.body;
 }

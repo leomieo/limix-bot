@@ -8,6 +8,7 @@ import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
 import { Speaker } from "./tts";
 import { LiveLocalVoice, watchLiveSpeech } from "./live-local-voice";
+import { createLivePcmVoice } from "./live-pcm-voice";
 
 export type LiveMediaPhase = "idle" | "starting" | "live" | "ending" | "ended" | "failed";
 
@@ -107,6 +108,7 @@ let serverAttached = false;
 let localVoice: LiveLocalVoice | null = null;
 let stopLocalMic: (() => void) | null = null;
 let stopLocalErrors: (() => void) | null = null;
+let localPcmContext: AudioContext | null = null;
 const watchers = new Set<() => void>();
 
 function set(patch: Partial<LiveMediaState>) {
@@ -182,13 +184,20 @@ function liveClient(capabilities: DesktopCapabilities): "desktop" | "web" {
   return inWebBrowser(capabilities) ? "web" : "desktop";
 }
 
-export async function startLiveCall(target: { botId: string; threadId: string; localVoice?: { voiceId?: string } }): Promise<void> {
+export async function startLiveCall(target: { botId: string; threadId: string; localVoice?: { voiceId?: string; pcm?: boolean } }): Promise<void> {
   if (isLiveCallRunning(state.phase)) return;
   release();
   const mine = ++generation;
   serverAttached = false;
   set({ ...IDLE, phase: "starting", botId: target.botId, threadId: target.threadId });
   startCall(target.botId);
+  const localError = () => { if (mine === generation) set({ notice: t("call.live.localVoiceError") }); };
+  if (target.localVoice?.pcm && typeof AudioContext !== "undefined") {
+    try {
+      localPcmContext = new AudioContext();
+      void localPcmContext.resume().catch(localError);
+    } catch { localError(); }
+  }
   try {
     const stream = await deps.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (mine !== generation) return void stream.getTracks().forEach((track) => track.stop());
@@ -196,7 +205,10 @@ export async function startLiveCall(target: { botId: string; threadId: string; l
     if (target.localVoice) {
       const localSpeaker = new Speaker(1);
       const opts = { botId: target.botId, voiceId: target.localVoice.voiceId };
-      const output = new LiveLocalVoice(() => localSpeaker.begin(opts));
+      const playback = localPcmContext;
+      const output = new LiveLocalVoice(() => playback
+        ? createLivePcmVoice(playback, opts, localError)
+        : localSpeaker.begin(opts));
       localVoice = output;
       stopLocalMic = watchLiveSpeech(stream, () => !state.muted && output.active, () => output.interrupt());
       stopLocalErrors = localSpeaker.subscribe(({ error }) => {
@@ -491,6 +503,8 @@ function closeLocalVoice() {
   stopLocalErrors?.();
   localVoice?.close();
   stopLocalMic = stopLocalErrors = localVoice = null;
+  if (localPcmContext?.state !== "closed") void localPcmContext?.close().catch(() => undefined);
+  localPcmContext = null;
 }
 
 function release() {
