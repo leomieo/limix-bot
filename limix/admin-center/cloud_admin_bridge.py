@@ -35,7 +35,7 @@ def handle(handler, db, session_valid, path, method):
     from account_structure import handle as structure_handle
     if structure_handle(handler, db, session_valid, path, method):
         return True
-    routes = {("GET", "/api/admin/cloud/requests"): "requests", ("POST", "/api/admin/cloud/decision"): "decision", ("GET", "/api/admin/cloud/resources"): "resources", ("POST", "/api/admin/cloud/resources"): "resources"}
+    routes = {("GET", "/api/admin/cloud/requests"): "requests", ("POST", "/api/admin/cloud/decision"): "decision", ("GET", "/api/admin/cloud/resources"): "resources", ("GET", "/api/admin/cloud/voice-access"): "voice-access", ("POST", "/api/admin/cloud/voice-access"): "voice-access", ("POST", "/api/admin/cloud/resources"): "resources"}
     if not path.startswith("/api/admin/cloud/"):
         return False
     def reply(value, status):
@@ -60,6 +60,8 @@ def handle(handler, db, session_valid, path, method):
                 raise ValueError()
             if route == "decision" and body.get("decision") not in ("approve", "decline", "revoke"):
                 raise ValueError()
+            if route == "voice-access" and body.get("access_class") not in ("internal", "customer"):
+                return reply({"error": "invalid_request"}, 400)
             if route == "resources" and body.get("reset") is not True and (type(body.get("cpus")) is not int or not 1 <= body["cpus"] <= 16 or type(body.get("memory_gb")) is not int or not 2 <= body["memory_gb"] <= 32):
                 raise ValueError()
         except (ValueError, TypeError):

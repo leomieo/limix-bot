@@ -1,4 +1,5 @@
 import { wakeHome } from "./cloud-power-admin";
+import { cloudVoiceHome, cloudVoiceOwner, VOICE_HOME_ACCESS, VOICE_OWNER_ACCESS } from "./cloud-voice-access";
 import { cloudOwnerRoute } from "./cloud-owner";
 // Limix Cloud Admin: the Admin half of docs/cloud-pro.md, written for Limix (MausBot's own Admin is closed source).
 // The desktop's built-in Cloud client talks to it at https://cloud.limixmedia.com with a personal device token (omc_…).
@@ -223,6 +224,11 @@ const DESKTOP = "/api/cloud/desktop/";
 
 /** Null for any path that is not the Admin's. */
 export function limixCloudAdminRoute(path: string, request: Request, env: Env, fetcher: typeof fetch = fetch): Promise<Response> | null {
+  if (path === VOICE_OWNER_ACCESS) return cloudVoiceOwner(request, env);
+  if (path === VOICE_HOME_ACCESS) return cloudVoiceHome(request, env, async (id, timestamp, nonce, raw) => {
+    const key = await homeBootstrapSecret(managedHostToken(env), id);
+    return hmac(key, ["v1", timestamp, nonce, "POST", VOICE_HOME_ACCESS, await sha256(raw)].join(String.fromCharCode(10)));
+  });
   if (path === "/cloud-admin" || path.startsWith("/api/cloud/owner/")) return cloudOwnerRoute(path, request, env);
   if (path === "/api/public/config") return Promise.resolve(json({ cloudContractVersion: CONTRACT }));
   const web = limixCloudWebRoute(path, request, env);

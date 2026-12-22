@@ -1,6 +1,6 @@
 // The server address and model id are settings, not secrets (the server is the user's own machine): shown in full.
 import { readFileSync } from "node:fs";
-import { LIMIX_VOICE_KEY, LIMIX_VOICE_ORIGIN } from "../../shared/limix-voice.ts";
+import { isPinnedVoiceAuthorization } from "./phowhisper.ts";
 import type { Audio, Voice } from "./elevenlabs.ts";
 
 export const DEFAULT_MODEL = "chatterbox-turbo";
@@ -152,8 +152,7 @@ export async function synthesizeChatterbox(
 }
 
 export async function streamVieNeuPcm(text: string, voice: string, baseUrl: string, signal: AbortSignal, localAuthorization?: string) {
-  if (localAuthorization && !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(baseUrl)
-    && !(baseUrl === LIMIX_VOICE_ORIGIN && localAuthorization.startsWith("Bearer ") && LIMIX_VOICE_KEY.test(localAuthorization.slice(7)))) {
+  if (localAuthorization && !isPinnedVoiceAuthorization(baseUrl, localAuthorization)) {
     throw new Error("Limix Voice credential does not match this gateway");
   }
   const response = await request(`${apiRoot(baseUrl)}/audio/speech`, {

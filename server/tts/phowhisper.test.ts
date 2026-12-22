@@ -1,3 +1,4 @@
+import { pinnedPrivateVoiceOrigin, limixCallService, isPinnedVoiceAuthorization } from "./phowhisper.ts";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
@@ -37,4 +38,22 @@ it("sends raw PCM only to the configured loopback endpoint and refuses redirects
     await expect(recognizeLocalPcm(address.port, new ArrayBuffer(3202), signal)).rejects.toThrow();
     expect(got).toEqual([["/v1/transcribe", 3200], ["/v1/transcribe", 3202]]);
   } finally { server.close(); }
+});
+
+it("selects a public or private gateway explicitly and keeps their keys separate", () => {
+  const key = "lv_" + "a".repeat(64), privateKey = "b".repeat(48);
+  const env = { LIMIX_LOCAL_CALL_API_PORT: "18085", LIMIX_LOCAL_CALL_API_KEY: privateKey, LIMIX_LOCAL_CALL_VOICE_ID: "truc_ly" };
+  expect(limixCallService(key, env, "public")?.base).toBe("https://vc.limixmedia.com");
+  expect(limixCallService(key, env, "private")?.authorization).toBe("Bearer " + privateKey);
+  expect(limixCallService(undefined, env, "public")).toBeUndefined();
+  expect(limixCallService(key, {}, "private")).toBeUndefined();
+  expect(limixCallService(undefined, {...env,LIMIX_LOCAL_CALL_API_KEY:key}, "private")).toBeUndefined();
+  expect(isPinnedVoiceAuthorization("http://127.0.0.1:18085", "Bearer " + key)).toBe(false);
+  expect(isPinnedVoiceAuthorization("https://vc.limixmedia.com", "Bearer " + privateKey)).toBe(false);
+});
+it("accepts only an operator-pinned HTTPS private IPv4 address without path, auth or query", () => {
+  const set = (origin: string) => pinnedPrivateVoiceOrigin({LIMIX_LOCAL_CALL_API_ORIGIN:origin});
+  expect(set("https://192.168.1.100:18085")).toBe("https://192.168.1.100:18085");
+  for (const bad of ["http://192.168.1.100:18085","https://169.254.169.254","https://192.168.1.100/api",
+    "https://example.test","https://127.0.0.1","https://0xc0a80164","https://user@192.168.1.100","https://10.1.2.3?host=192.168.1.100"]) expect(set(bad)).toBeUndefined();
 });

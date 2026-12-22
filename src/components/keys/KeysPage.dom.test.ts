@@ -109,6 +109,18 @@ describe("the keys page", () => {
     expect(voiceRow.querySelector("input")?.placeholder).toBe("lv_…");
   });
 
+  it("lets users select the private Limix Voice route without a public API key", async () => {
+    setConfig({...fx.config, tts:{dedicatedLocalCall:true,limixVoiceRoute:"auto",limixVoicePrivateReady:true,limixVoicePublicReady:false}});
+    fx.api.mockImplementation(async (path: string) => path === "/api/tts/limix-account" ? {access:"internal",ready:true} : {...fx.config,tts:{dedicatedLocalCall:true,limixVoiceRoute:"private"}});
+    page();
+    flushSync(() => section("voice").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    await vi.waitFor(() => expect(row("liveKey")!.querySelector<HTMLOptionElement>('option[value="private"]')?.disabled).toBe(false));
+    const select=[...row("liveKey")!.querySelectorAll("select")].find(s=>s.querySelector('option[value="private"]'))!;
+    expect(select.querySelector<HTMLOptionElement>('option[value="public"]')?.disabled).toBe(true);
+    flushSync(() => {select.value="private"; select.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(fx.api).toHaveBeenCalledWith("/api/config",{method:"PUT",body:JSON.stringify({tts:{limixVoiceRoute:"private"}})});
+  });
+
   it("offers the Live calls service, OpenAI or Azure OpenAI, on the separate live key row", () => {
     setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
     page();

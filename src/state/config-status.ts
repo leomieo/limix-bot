@@ -100,6 +100,9 @@ export interface ConfigStatus {
     /** Fish Audio speech model; present only while Fish is the provider. */
     localSpeech?: boolean;
     dedicatedLocalCall?: boolean;
+    limixVoiceRoute?: "auto" | "private" | "public";
+    limixVoicePrivateReady?: boolean;
+    limixVoicePublicReady?: boolean;
     fishModel?: "s2.1-pro" | "s2.1-pro-free";
     /** ElevenLabs voice comes with Cloud Pro; no key is saved. */
     included?: boolean;
