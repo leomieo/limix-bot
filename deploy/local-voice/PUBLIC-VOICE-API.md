@@ -1,6 +1,6 @@
 # API giọng nói theo tài khoản Limix
 
-Vào https://tts.limixmedia.com để mở **Quản lý tài khoản · API giọng nói**, rồi đăng nhập bằng tài khoản Limix Bot. Tạo một khóa cho cả nghe và đọc. Khóa đầy đủ chỉ hiện khi tạo hoặc cấp lại; cấp lại vô hiệu khóa trước, thu hồi ngắt quyền gọi mới. Hạn mức là 30 yêu cầu/phút cho cả hai chức năng cộng lại.
+Vào https://voicecall.limixmedia.com để mở **Quản lý tài khoản · API giọng nói**, rồi đăng nhập bằng tài khoản Limix Bot. Tạo một khóa cho cả nghe và đọc. Khóa đầy đủ chỉ hiện khi tạo hoặc cấp lại; cấp lại vô hiệu khóa trước, thu hồi ngắt quyền gọi mới. Hạn mức là 30 yêu cầu/phút cho cả hai chức năng cộng lại. Địa chỉ cũ tts.limixmedia.com vẫn dùng được với cùng khóa.
 
 - `POST /v1/transcribe`: gửi dữ liệu PCM16 mono 16 kHz (0,1–12 giây) với `Content-Type: application/octet-stream`; nhận JSON có trường `text`.
 - `POST /v1/audio/speech`: gửi JSON `input` (tối đa 500 ký tự), `voice` (mặc định `truc_ly`), `response_format` (`wav` hoặc `pcm`); nhận âm thanh.
