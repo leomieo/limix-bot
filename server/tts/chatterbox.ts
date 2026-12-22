@@ -1,4 +1,5 @@
 // The server address and model id are settings, not secrets (the server is the user's own machine): shown in full.
+import { readFileSync } from "node:fs";
 import type { Audio, Voice } from "./elevenlabs.ts";
 
 export const DEFAULT_MODEL = "chatterbox-turbo";
@@ -13,6 +14,22 @@ export const FALLBACK_VOICES: Voice[] = [
 export function apiRoot(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
   return /\/v1$/i.test(trimmed) ? trimmed : `${trimmed}/v1`;
+}
+
+export function vieNeuAuthorization(baseUrl: string, env = process.env): Record<string, string> {
+  const keyFile = env.LIMIX_VIENEU_TOKEN_FILE?.trim();
+  const pinned = env.LIMIX_VIENEU_API_ORIGIN?.trim();
+  if (!keyFile || !pinned) return {};
+  const target = new URL(baseUrl);
+  const trusted = new URL(pinned);
+  if (trusted.protocol !== "https:" || target.protocol !== "https:" || trusted.origin !== target.origin
+    || trusted.username || trusted.password || target.username || target.password
+    || trusted.pathname !== "/" || trusted.search || trusted.hash) return {};
+  let token: string;
+  try { token = readFileSync(keyFile, "utf8").trim(); }
+  catch { throw new Error("VieNeu API credential cannot be read"); }
+  if (!/^[A-Za-z0-9_-]{40,96}$/.test(token)) throw new Error("VieNeu API credential is invalid");
+  return { Authorization: "Bearer " + token };
 }
 
 async function safeJson(res: Response): Promise<any> {
@@ -48,7 +65,7 @@ export async function listChatterboxVoices(baseUrl: string, model?: string): Pro
     if (model?.trim() === VIENEU_RUST_MODEL) {
       const res = await request(
         `${apiRoot(baseUrl)}/voices`,
-        { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) },
+        { headers: { accept: "application/json", ...vieNeuAuthorization(baseUrl) }, redirect: "error", signal: AbortSignal.timeout(10_000) },
         "listing voices", baseUrl,
       );
       if (!res.ok) return [];
@@ -110,7 +127,9 @@ export async function synthesizeChatterbox(
     `${apiRoot(baseUrl)}/audio/speech`,
     {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "audio/wav" },
+      headers: { "content-type": "application/json", accept: "audio/wav",
+        ...(model?.trim() === VIENEU_RUST_MODEL ? vieNeuAuthorization(baseUrl) : {}) },
+      ...(model?.trim() === VIENEU_RUST_MODEL ? { redirect: "error" } : {}),
       body: JSON.stringify({ model: model?.trim() === VIENEU_RUST_MODEL ? "tts-1-hd" : model?.trim() || DEFAULT_MODEL,
         input: text, voice: voiceId, response_format: "wav" }),
       signal: AbortSignal.timeout(60_000),
@@ -135,7 +154,7 @@ export async function streamVieNeuPcm(text: string, voice: string, baseUrl: stri
   const response = await request(`${apiRoot(baseUrl)}/audio/speech`, {
     method: "POST",
     redirect: "error",
-    headers: { "content-type": "application/json", accept: "audio/pcm" },
+    headers: { "content-type": "application/json", accept: "audio/pcm", ...vieNeuAuthorization(baseUrl) },
     body: JSON.stringify({ model: "tts-1-hd", input: text, voice, response_format: "pcm", stream: true }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   }, "streaming speech", baseUrl);
