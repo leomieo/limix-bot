@@ -1,8 +1,9 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
 import { once } from "node:events";
-import { dedicatedLocalCall, LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
+import { limixCallService, LOCAL_PCM_MAX, localSttPort, readLocalPcm, recognizeLocalPcm } from "../tts/phowhisper.ts";
 import { streamVieNeuPcm, VIENEU_PCM_RATE, VIENEU_RUST_MODEL } from "../tts/chatterbox.ts";
+import { LIMIX_VOICE_ORIGIN } from "../../shared/limix-voice.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import * as fish from "../tts/fish.ts";
@@ -69,7 +70,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const voice = typeof body.voiceId === "string" ? body.voiceId : undefined;
       const pcm = body.format === "pcm";
       const dedicated = body.localCall === true;
-      const local = dedicated ? dedicatedLocalCall() : undefined;
+      const local = dedicated ? limixCallService(cfg.tts?.limixVoiceKey) : undefined;
       if (dedicated && (!pcm || !local)) return json(res, 409, { error: "Local call voice is not configured" });
       if (dedicated && dedicatedSpeakers >= 2) return json(res, 429, { error: "Local call voice is busy" });
       const rustBase = local?.base ?? cfg.tts?.baseUrl?.trim();
@@ -116,6 +117,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       } catch (e) {
         if (controller.signal.aborted) return;
         if (res.headersSent) { res.destroy(); return; }
+        if (dedicated) return json(res, 502, { error: "Limix Voice is unavailable" });
         const failure = voiceFailure(e);
         if (failure) return json(res, failure.status, failure.body);
         return json(res, 502, { error: e instanceof Error ? e.message : String(e) });
@@ -126,8 +128,8 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
     }
     if (method === "POST" && (path === "/api/tts/transcribe-local" || path === "/api/tts/local-call/transcribe")) {
       const dedicated = path === "/api/tts/local-call/transcribe";
-      const local = dedicated ? dedicatedLocalCall() : undefined;
-      const port = dedicated ? local?.port : localSttPort();
+      const local = dedicated ? limixCallService(cfg.tts?.limixVoiceKey) : undefined;
+      const port = dedicated ? (local?.port ?? (local?.base === LIMIX_VOICE_ORIGIN ? LIMIX_VOICE_ORIGIN : undefined)) : localSttPort();
       if (!port || (!dedicated && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL))) {
         req.resume();
         return json(res, 409, { error: "Local voice is not enabled" });

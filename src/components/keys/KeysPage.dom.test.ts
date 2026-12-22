@@ -97,6 +97,18 @@ describe("the keys page", () => {
     expect(rowsShown()).not.toContain("elevenlabs");
   });
 
+  it("shows Limix Voice beside the other voice keys and links to the fixed endpoint", () => {
+    setLocale("vi");
+    page();
+    flushSync(() => section("voice").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    expect(rowsShown()).toContain("limixVoice");
+    const voiceRow = row("limixVoice")!;
+    expect(voiceRow.textContent).toContain("Khóa API Limix Voice");
+    expect(voiceRow.textContent).toContain("https://vc.limixmedia.com");
+    expect(voiceRow.querySelector('a[href="https://vc.limixmedia.com"]')).not.toBeNull();
+    expect(voiceRow.querySelector("input")?.placeholder).toBe("lv_…");
+  });
+
   it("offers the Live calls service, OpenAI or Azure OpenAI, on the separate live key row", () => {
     setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
     page();

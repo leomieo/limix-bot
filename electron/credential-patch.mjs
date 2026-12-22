@@ -17,6 +17,7 @@ export const CREDENTIAL_PATCH = {
   boxToken: (value) => ({ box: { token: value } }),
   opencodeGoApiKey: (value) => ({ opencodeGo: { apiKey: value } }),
   ttsKey: (value) => ({ tts: { key: value } }),
+  limixVoiceApiKey: (value) => ({ tts: { limixVoiceKey: value } }),
   fishAudioKey: (value) => ({ tts: { fishKey: value } }),
   geminiTtsKey: (value) => ({ tts: { geminiKey: value } }),
   jevApiKey: (value) => ({ decider: { key: value } }),

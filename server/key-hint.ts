@@ -17,6 +17,7 @@ export function keyStatus(secret: string | undefined | null): { configured: bool
 export function nestedKeyStatus(cfg: AppConfig) {
   return {
     ttsKey: keyStatus(cfg.tts?.key),
+    limixVoiceApiKey: keyStatus(cfg.tts?.limixVoiceKey),
     fishAudioKey: keyStatus(cfg.tts?.fishKey),
     geminiTtsKey: keyStatus(cfg.tts?.geminiKey),
     jevApiKey: keyStatus(cfg.decider?.key),
