@@ -3,7 +3,7 @@
 import os
 import sys
 
-PORTS = {"stt": 18084, "tts": 18082}
+PORTS = {"voice": 18085}
 GUEST_RELAY = """
 import os, socket, sys, threading
 with socket.create_connection(('127.0.0.1', int(sys.argv[1])), timeout=5) as connection:

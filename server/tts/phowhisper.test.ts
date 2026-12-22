@@ -10,11 +10,12 @@ it("only permits a numeric local recognition port", () => {
   expect(localSttPort({ LIMIX_LOCAL_STT_PORT: "18084" })).toBe(18084);
 });
 
-it("requires both independent loopback ports and a pinned preset", () => {
-  const env = { LIMIX_LOCAL_STT_PORT: "18084", LIMIX_LOCAL_CALL_TTS_PORT: "18082", LIMIX_LOCAL_CALL_VOICE_ID: "truc_ly" };
-  expect(dedicatedLocalCall(env)).toEqual({ stt: 18084, ttsBase: "http://127.0.0.1:18082", voice: "truc_ly" });
-  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_TTS_PORT: "18084" })).toBeUndefined();
-  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_TTS_PORT: "https://example.test" })).toBeUndefined();
+it("requires a loopback gateway port, a shared voice key and a pinned preset", () => {
+  const key = "a".repeat(48);
+  const env = { LIMIX_LOCAL_CALL_API_PORT: "18085", LIMIX_LOCAL_CALL_API_KEY: key, LIMIX_LOCAL_CALL_VOICE_ID: "truc_ly" };
+  expect(dedicatedLocalCall(env)).toEqual({ port: 18085, base: "http://127.0.0.1:18085", authorization: "Bearer " + key, voice: "truc_ly" });
+  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_API_KEY: "" })).toBeUndefined();
+  expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_API_PORT: "https://example.test" })).toBeUndefined();
   expect(dedicatedLocalCall({ ...env, LIMIX_LOCAL_CALL_VOICE_ID: "" })).toBeUndefined();
 });
 

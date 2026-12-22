@@ -2,24 +2,24 @@
 
 ## Tiếng Việt
 
-Trong **Cài đặt → AI → Giọng nói và cuộc gọi → Dịch vụ**, chọn **Tiếng Việt (nội bộ)** trên thiết bị muốn gọi. Lựa chọn này không đổi mô hình của bot, nhà cung cấp giọng dùng để đọc ngoài cuộc gọi, hoặc lựa chọn trên thiết bị khác. Khi chưa cấu hình dịch vụ, mục vẫn hiện nhưng không chọn được. Nếu dịch vụ mất kết nối, không tự chuyển sang OpenAI, Azure hay Fish Audio. Người dùng đăng nhập Limix như thường lệ và cấp quyền mic khi bấm Gọi.
+Trong **Cài đặt → AI → Giọng nói và cuộc gọi → Dịch vụ**, chọn **Tiếng Việt (nội bộ)** trên thiết bị muốn gọi. Lựa chọn này không đổi mô hình của bot, nhà cung cấp giọng đọc ngoài cuộc gọi hoặc lựa chọn trên thiết bị khác. Nếu chưa có dịch vụ, mục vẫn hiện nhưng không chọn được. Khi mất dịch vụ, không tự chuyển sang OpenAI, Azure hay Fish Audio. Người dùng đăng nhập Limix như thường lệ và chỉ cấp quyền mic khi bấm Gọi.
 
 Mỗi workspace thử nghiệm cần ba biến phía máy chủ:
 
 ```text
-LIMIX_LOCAL_STT_PORT=18084
-LIMIX_LOCAL_CALL_TTS_PORT=18082
+LIMIX_LOCAL_CALL_API_PORT=18085
 LIMIX_LOCAL_CALL_VOICE_ID=truc_ly
+LIMIX_LOCAL_CALL_API_KEY=<khóa dịch vụ đọc từ tệp môi trường được bảo vệ>
 ```
 
-Cả hai cổng phải ở loopback trong cùng không gian mạng với tiến trình Limix. Không mở cổng mô hình hoặc API quản trị ra Internet. Không đưa khóa vận hành vào giao diện, tệp mã nguồn hoặc biến môi trường gửi tới trình duyệt.
+Trên CT100, chạy `call-gateway.py --key-file /đường/dẫn/được/bảo/vệ` dưới tài khoản dịch vụ không được đăng nhập. API chỉ lắng nghe `127.0.0.1:18085`. Một khóa Bearer áp dụng cho cả `/v1/transcribe` và `/v1/audio/speech`; yêu cầu thiếu hoặc sai khóa bị từ chối. PhoWhisper và VieNeu giữ hai cổng loopback riêng. Không nối bộ nhận dạng vào cổng TTS công khai cũ và không gửi khóa tới trình duyệt.
 
-Trên Mini LT, có thể dùng `pve-stdio.py` trong một lệnh SSH cưỡng chế, chỉ dành cho khóa chuyển tiếp tiếng nói và địa chỉ nguồn của VM103. Ghim khóa nhận diện Proxmox đã đối chiếu; giới hạn khóa chuyển tiếp bằng `restrict`, `from` và `command`. Không dùng khóa này như một khóa quản trị. Chép mã vào thư mục do root sở hữu và không cho tài khoản dịch vụ sửa. Chạy `namespace-relay.py` phía VM103 trong đúng không gian mạng của container Limix thử nghiệm, bằng `nsenter --target PID --net`; giữ khóa dịch vụ ngoài container. Kiểm tra lại PID và nhãn workspace mỗi khi container đổi; dừng relay khi hết thử nghiệm. Chỉ đặt ba biến trong override Compose của workspace đã duyệt.
+Mạng của container Limix cũng phải thấy API tại `127.0.0.1:18085`. Phía Proxmox, dùng `pve-stdio.py` làm lệnh cưỡng chế riêng cho relay, giới hạn địa chỉ nguồn VM103, bật `restrict`, giữ tệp root sở hữu, và ghim khóa nhận diện Proxmox. Khóa SSH của relay chỉ được chạy lệnh `voice`, không thể dùng để quản trị hoặc chuyển tiếp tùy ý. Phía VM103, `watch-namespace.py` theo dõi PID và nhãn của đúng workspace để chạy `namespace-relay.py` trong không gian mạng của container đó. Khóa SSH và tệp môi trường chứa khóa API nên ở ngoài dữ liệu bot, quyền `0600`. Chỉ đưa tệp môi trường vào override Compose của workspace đã duyệt khi phiên bản hỗ trợ API đã sẵn sàng.
 
-Trước khi bật: thử mẫu tổng hợp có cả nghe lẫn đọc, xác nhận không đổi cấu hình giọng trừ chế độ Gọi, rồi thử mic/loa thật và chen lời. Gỡ ba biến và dừng relay là cách tắt thử nghiệm; không ảnh hưởng dữ liệu bot.
+Trước khi bật: thử cả nghe và đọc qua API với nội dung tổng hợp, xác minh thiếu/sai khóa trả 401, rồi thử bằng mic/loa thật, chen lời và gác máy. Để tắt, gỡ cấu hình ở workspace và dừng relay; không cần xóa dữ liệu bot.
 
 ## English
 
-Choose **Vietnamese (local)** under **Settings → AI → Voice and calls → Service**. The device keeps its call preference separately from regular readout and bot model settings. The option stays visible but unavailable until the server is configured. Do not substitute a hosted audio service when local audio fails.
+Choose **Vietnamese (local)** under **Settings → AI → Voice and calls → Service**. The device's call preference is independent from regular readout and the bot model. Missing local services never cause a hosted fallback.
 
-Set the three variables above in the approved test workspace, not globally. The two fixed loopback ports must be accessible from the app's own network namespace. The optional Proxmox relay uses a dedicated strict-pinned SSH identity, a source-restricted forced command with no shell or forwarding rights, guest ID 100, and only the two loopback speech ports. The VM-side relay listens only within the selected container's namespace. Do not publish the upstream ports or put the private identity in the app. For teardown, remove the workspace override and close the relay. Verify synthetic round-trip audio and test a real microphone, speaker, interruption, and hang-up before marking the service ready.
+Run `call-gateway.py` on CT100 as an unprivileged, noninteractive service with an owner-only key file. The single authenticated loopback endpoint serves both fixed speech operations. Use the optional source-restricted, pinned SSH relay to expose it only inside the intended Limix container network namespace. `watch-namespace.py` tracks the exact container through restarts. Keep both the relay identity and the shared API key in owner-only host files, outside bot data and the browser. Configure the three variables above only in the designated workspace. Verify an authenticated synthetic round trip and physical microphone, speaker, interruption and hang-up before enabling a normal rollout.

@@ -38,7 +38,7 @@ class Relay(socketserver.BaseRequestHandler):
                    "-o", "StrictHostKeyChecking=yes", "-o", "GlobalKnownHostsFile=/dev/null",
                    "-o", f"UserKnownHostsFile={args.known_hosts}", "-o", "ConnectTimeout=5",
                    "-o", "ServerAliveInterval=8", "-o", "ServerAliveCountMax=2",
-                   "root@" + str(args.pve), self.server.operation]
+                   "root@" + str(args.pve), "voice"]
             with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, bufsize=0) as child:
                 def upload():
@@ -69,7 +69,5 @@ class Relay(socketserver.BaseRequestHandler):
         finally:
             limit.release()
 
-with Server(("127.0.0.1", 18084), Relay) as stt, Server(("127.0.0.1", 18082), Relay) as tts:
-    stt.operation, tts.operation = "stt", "tts"
-    threading.Thread(target=stt.serve_forever, daemon=True).start()
-    tts.serve_forever()
+with Server(("127.0.0.1", 18085), Relay) as voice:
+    voice.serve_forever()

@@ -25,18 +25,22 @@ it("transcribes and streams speech in a single local call while retaining the re
   let sentBytes = 0;
   let speechBody: Record<string, unknown> = {};
   const httpConfig = { tts: { provider: "openai" as const } };
-  const stt = await serve(async (req, res) => {
-    expect(req.url).toBe("/v1/transcribe");
-    for await (const frame of req) sentBytes += frame.length;
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ text: "chào anh" }));
+  const key = "s".repeat(48);
+  const authorizations: string[] = [];
+  const gateway = await serve(async (req, res) => {
+    authorizations.push(req.headers.authorization ?? "");
+    if (req.url === "/v1/transcribe") {
+      for await (const frame of req) sentBytes += frame.length;
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ text: "chào anh" }));
+    } else if (req.url === "/v1/audio/speech") {
+      speechBody = await readBody(req);
+      res.writeHead(200, { "content-type": "audio/pcm; rate=48000; bits=16; channels=1; encoding=signed-int" }).end(Buffer.from([1, 0, 2, 0]));
+    } else {
+      res.writeHead(404).end();
+    }
   });
-  const tts = await serve(async (req, res) => {
-    expect(req.url).toBe("/v1/audio/speech");
-    speechBody = await readBody(req);
-    res.writeHead(200, { "content-type": "audio/pcm; rate=48000; bits=16; channels=1; encoding=signed-int" }).end(Buffer.from([1, 0, 2, 0]));
-  });
-  vi.stubEnv("LIMIX_LOCAL_STT_PORT", String(stt));
-  vi.stubEnv("LIMIX_LOCAL_CALL_TTS_PORT", String(tts));
+  vi.stubEnv("LIMIX_LOCAL_CALL_API_PORT", String(gateway));
+  vi.stubEnv("LIMIX_LOCAL_CALL_API_KEY", key);
   vi.stubEnv("LIMIX_LOCAL_CALL_VOICE_ID", "truc_ly");
   const route = createTtsRoutes({ config: () => httpConfig });
   const app = await serve((req, res) => {
@@ -59,7 +63,8 @@ it("transcribes and streams speech in a single local call while retaining the re
   expect(Array.from(new Uint8Array(await audio.arrayBuffer()))).toEqual([1, 0, 2, 0]);
   expect(speechBody).toMatchObject({ input: "chào anh", voice: "truc_ly" });
   expect((await speak(false)).status).toBe(409);
-  vi.stubEnv("LIMIX_LOCAL_CALL_TTS_PORT", "");
+  expect(authorizations).toEqual(["Bearer " + key, "Bearer " + key]);
+  vi.stubEnv("LIMIX_LOCAL_CALL_API_KEY", "");
   expect((await speak(true)).status).toBe(409);
   expect(requiredScope("POST", "/api/tts/local-call/transcribe")).toBe("client");
   expect(requiredScope("POST", "/api/tts/transcribe-local")).toBe("admin");

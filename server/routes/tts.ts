@@ -72,7 +72,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const local = dedicated ? dedicatedLocalCall() : undefined;
       if (dedicated && (!pcm || !local)) return json(res, 409, { error: "Local call voice is not configured" });
       if (dedicated && dedicatedSpeakers >= 2) return json(res, 429, { error: "Local call voice is busy" });
-      const rustBase = local?.ttsBase ?? cfg.tts?.baseUrl?.trim();
+      const rustBase = local?.base ?? cfg.tts?.baseUrl?.trim();
       if (pcm && !local && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL || !rustBase)) {
         return json(res, 409, { error: "PCM streaming requires the configured VieNeu Rust voice server" });
       }
@@ -84,7 +84,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         if (pcm && rustBase) {
           const selected = local?.voice ?? (voice || cfg.tts?.voice);
           if (!selected) return json(res, 409, { error: "Select a VieNeu voice first" });
-          const stream = await streamVieNeuPcm(text, selected, rustBase, controller.signal);
+          const stream = await streamVieNeuPcm(text, selected, rustBase, controller.signal, local?.authorization);
           const reader = stream.getReader();
           let bytes = 0;
           try {
@@ -126,7 +126,8 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
     }
     if (method === "POST" && (path === "/api/tts/transcribe-local" || path === "/api/tts/local-call/transcribe")) {
       const dedicated = path === "/api/tts/local-call/transcribe";
-      const port = dedicated ? dedicatedLocalCall()?.stt : localSttPort();
+      const local = dedicated ? dedicatedLocalCall() : undefined;
+      const port = dedicated ? local?.port : localSttPort();
       if (!port || (!dedicated && (tts.voiceProvider(cfg) !== "chatterbox" || cfg.tts?.model?.trim() !== VIENEU_RUST_MODEL))) {
         req.resume();
         return json(res, 409, { error: "Local voice is not enabled" });
@@ -150,7 +151,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         const pcm = await readLocalPcm(req, size);
         if (controller.signal.aborted) return;
         if (!pcm) return json(res, 400, { error: "Incomplete microphone audio" });
-        const result = await recognizeLocalPcm(port, pcm, controller.signal);
+        const result = await recognizeLocalPcm(port, pcm, controller.signal, local?.authorization);
         if (controller.signal.aborted) return;
         res.setHeader("cache-control", "no-store");
         if (result.status === 200) return json(res, 200, { text: result.text });
