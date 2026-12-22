@@ -2,7 +2,7 @@ import { availableParallelism, totalmem } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { updateStore, scanUpdate, updateHome, recoverHome, latestManagedRelease, pullManagedImage } from "./updater.mjs";
-import { serviceManualUpdate } from "./manual-update.mjs";
+import { createManualUpdateStager, serviceManualUpdate } from "./manual-update.mjs";
 import { dockerInvocation } from "./docker-backend.mjs";
 import { execFile } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -28,11 +28,11 @@ export const EDGE_NETWORK = "limix-managed-edge";
 export const TUNNEL_CONTAINER = "limix-managed-tunnel";
 export const TUNNEL_IMAGE = "cloudflare/cloudflared:2026.9.3";
 
-async function docker(args, extraEnv = {}) {
+async function docker(args, extraEnv = {}, timeout = args[0] === "pull" || args[0] === "run" ? 1800000 : 90000) {
   const env = { ...process.env, ...extraEnv };
   delete env.LIMIX_BETA_HOST_TOKEN;
   const invocation = dockerInvocation(args, env);
-  const result = await run(invocation.file, invocation.args, { env: invocation.env, windowsHide: true, timeout: args[0] === "pull" || args[0] === "run" ? 1800000 : 90000 });
+  const result = await run(invocation.file, invocation.args, { env: invocation.env, windowsHide: true, timeout });
   return result.stdout.trim();
 }
 
@@ -150,6 +150,7 @@ if (import.meta.main) {
     { LIMIX_WAKE_HOST_TOKEN: createHmac("sha256", token).update("limix-wake-proxy-v1").digest("base64url"), LIMIX_WAKE_SUFFIX: process.env.LIMIX_WAKE_SUFFIX || "limixmedia.com" });
   else if (wakeRunning !== "running") await docker(["start", wakeName]);
   const updates = updateStore();
+  const stageManualUpdate = createManualUpdateStager();
   let tunnelReady = true;
   for (;;) {
     try {
@@ -198,8 +199,12 @@ if (import.meta.main) {
           prepare: async (homeId,c) => await probe(homeId,c,'--prepare-update',payload)==='prepared'
         });
         try {
-          if(intent.mode!=='legacy') await serviceManualUpdate({id,intent,store:updates,latest:()=>release??=latestManagedRelease(),
-            pull:(tag)=>pullManagedImage(docker,tag), report, apply:(candidate)=>apply(candidate,{manualUpdateId:candidate.requestId,version:candidate.tag.slice(1)})});
+          const options={id,intent,store:updates,latest:()=>release??=latestManagedRelease(),
+            pull:(tag)=>pullManagedImage((args)=>docker(args,{},480_000),tag), report,
+            apply:(candidate)=>apply(candidate,{manualUpdateId:candidate.requestId,version:candidate.tag.slice(1)})};
+          if(intent.mode==='check' && !process.argv.includes("--once")) {
+            void stageManualUpdate(options).catch(() => console.warn("Cloud update staging failed:",id));
+          } else if(intent.mode!=='legacy') await serviceManualUpdate(options);
           const discovery=updates.state.discovery;
           if (intent.mode==='idle' && Number.isSafeInteger(intent.scan) && discovery && intent.scan<discovery.checkedAt) {
             await report({phase:'scan',target:discovery.tag.slice(1),notes:discovery.notes,checkedAt:discovery.checkedAt});

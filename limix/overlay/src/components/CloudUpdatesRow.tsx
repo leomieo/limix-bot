@@ -26,8 +26,10 @@ export function CloudUpdatesRow() {
 
   useEffect(() => {
     let active = true;
+    let reading = false;
     const read = async (background: boolean) => {
-      if (sendingNow.current) return;
+      if (sendingNow.current || reading) return;
+      reading = true;
       const order = ++requestOrder.current;
       try {
         const next = await api<Update>(endpoint, { timeoutMs: 4500, background });
@@ -42,7 +44,7 @@ export function CloudUpdatesRow() {
         if (next.phase === "rolled-back" || next.phase === "error") installTarget.current = null;
       } catch {
         if (active && order === requestOrder.current) setFailure(true);
-      }
+      } finally { reading = false; }
     };
     void read(false);
     const timer = setInterval(() => void read(true), 5000);
@@ -60,6 +62,7 @@ export function CloudUpdatesRow() {
         method: "POST", timeoutMs: 6000,
         body: JSON.stringify(action === "install" ? { action, version: update.latest } : { action }),
       });
+      if (typeof next?.current !== "string" || typeof next.hostReady !== "boolean") throw new Error("Invalid Cloud update status");
       if (order !== requestOrder.current) return;
       if (action === "install" && next.phase === "queued") installTarget.current = update.latest ?? null;
       setUpdate(next);
@@ -68,7 +71,8 @@ export function CloudUpdatesRow() {
   }
 
   const phase = update?.phase ?? "idle";
-  const busy = sending || ["checking", "downloading", "queued", "updating"].includes(phase);
+  const busyPhase = ["checking", "downloading", "queued", "updating"].includes(phase);
+  const busy = sending || busyPhase;
   const reload = Boolean(installed || (update?.current && appVersion() !== "dev" && update.current !== appVersion()));
   const status = reload ? t("cloudUpdate.installed", { version: update?.current ?? installed! })
     : failure && !installTarget.current ? t("cloudUpdate.connection")
@@ -76,10 +80,10 @@ export function CloudUpdatesRow() {
     : update && !update.hostReady && !busy ? t("cloudUpdate.hostUnavailable")
     : t(texts[phase]);
   return <div data-managed-cloud-update>
-    <SettingRow title={productName() + " " + (update?.current ?? appVersion())} subtitle={status}>
+    <SettingRow title={productName() + " " + (update?.current ?? appVersion())} subtitle={<span role="status">{status}</span>}>
       {reload ? <button type="button" className="ui-button" onClick={() => window.location.reload()}>{t("settings.simple.updates.reload")}</button>
         : phase === "ready" ? <button type="button" className="ui-button" disabled={busy || !update?.hostReady} onClick={() => void request("install")}>{t("cloudUpdate.install")}</button>
-        : <button type="button" className="ui-button" disabled={busy || !update?.hostReady} onClick={() => void request("check")}>{busy ? t(texts[phase]) : t("settings.updates.check")}</button>}
+        : <button type="button" className="ui-button" disabled={busy || !update?.hostReady} onClick={() => void request("check")}>{sending && !busyPhase ? t("cloudUpdate.checking") : t(busyPhase ? texts[phase] : "settings.updates.check")}</button>}
     </SettingRow>
     {update?.latest && <div className="px-4 pb-3 text-[13px] text-ink-secondary">
       <p className="font-medium text-ink">{t("cloudUpdate.version", { version: update.latest })}</p>

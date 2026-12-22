@@ -50,3 +50,34 @@ it("shows release notes while prefetching and sends install only after the expli
     vi.unstubAllGlobals();
   }
 });
+
+it("re-enables checking after a stalled download and never sends an install automatically", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  fixture.api.mockReset();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const current = { current: "0.3.183", hostReady: true };
+  fixture.api.mockResolvedValueOnce({ ...current, phase: "available" })
+    .mockResolvedValueOnce({ ...current, phase: "downloading", latest: "0.3.191" })
+    .mockResolvedValueOnce({ ...current, phase: "error", latest: "0.3.191" })
+    .mockResolvedValueOnce({ ...current, phase: "checking" });
+  try {
+    await act(async () => root.render(createElement(CloudUpdatesRow)));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector("[role=status]")?.textContent).toContain("Downloading");
+    expect(host.querySelector("button")?.disabled).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(host.querySelector("button")?.disabled).toBe(false);
+    expect(host.querySelector("button")?.textContent).toBe("Check for updates");
+    await act(async () => host.querySelector("button")!.click());
+    const posts = fixture.api.mock.calls.filter(c => c[1]?.method === "POST").map(c => JSON.parse(c[1].body));
+    expect(posts).toEqual([{ action: "check" }, { action: "check" }]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { serviceManualUpdate } from './manual-update.mjs';
+import { createManualUpdateStager, serviceManualUpdate } from './manual-update.mjs';
 
 function fixture(){
  const id=randomUUID(),req=randomUUID(),calls=[],image='sha256:'+'a'.repeat(64),store={state:{homes:{}},save(){}};
@@ -37,4 +37,29 @@ test('a rolled-back install is reported to the old home instead of silently retr
  const f=fixture(); await serviceManualUpdate(f); f.calls.length=0;
  await serviceManualUpdate({...f,intent:{...f.intent,mode:'install',target:'0.3.184'},apply:async()=>{f.store.state.homes[f.id].blocked='v0.3.184';throw new Error('health check')}});
  assert.deepEqual(f.calls,[['report','rolled-back']]);
+});
+
+test('a slow pull is deduplicated and does not prevent another home from being checked',async()=>{
+ const slow=fixture(),fast=fixture(),stage=createManualUpdateStager();
+ let finish,started;
+ const pulling=new Promise(resolve=>{started=resolve;});
+ slow.pull=()=>{started();return new Promise(resolve=>{finish=resolve;});};
+ const wait=stage(slow);
+ await pulling;
+ assert.equal(stage(slow),wait);
+ assert.deepEqual(slow.calls,[['report','downloading']]);
+ await stage(fast);
+ assert.deepEqual(fast.calls,[['report','downloading'],['pull','v0.3.184'],['report','ready']]);
+ finish(slow.image);
+ await wait;
+ assert.deepEqual(slow.calls,[['report','downloading'],['report','ready']]);
+});
+test('persistent registry failures finish with a retryable error instead of waiting indefinitely',async()=>{
+ const f=fixture();
+ f.pull=async()=>{throw new Error("registry timeout");};
+ await serviceManualUpdate({...f,now:100});
+ await serviceManualUpdate({...f,now:60_100});
+ assert.deepEqual(f.calls,[['report','downloading'],['report','downloading'],['report','error']]);
+ assert.equal(f.store.state.homes[f.id].manual.image,undefined);
+ assert.equal(f.calls.some(([operation])=>operation==='apply'),false);
 });

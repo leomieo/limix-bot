@@ -4,6 +4,18 @@ const version=/^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 const readyImage=/^sha256:[a-f0-9]{64}$/;
 
 /** Explicit staged update for just one home. Host owns the registry, labels and image digest. */
+export function createManualUpdateStager() {
+  const active = new Map();
+  return (options) => {
+    if (active.has(options.id)) return active.get(options.id);
+    const task = Promise.resolve().then(() => serviceManualUpdate(options));
+    active.set(options.id, task);
+    const clear = () => active.delete(options.id);
+    void task.then(clear, clear);
+    return task;
+  };
+}
+
 export async function serviceManualUpdate({ id, intent, store, latest, pull, apply, report, now=Date.now() }) {
   if (!intent || !['check','hold','install','idle'].includes(intent.mode)) return;
   const entry=store.state.homes[id] ||= {};
@@ -61,6 +73,6 @@ export async function serviceManualUpdate({ id, intent, store, latest, pull, app
     await report({ id:job.id, phase:'ready', target:tag.slice(1), notes });
   } catch {
     // A release can be public before its Cloud image finishes. Retry without claiming it has downloaded.
-    if(job.tries>=12) await report({ id:job.id, phase:'error' });
+    if(job.tries>=2) await report({ id:job.id, phase:'error' });
   }
 }
