@@ -1,3 +1,4 @@
+import { authorizeVoice, manageVoiceKey, voiceAccountContent, voiceAccountScript } from "./voice-keys";
 import { z } from "zod";
 import { readConfig } from "./config";
 import { HTTPError, json, readBoundedJSON } from "./http";
@@ -17,6 +18,7 @@ const loginFields = z.object({
   password: z.string().min(1).max(1024),
   browser: z.uuid(),
   manage: z.boolean().optional(),
+  voice: z.boolean().optional(),
 });
 
 export function portalRequest(url: URL): boolean {
@@ -26,7 +28,7 @@ export function portalRequest(url: URL): boolean {
 async function login(request: Request, env: Env) {
   const parsed = loginFields.safeParse(await readBoundedJSON(request));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
-  const { username, password, browser, manage } = parsed.data;
+  const { username, password, browser, manage, voice } = parsed.data;
   const base = (env as Env & { LIMIX_ACCOUNT_URL?: string }).LIMIX_ACCOUNT_URL;
   if (!base?.startsWith("https://")) throw new HTTPError(503, "account_unavailable");
   const clientIP = request.headers.get("cf-connecting-ip");
@@ -43,6 +45,12 @@ async function login(request: Request, env: Env) {
   const key = user?.ok === true && user.token && typeof user.username === "string" && limixUserKey(user.username);
   if (!key) throw new HTTPError(503, "account_unavailable");
   const principal = "limix:" + key;
+  if (voice) {
+    const ticket = await managementCookie(env, { token: user.token!, machineId: "limix-web-" + browser, key, expires: Date.now() + 900_000 });
+    const answer = json({ voice: true });
+    answer.headers.set("Set-Cookie", "__Host-limix-devices=" + ticket + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=900");
+    return answer;
+  }
   const row = await ensureWorkspace(env, principal);
   if (!row) throw new HTTPError(403, "beta_required");
   if (!row.workspace_id) throw new HTTPError(409, "cloud_preparing");
@@ -125,9 +133,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
   });
 }
 
-function loginPage() {
-  return page('Đăng nhập <span>Limix Bot Cloud</span>', `
-<p class="intro">Dành cho tài khoản Limix đã được duyệt tham gia Cloud beta.</p>
+function loginPage(voice = false) {
+  return page(voice ? 'Đăng nhập <span>Limix Bot</span>' : 'Đăng nhập <span>Limix Bot Cloud</span>', `
+<p class="intro">${voice ? "Đăng nhập để quản lý khóa API nghe và đọc tiếng Việt." : "Dành cho tài khoản Limix đã được duyệt tham gia Cloud beta."}</p>
 <form id="login" method="post">
   <label for="user">Tài khoản Limix</label>
   <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254">
@@ -137,7 +145,7 @@ function loginPage() {
     <button class="toggle" type="button" aria-controls="password" aria-label="Hiện mật khẩu">Hiện</button>
   </div>
   <button type="submit">Đăng nhập</button>
-  <button type="submit" class="secondary" value="manage">Quản lý thiết bị</button>
+  ${voice ? "" : '<button type="submit" class="secondary" value="manage">Quản lý thiết bị</button>'}
 </form>`, `
 const login=document.querySelector("form"), status=document.querySelector("#status"), button=login.querySelector('[type="submit"]');
 const password=document.querySelector("#password"), toggle=document.querySelector(".toggle");
@@ -157,10 +165,11 @@ login.onsubmit=async event=>{
   try {
     let browser=localStorage.getItem("limix-cloud-browser");
     if(!browser){browser=crypto.randomUUID();localStorage.setItem("limix-cloud-browser",browser)}
-    const res=await fetch("/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.querySelector("#user").value,password:document.querySelector("#password").value,browser,manage:event.submitter?.value==="manage"})});
+    const res=await fetch("/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.querySelector("#user").value,password:document.querySelector("#password").value,browser,manage:event.submitter?.value==="manage",voice:${voice}})});
     const data=await res.json();
     if(!res.ok)throw new Error(data.error);
     document.querySelector("#password").value="";
+    if(data.voice){location.assign("/account/voice");return}
     if(data.manage){location.assign("/devices");return}
     status.textContent="Đăng nhập thành công. Đang mở Bot Cloud của bạn…";
     const form=document.createElement("form"), field=document.createElement("input");
@@ -201,12 +210,7 @@ async function managerSession(request: Request, env: Env): Promise<ManagementSes
   } catch {}
   throw new HTTPError(401, "unauthorized");
 }
-async function manageDevices(request: Request, env: Env) {
-  const input = z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("list") }),
-    z.object({ kind: z.enum(["revoke", "cancel"]), id: z.uuid() }),
-  ]).safeParse(await readBoundedJSON(request));
-  if (!input.success) throw new HTTPError(400, "invalid_request");
+async function validatedManagementSession(request: Request, env: Env) {
   const session = await managerSession(request, env);
   const base = (env as Env & { LIMIX_ACCOUNT_URL?: string }).LIMIX_ACCOUNT_URL;
   if (!base?.startsWith("https://")) throw new HTTPError(503, "account_unavailable");
@@ -215,10 +219,21 @@ async function manageDevices(request: Request, env: Env) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ token: session.token, machine_id: session.machineId }),
   });
+  if (validation.status === 429) throw new HTTPError(429, "rate_limited");
+  if (validation.status >= 500) throw new HTTPError(503, "account_unavailable");
   const user = validation.ok ? await validation.json<{ valid?: boolean; username?: string }>() : null;
   if (user?.valid !== true || typeof user.username !== "string" || limixUserKey(user.username) !== session.key) {
     throw new HTTPError(401, "unauthorized");
   }
+  return session;
+}
+async function manageDevices(request: Request, env: Env) {
+  const input = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("list") }),
+    z.object({ kind: z.enum(["revoke", "cancel"]), id: z.uuid() }),
+  ]).safeParse(await readBoundedJSON(request));
+  if (!input.success) throw new HTTPError(400, "invalid_request");
+  const session = await validatedManagementSession(request, env);
   const row = await ensureWorkspace(env, "limix:" + session.key);
   if (!row?.workspace_id) throw new HTTPError(403, "beta_required");
   const hostname = managedHomeHostname(row.workspace_id, readConfig(env).cloudflare.companionHostSuffix);
@@ -267,6 +282,23 @@ update().catch(fail);
 export async function portalRoute(request: Request, env: Env) {
   const url = new URL(request.url);
   if (url.origin === BOT_PORTAL && url.pathname === "/" && request.method === "GET") return loginPage();
+  if (url.origin === BOT_PORTAL && url.pathname === "/login/voice" && request.method === "GET") return loginPage(true);
+  if (url.origin === BOT_PORTAL && url.pathname === "/account/voice" && request.method === "GET") {
+    try { await managerSession(request, env); }
+    catch { return Response.redirect(BOT_PORTAL + "/login/voice", 303); }
+    return page("Quản lý tài khoản · API giọng nói", voiceAccountContent, voiceAccountScript);
+  }
+  if (url.origin === BOT_PORTAL && url.pathname === "/api/voice/authorize" && request.method === "POST" && !request.headers.has("origin")) return authorizeVoice(request, env);
+  if (url.origin === BOT_PORTAL && url.pathname === "/api/account/voice-signout" && request.method === "POST" && request.headers.get("origin") === BOT_PORTAL) {
+    const answer = json({ signedOut: true });
+    answer.headers.set("Set-Cookie", "__Host-limix-devices=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");
+    return answer;
+  }
+  if (url.origin === BOT_PORTAL && url.pathname === "/api/account/voice-key" && request.method === "POST" && request.headers.get("origin") === BOT_PORTAL) {
+    const session = await validatedManagementSession(request, env);
+    return manageVoiceKey(request, env, "limix:" + session.key);
+  }
+
   if (url.origin === BOT_PORTAL && url.pathname === "/devices" && request.method === "GET") return devicesPage();
   if (request.method !== "POST" || request.headers.get("origin") !== BOT_PORTAL) throw new HTTPError(403, "forbidden");
   if (url.origin === BOT_PORTAL && url.pathname === "/api/devices") return manageDevices(request, env);
