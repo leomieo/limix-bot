@@ -1,0 +1,67 @@
+import argparse, json, socketserver, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import numpy as np
+from faster_whisper import WhisperModel
+model = None
+slots=threading.BoundedSemaphore(1)
+class Server(socketserver.ThreadingMixIn, HTTPServer):
+    daemon_threads=True
+    request_queue_size=2
+    busy=threading.BoundedSemaphore(3)
+    def process_request(self, request, address):
+        if not self.busy.acquire(False):
+            self.shutdown_request(request)
+            return
+        try: super().process_request(request,address)
+        except BaseException:
+            self.busy.release()
+            raise
+    def process_request_thread(self, request, address):
+        try: super().process_request_thread(request,address)
+        finally: self.busy.release()
+class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(8)
+        super().setup()
+    def log_message(self,*args): pass
+    def reply(self,status,data):
+        blob=json.dumps(data,ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(blob)))
+        self.end_headers()
+        self.wfile.write(blob)
+    def do_GET(self):
+        self.reply(200,{'ok':True,'model':'PhoWhisper-base-int8'}) if self.path=='/health' else self.reply(404,{'error':'not found'})
+    def do_POST(self):
+        if self.path!='/v1/transcribe': return self.reply(404,{'error':'not found'})
+        if self.headers.get_content_type()!='application/octet-stream': return self.reply(415,{'error':'expected raw PCM16'})
+        size=self.headers.get('Content-Length','')
+        if not size.isascii() or not size.isdecimal() or len(size)>6: return self.reply(400,{'error':'invalid size'})
+        n=int(size)
+        if n<3200 or n>384000 or n%2: return self.reply(400,{'error':'invalid size'})
+        if not slots.acquire(False): return self.reply(429,{'error':'busy'})
+        try:
+            raw=self.rfile.read(n)
+            if len(raw)!=n: return self.reply(400,{'error':'incomplete input'})
+            pcm=np.frombuffer(raw,dtype='<i2').astype(np.float32)/32768
+            if np.max(np.abs(pcm))<0.012: return self.reply(200,{'text':''})
+            segments,_=model.transcribe(np.pad(pcm,(2400,2400)),language='vi',beam_size=1,temperature=0,condition_on_previous_text=False,max_new_tokens=100)
+            self.reply(200,{'text':' '.join(s.text.strip() for s in segments).strip()[:2000]})
+        except (BrokenPipeError,ConnectionResetError): pass
+        except Exception: self.reply(500,{'error':'recognition failed'})
+        finally: slots.release()
+def main():
+    global model
+    cli = argparse.ArgumentParser(description="Loopback-only PhoWhisper Base adapter")
+    cli.add_argument("--model-dir", required=True, help="Local PhoWhisper Base CTranslate2 model directory")
+    cli.add_argument("--port", type=int, default=18084)
+    args = cli.parse_args()
+    if not 1024 <= args.port <= 65535:
+        cli.error("--port must be between 1024 and 65535")
+    model = WhisperModel(args.model_dir, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
+    Server(("127.0.0.1", args.port), Handler).serve_forever()
+
+if __name__ == "__main__":
+    main()

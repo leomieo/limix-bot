@@ -8,7 +8,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
-import { currentCall, deferCallCleanup, endCall, startCall, useOnCall } from "@/lib/call";
+import { currentCall, deferCallCleanup, endCall, offlineCallActive, startCall, useOnCall } from "@/lib/call";
 import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
 import { NO, YES } from "../../shared/call-consent";
 import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
@@ -31,6 +31,7 @@ import { fishListeningReady, listensHere, speechBridge } from "@/lib/speech";
 import { VoiceSetupDialog } from "./VoiceSetupDialog";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { MENU_SHEET } from "./menu-recipe";
+import { OfflineCall, startOfflineCall } from "./OfflineCall";
 
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 850;
@@ -117,8 +118,11 @@ export function CallTargetButton({
   const liveMode = canLive && mode === "live";
   const turnsReady = capabilitiesReady && supported && voiceReady;
   const localLiveReady = canLive && state.config?.tts?.provider === "chatterbox" && voiceReady;
-  const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady;
-  const lineHeldElsewhere = liveMode && !onCall && liveLineHeldElsewhere(media, state.liveCall);
+  const offlineReady = canLive && voiceReady && state.config?.tts?.localSpeech === true &&
+    state.config?.tts?.provider === "chatterbox" && state.config.tts.model === "vieneu-rust-q8" &&
+    typeof window !== "undefined" && !!window.navigator?.mediaDevices?.getUserMedia;
+  const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady && !offlineReady;
+  const lineHeldElsewhere = (liveMode || offlineReady) && !onCall && liveLineHeldElsewhere(media, state.liveCall);
   const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
   const cloudHome = state.config?.cloudHome === true;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -251,6 +255,11 @@ export function CallTargetButton({
           if (unavailable) {
             setMenuOpen(false);
             setHelpOpen((open) => !open);
+            return;
+          }
+          if (offlineReady && liveThreadId !== undefined) {
+            try { startOfflineCall(targetId, liveThreadId); }
+            catch { setHelpOpen(true); }
             return;
           }
           start(liveMode ? "live" : "turns");
@@ -474,7 +483,7 @@ export function CallOverlay({ bot }: { bot: Bot }) {
   if (!active || onLiveCall) return null;
   return (
     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-6 bg-app/95 backdrop-blur-sm">
-      <Call key="turns" bot={bot} />
+      {offlineCallActive() ? <OfflineCall key={bot.threadId} bot={bot} /> : <Call key="turns" bot={bot} />}
     </div>
   );
 }

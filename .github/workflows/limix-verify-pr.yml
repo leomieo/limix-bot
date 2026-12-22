@@ -47,7 +47,7 @@ jobs:
           src/lib/live-local-voice.test.ts src/lib/live-pcm-voice.test.ts
           src/lib/live-call-media.test.ts src/components/CallView.voiceSetup.test.ts
           server/routes/tts.test.ts server/tts/tts.test.ts server/tts/vieneu-auth.test.ts server/request-auth.test.ts
-          server/live-call.test.ts server/live-call-controller.test.ts
+          server/live-call.test.ts server/live-call-controller.test.ts server/tts/phowhisper.test.ts src/lib/offline-speech.test.ts src/components/OfflineCall.dom.test.ts server/offline-call.e2e.test.ts
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify chat, Hybrid Plugins, and the sidebar

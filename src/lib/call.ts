@@ -5,6 +5,8 @@ import { speechBridge } from "./speech";
 import { speaker } from "./tts";
 
 let current: string | null = null;
+let onClose: (() => void) | undefined;
+let offline = false;
 const watchers = new Set<() => void>();
 
 function notify() {
@@ -15,11 +17,16 @@ export function currentCall(): string | null {
   return current;
 }
 
-export function startCall(targetId: string) {
+export function offlineCallActive(): boolean { return offline; }
+
+export function startCall(targetId: string, shutdown?: () => void) {
   if (current === targetId) return;
   // Silence both halves before ownership changes: the old overlay may not unmount until React's next render.
   speaker.stop();
   void speechBridge()?.speechStop?.();
+  onClose?.();
+  onClose = shutdown;
+  offline = !!shutdown;
   current = targetId;
   notify();
 }
@@ -29,6 +36,9 @@ export function endCall(targetId?: string): boolean {
   if (targetId && current !== targetId) return false;
   if (current === null) return false;
   current = null;
+  onClose?.();
+  onClose = undefined;
+  offline = false;
   speaker.stop();
   void speechBridge()?.speechStop?.();
   notify();

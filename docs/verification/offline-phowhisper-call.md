@@ -1,0 +1,23 @@
+# Local two-way calls (preview)
+
+A normal Call click can use the browser microphone, a private PhoWhisper server and configured VieNeu Rust speech output. The existing bot and its permissions do not change. Audio does not go to OpenAI Live or Azure. Transcripts enter the active Limix chat as user messages, so the chosen bot model still receives text and can incur its usual fees.
+
+Enable only on a trusted pilot server: set LIMIX_LOCAL_STT_PORT to the port of the loopback PhoWhisper adapter and configure the existing VieNeu Rust voice (model ID vieneu-rust-q8). The adapter must accept POST /v1/transcribe with raw signed little-endian 16 kHz mono PCM and return JSON with a text field. If the recognizer is on another machine, the operator must establish a dedicated private connector bound to loopback inside the Limix runtime. Do not expose the recognizer publicly, publish its port, bundle shared credentials, or change existing defaults.
+
+Test in an isolated workspace with a harmless fake bot. Use a headset, then real speakers. Confirm that playback alone never sends a turn; a spoken interruption stops the audio but does not cancel the bot; a pending approval stays in chat; hang-up releases mic tracks and stops queued audio; stale results stay silent when switching conversations. This preview recognizes phrases after a short pause; it does not continuously stream partial text.
+
+## Tiếng Việt
+
+Thử nghiệm cuộc gọi hai chiều nội bộ: mic chuyển qua PhoWhisper, bot hiện tại nhận chữ, VieNeu Rust đọc phản hồi. Không dùng OpenAI Live hoặc Azure để nghe hay nói; mô hình bot vẫn nhận văn bản và tính phí theo cấu hình đang dùng. Quyền tác vụ không thay đổi, không chấp thuận bằng giọng nói.
+
+Chỉ bật cho môi trường thử bằng cấu hình máy chủ, không mở cổng nhận dạng ra Internet. Kiểm tra với tai nghe rồi mic và loa thật: loa không được tạo lượt mới, chen lời phải dừng phát mà không hủy công việc, gác máy phải tắt mic và tiếng, đổi chat không được phát lại câu cũ. Bản thử nhận dạng sau khi anh ngừng nói một nhịp, chưa có phụ đề theo từng từ.
+
+## Local adapter / Bộ nối nội bộ
+
+The reference adapter is deploy/local-voice/phowhisper.py. Install its requirements in an isolated Python 3.11 environment and run it as an unprivileged user with a local CTranslate2 conversion of vinai/PhoWhisper-base that you trust:
+
+    python deploy/local-voice/phowhisper.py --model-dir /path/to/verified-base-ct2
+
+PhoWhisper is not bundled. Use local model files only and verify the download against its publisher's checksum. The CT100 pilot used the community conversion quocphu/PhoWhisper-ct2-FasterWhisper at revision 259886b7eab5b9dceebac333eb1ddc080968cb0a. Its Base model.bin SHA-256 was 749e2389ff33ce4149f2edcdb5dbf9b7c6a3ada8ffc5fa071d04b8ec4f6352f8. The service accepts one inference at a time and rejects excess work. It does not save microphone audio or transcripts.
+
+Bộ nối mẫu không đóng kèm mô hình, chỉ đọc mô hình đã tải về và đã kiểm tra mã SHA-256. Dịch vụ chỉ nghe trên địa chỉ nội bộ của máy và không lưu đoạn ghi âm hay bản chép lời.
