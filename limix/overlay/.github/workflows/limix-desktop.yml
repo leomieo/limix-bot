@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish all desktop platforms together
+        description: Publish verified Windows and Linux platforms
         type: boolean
         default: false
   push:
@@ -25,8 +25,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            platform: macos
           - os: ubuntu-24.04
             platform: linux
     runs-on: ${{ matrix.os }}
@@ -122,27 +120,8 @@ jobs:
             release/latest*.yml
           if-no-files-found: error
           retention-days: 30
-  intel-smoke:
-    needs: package
-    runs-on: macos-15-intel
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: limix-bot-macos
-          path: release
-      - name: Check packaged server on Intel
-        run: |
-          zip=$(find release -maxdepth 1 -name '*-x64.zip' -print -quit)
-          test -n "$zip"
-          ditto -x -k "$zip" "$RUNNER_TEMP/limix-intel"
-          node scripts/smoke-limix-packaged.mjs "$RUNNER_TEMP/limix-intel/Limix Bot.app/Contents/MacOS/Limix Bot" "$RUNNER_TEMP/limix-intel/Limix Bot.app/Contents/Resources"
   publish:
-    needs: [windows, package, intel-smoke]
+    needs: [windows, package]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-24.04
     steps:
@@ -158,17 +137,9 @@ jobs:
           pattern: limix-bot-*
           merge-multiple: true
           path: release
-      - name: Verify every updater file and platform
-        run: node scripts/verify-limix-release.mjs release
-      - name: Publish all platforms together
+      - name: Verify Windows and Linux updater files
+        run: node scripts/verify-limix-release.mjs release windows,linux
+      - name: Publish verified Windows and Linux platforms
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          v=$(node -p "require('./package.json').version")
-          tag="v$v"
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            node scripts/limix-release-body.mjs "$v" > "$RUNNER_TEMP/limix-release-notes.md"
-            gh release create "$tag" --draft --title "Limix Bot $v" --notes-file "$RUNNER_TEMP/limix-release-notes.md" --target "$GITHUB_SHA"
-          fi
-          gh release upload "$tag" release/*.exe release/*.dmg release/*.zip release/*.AppImage release/*.deb release/*.blockmap release/latest*.yml --clobber
-          gh release edit "$tag" --draft=false --latest
+        run: node scripts/publish-platform-assets.mjs core release "$(git rev-parse HEAD)"

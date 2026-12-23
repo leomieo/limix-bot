@@ -1,0 +1,81 @@
+name: Limix Bot PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limix-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Limix Bot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Reconstruct the checkout twice
+        run: |
+          rm server/workspace-read.ts examples/hybrid-plugin/workspace-inspection.json build/icon.iconset/icon_32x32.png
+          python3 -X utf8 limix/rebrand.py . limix/brand-assets
+          git diff --exit-code
+          python3 -X utf8 limix/rebrand.py . limix/brand-assets
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+      - run: pnpm install --frozen-lockfile
+      - name: Verify split release safeguards
+        run: node --test scripts/publish-platform-assets.test.mjs
+      - name: Verify Limix Voice dictation and safe automatic send
+        run: pnpm exec vitest run src/lib/limix-dictation.test.ts src/lib/use-composer-dictation.limix.test.ts src/lib/use-composer-dictation.fish.test.ts src/components/Composer.limix-dictation.test.ts src/components/Composer.dictation.test.ts
+      - name: Verify Cloud update schedule and installation guards
+        run: node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs deploy/managed-beta/manual-update.test.mjs
+      - name: Verify Codex exit recovery
+        run: >-
+          pnpm exec vitest run
+          server/drivers/codex-process.test.ts server/drivers/codex.test.ts
+          -t 'Codex exit observation|exited app-server never closes'
+      - name: Verify Live local voice and PCM streaming
+        run: >-
+          pnpm exec vitest run
+          src/lib/live-local-voice.test.ts src/lib/live-pcm-voice.test.ts
+          src/lib/live-call-media.test.ts src/components/CallView.voiceSetup.test.ts
+          server/routes/tts.test.ts server/routes/tts-local-call.test.ts server/tts/tts.test.ts server/tts/vieneu-auth.test.ts server/request-auth.test.ts
+          server/live-call.test.ts server/live-call-controller.test.ts server/tts/phowhisper.test.ts src/lib/offline-speech.test.ts src/components/OfflineCall.dom.test.ts server/offline-call.e2e.test.ts
+      - name: Check server types
+        run: pnpm exec tsc -p tsconfig.server.json --pretty false
+      - name: Verify managed Cloud backup, rollback, and progress
+        run: >-
+          node --test
+          deploy/managed-beta/backup-progress.test.mjs
+          deploy/managed-beta/updater.test.mjs
+          deploy/managed-beta/manual-update.test.mjs
+          deploy/managed-beta/wake-proxy.test.mjs
+      - name: Verify chat, Hybrid Plugins, and the sidebar
+        run: >-
+          pnpm exec vitest run
+          server/drivers/openai-compat-video.test.ts
+          server/drivers/openai-compat.test.ts
+          server/routes/openai-compat-endpoints.test.ts
+          src/components/AgentEndpoints.dom.test.ts
+          server/managed-update.test.ts
+          server/routes/cloud-signed-update.test.ts
+          src/components/CloudUpdatesRow.dom.test.ts
+          server/workspace-read.e2e.test.ts
+          server/hybrid-plugin.e2e.test.ts
+          server/plugin-hub-hybrid.test.ts
+          server/mcp-registry.test.ts
+          server/send-now.e2e.test.ts
+          server/routes/bot-messages.test.ts
+          src/components/SidebarProfileMenu.test.ts
+          src/components/SidebarPopoverMenu.anchored.test.ts
