@@ -1,9 +1,41 @@
-import argparse, json, socketserver, threading
+import argparse, json, math, socketserver, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import numpy as np
-from faster_whisper import WhisperModel
 model = None
 slots=threading.BoundedSemaphore(1)
+
+def recognize_pcm(pcm, recognizer):
+    """Do not turn silence or a dubious partial transcript into an AI instruction."""
+    if pcm.size < 3200 or np.max(np.abs(pcm)) < 0.012:
+        return ''
+    segments, info = recognizer.transcribe(
+        pcm, language='vi', beam_size=3, temperature=0,
+        condition_on_previous_text=False, max_new_tokens=100,
+        vad_filter=True, vad_parameters={
+            'threshold': 0.5, 'min_speech_duration_ms': 160,
+            'min_silence_duration_ms': 300, 'speech_pad_ms': 220,
+        },
+        no_speech_threshold=0.6, log_prob_threshold=-1.0,
+        compression_ratio_threshold=2.4,
+    )
+    # The model can still generate fluent but spurious words. Refuse the whole
+    # turn if any nonempty segment is uncertain, rather than dropping a qualifier.
+    if not math.isfinite(info.duration_after_vad) or info.duration_after_vad < 0.16:
+        return ''
+    accepted = []
+    for segment in segments:
+        text = segment.text.strip()
+        if not text:
+            continue
+        scores = (segment.avg_logprob, segment.no_speech_prob, segment.compression_ratio)
+        if (not all(math.isfinite(score) for score in scores)
+                or segment.avg_logprob < -1.0
+                or segment.no_speech_prob > 0.75
+                or segment.compression_ratio > 2.4):
+            return ''
+        accepted.append(text)
+    return ' '.join(accepted).strip()[:2000]
+
 class Server(socketserver.ThreadingMixIn, HTTPServer):
     daemon_threads=True
     request_queue_size=2
@@ -46,9 +78,7 @@ class Handler(BaseHTTPRequestHandler):
             raw=self.rfile.read(n)
             if len(raw)!=n: return self.reply(400,{'error':'incomplete input'})
             pcm=np.frombuffer(raw,dtype='<i2').astype(np.float32)/32768
-            if np.max(np.abs(pcm))<0.012: return self.reply(200,{'text':''})
-            segments,_=model.transcribe(np.pad(pcm,(4000,4000)),language='vi',beam_size=1,temperature=0,condition_on_previous_text=False,max_new_tokens=100)
-            self.reply(200,{'text':' '.join(s.text.strip() for s in segments).strip()[:2000]})
+            self.reply(200,{'text':recognize_pcm(pcm, model)})
         except (BrokenPipeError,ConnectionResetError): pass
         except Exception: self.reply(500,{'error':'recognition failed'})
         finally: slots.release()
@@ -60,6 +90,7 @@ def main():
     args = cli.parse_args()
     if not 1024 <= args.port <= 65535:
         cli.error("--port must be between 1024 and 65535")
+    from faster_whisper import WhisperModel
     model = WhisperModel(args.model_dir, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
     Server(("127.0.0.1", args.port), Handler).serve_forever()
 

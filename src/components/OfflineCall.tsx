@@ -137,7 +137,8 @@ export function OfflineCall({ bot }: { bot: Bot }) {
             });
             if (!canContinue()) return;
             const said = text?.trim();
-            if (!said || likelyPlayback(said, recentPlayback.current) || latest.current.busy ||
+            if (!said) { setNote(callStartCopy().unclear); setPhase("listening"); return; }
+            if (likelyPlayback(said, recentPlayback.current) || latest.current.busy ||
                 pendingApprovals(visibleMessages(latest.current)).length > 0) {
               setPhase("listening");
               return;

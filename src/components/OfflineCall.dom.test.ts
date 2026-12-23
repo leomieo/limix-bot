@@ -120,11 +120,16 @@ it.each(["connected", "hang-up", "unready", "no-audio"] as const)("rings and gre
     if (outcome === "connected") {
       expect(fx.push).toHaveBeenCalledOnce();
       expect(container.textContent).not.toContain("Calling");
-      fx.api.mockResolvedValueOnce({ text: "Only draft, do not publish." });
-      await act(async () => {
+      const speak = () => {
         for (let i = 0; i < 8; i++) fx.context.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.15) } });
         for (let i = 0; i < 9; i++) fx.context.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(2048) } });
-      });
+      };
+      fx.api.mockResolvedValueOnce({ text: "" });
+      await act(async () => speak());
+      expect(fx.dispatch).not.toHaveBeenCalled();
+      expect(container.textContent).toContain("hear that clearly");
+      fx.api.mockResolvedValueOnce({ text: "Only draft, do not publish." });
+      await act(async () => speak());
       expect(fx.dispatch).toHaveBeenCalledOnce();
       const send = fx.dispatch.mock.calls[0]?.[0];
       const accepted = { id: "accepted", role: "user", kind: "text", sendId: send.sendId, text: send.text } as Message;
