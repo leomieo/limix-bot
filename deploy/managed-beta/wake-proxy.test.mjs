@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
 import { wakeProxy, workspaceFromHost } from './wake-proxy.mjs';
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 const id = '12345678-1234-4123-8123-123456789abc';
 const host = 'lc-' + id.replaceAll('-', '') + '.fixture.invalid';
 test('wake proxy validates tenant host and forwards the original request after wake', async () => {
@@ -39,4 +43,37 @@ test('wake proxy validates tenant host and forwards the original request after w
         backend.closeAllConnections();
         await Promise.all([new Promise(r => proxy.close(r)), new Promise(r => backend.close(r))]);
     }
+});
+
+test("backup status stays readable while the home is stopped, and rejects other workspaces and tickets", async () => {
+  const dir=await mkdtemp(join(tmpdir(),"limix-backup-status-"));
+  let woke=0;
+  const proxy=wakeProxy({suffix:"fixture.invalid", progressDir:dir, wake:async()=>{ woke++; return false; }});
+  await new Promise(r=>proxy.listen(0,"127.0.0.1",r));
+  try {
+    const ticket=randomUUID();
+    const file=join(dir,id+".json");
+    await writeFile(file,JSON.stringify({ticket, phase:"backing-up", percent:32, at:Date.now(), internal:"not returned"}));
+    const ask=(selectedHost, key, method="GET")=>new Promise((resolve,reject)=>{
+      const req=request({host:"127.0.0.1",port:proxy.address().port,path:"/api/updates/managed/backup",method,
+        headers:{host:selectedHost,...(key?{"x-limix-update-ticket":key}:{})}},res=>{
+        let body="";res.on("data",c=>body+=c);res.on("end",()=>resolve({code:res.statusCode, body, cache:res.headers["cache-control"]}));
+      });
+      req.on("error",reject);req.end();
+    });
+    const good=await ask(host,ticket);
+    assert.equal(good.code,200);assert.equal(good.cache,"no-store");
+    assert.deepEqual(JSON.parse(good.body),{phase:"backing-up",percent:32});
+    assert.equal((await ask(host,randomUUID())).code,404);
+    assert.equal((await ask(host)).code,404);
+    assert.equal((await ask(host,ticket,"POST")).code,404);
+    assert.equal((await ask("lc-"+randomUUID().replaceAll("-","")+".fixture.invalid",ticket)).code,404);
+    await writeFile(file,JSON.stringify({ticket,phase:"complete",percent:100,at:Date.now()-36*60_000}));
+    assert.equal((await ask(host,ticket)).code,404);
+    assert.equal(woke,0);
+  } finally {
+    proxy.closeAllConnections();
+    await new Promise(r=>proxy.close(r));
+    await rm(dir,{recursive:true,force:true});
+  }
 });

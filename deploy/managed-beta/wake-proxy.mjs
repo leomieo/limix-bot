@@ -1,5 +1,7 @@
 import { Agent, createServer, request } from 'node:http';
 import { connect } from 'node:net';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 export function workspaceFromHost(host, suffix) {
     const match = /^lc-([a-f0-9]{32})\.(.+)$/.exec(host ?? '');
@@ -22,7 +24,7 @@ function ready(id, host, dial) {
         probe.end();
     });
 }
-export function wakeProxy({ suffix, wake, dial = id => connect({ host: 'home-' + id, port: 8080 }) }) {
+export function wakeProxy({ suffix, wake, progressDir, dial = id => connect({ host: 'home-' + id, port: 8080 }) }) {
     async function forward(req, res, head) {
         req.pause();
         const id = workspaceFromHost(req.headers.host, suffix);
@@ -34,6 +36,20 @@ export function wakeProxy({ suffix, wake, dial = id => connect({ host: 'home-' +
             res.end(`HTTP/1.1 ${code} Unavailable\r\nConnection: close\r\n\r\n`); };
         if (!id)
             return fail(404);
+        if (req.url === "/api/updates/managed/backup" && !head) {
+            const ticket = req.headers["x-limix-update-ticket"];
+            res.setHeader("cache-control", "no-store");
+            if (!progressDir || req.method !== "GET" || typeof ticket !== "string" ||
+                !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ticket)) return fail(404);
+            const p = await readFile(join(progressDir, id + ".json"), "utf8")
+                .then(text => JSON.parse(text)).catch(() => null);
+            if (p?.ticket !== ticket || !Number.isSafeInteger(p.at) || p.at > Date.now() ||
+                Date.now() - p.at > 35 * 60_000 ||
+                !["preparing","backing-up","complete","error"].includes(p.phase) ||
+                (p.percent !== null && (!Number.isInteger(p.percent) || p.percent < 0 || p.percent > 100))) return fail(404);
+            res.writeHead(200, { "content-type":"application/json", "x-content-type-options":"nosniff" });
+            return res.end(JSON.stringify({ phase:p.phase, percent:p.percent }));
+        }
         try {
             if (!await wake(id, !/^\/api\/cloud\/power(?:\?|$|\/sleep$)/.test(req.url)))
                 return fail(404);
@@ -98,7 +114,7 @@ if (import.meta.main) {
     const token = process.env.LIMIX_WAKE_HOST_TOKEN, suffix = process.env.LIMIX_WAKE_SUFFIX;
     if (!token || !suffix)
         throw new Error('Missing wake proxy configuration');
-    wakeProxy({ suffix, wake: async (id, shouldWake) => {
+    wakeProxy({ suffix, progressDir: "/var/lib/limix-update-progress", wake: async (id, shouldWake) => {
             const response = await fetch('https://accounts.limixmedia.com/v1/managed-cloud/host/assignments?wake=1', { method: 'POST', redirect: 'error', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ id, wake: shouldWake }), signal: AbortSignal.timeout(10000) });
             if (response.status === 404)
                 return false;

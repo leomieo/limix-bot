@@ -1,5 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { isIPv4 } from "node:net";
+import { BOOT_CLOUD_SECRETS } from "../cloud-secrets-boot.ts";
 import { LIMIX_VOICE_KEY, LIMIX_VOICE_ORIGIN, type LimixVoiceRoute } from "../../shared/limix-voice.ts";
 
 export const LOCAL_PCM_MAX = 12 * 16_000 * 2;
@@ -10,6 +11,8 @@ export function localSttPort(env = process.env): number | undefined {
   const port = Number(value);
   return port <= 65_535 ? port : undefined;
 }
+
+const bootVoiceKey = BOOT_CLOUD_SECRETS.LIMIX_LOCAL_CALL_API_KEY ?? process.env.LIMIX_LOCAL_CALL_API_KEY;
 
 export function pinnedPrivateVoiceOrigin(env = process.env): string | undefined {
   const pinned = env.LIMIX_LOCAL_CALL_API_ORIGIN?.trim();
@@ -26,7 +29,7 @@ export function pinnedPrivateVoiceOrigin(env = process.env): string | undefined 
 
 export function dedicatedLocalCall(env = process.env) {
   const port = localSttPort({ LIMIX_LOCAL_STT_PORT: env.LIMIX_LOCAL_CALL_API_PORT });
-  const key = env.LIMIX_LOCAL_CALL_API_KEY?.trim();
+  const key = (env === process.env ? bootVoiceKey ?? env.LIMIX_LOCAL_CALL_API_KEY : env.LIMIX_LOCAL_CALL_API_KEY)?.trim();
   const voice = env.LIMIX_LOCAL_CALL_VOICE_ID?.trim();
   const base = env.LIMIX_LOCAL_CALL_API_ORIGIN?.trim() ? pinnedPrivateVoiceOrigin(env) : port ? "http://127.0.0.1:" + port : undefined;
   return base && key && !LIMIX_VOICE_KEY.test(key) && /^[a-zA-Z0-9_-]{40,96}$/.test(key) && voice && /^[a-z0-9_]{1,64}$/.test(voice)

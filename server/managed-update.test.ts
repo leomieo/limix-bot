@@ -52,6 +52,36 @@ describe("owner-controlled Cloud update", () => {
     expect(update.hostReport({phase:"scan",checkedAt:now-24*60*60_000-1,target:"0.3.187"})).toBe(false);
   });
 
+  it("turns a stalled check into an actionable error and refuses a stale completion", () => {
+    let now=0;
+    const update=createManagedUpdate("0.3.188",()=>now);
+    update.hostIntent();
+    expect(update.requestCheck()).toBe(true);
+    const stalled=update.hostIntent();
+    now=120_000;
+    expect(update.view()).toMatchObject({phase:"error",hostReady:true});
+    expect(update.hostReport({id:stalled.id,phase:"ready",target:"0.3.191"})).toBe(false);
+    expect(update.requestCheck()).toBe(true);
+    expect(update.hostIntent()).toMatchObject({mode:"check"});
+    expect(update.hostIntent().id).not.toBe(stalled.id);
+  });
+
+  it("bounds downloading separately and does not extend the deadline on duplicate status reports", () => {
+    let now=0;
+    const update=createManagedUpdate("0.3.188",()=>now);
+    update.hostIntent();
+    update.requestCheck();
+    const {id}=update.hostIntent();
+    now=60_000;
+    expect(update.hostReport({id,phase:"downloading",target:"0.3.191"})).toBe(true);
+    now=9*60_000;
+    expect(update.hostReport({id,phase:"downloading",target:"0.3.191"})).toBe(true);
+    now=11*60_000;
+    expect(update.view()).toMatchObject({phase:"error",hostReady:true});
+    expect(update.requestInstall("0.3.191")).toBe(false);
+    expect(update.requestCheck()).toBe(true);
+  });
+
   it("hosts without a recent heartbeat cannot take an install request", () => {
     let now=0;
     const update=createManagedUpdate("0.3.183",()=>now);

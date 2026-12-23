@@ -19,18 +19,24 @@ describe("local microphone capture", () => {
     expect(utterance).toHaveBeenCalledOnce();
   });
 
-  it("bounds a long utterance and drops interrupted capture on reset", () => {
+  it("drops the entire capped phrase and its late qualifier, then accepts a fresh short phrase", () => {
     const utterance = vi.fn();
-    const input = createLocalSpeechCapture(48000, 2048, { began: () => {}, utterance });
+    const capped = vi.fn();
+    const input = createLocalSpeechCapture(48000, 2048, { began: () => {}, utterance, capped });
     const voiced = new Float32Array(2048).fill(0.1);
     for (let i = 0; i < 310; i++) input.feed(voiced);
+    expect(capped).toHaveBeenCalledOnce();
+    expect(utterance).not.toHaveBeenCalled();
+    input.reset();
+    for (let i = 0; i < 50; i++) input.feed(voiced);
+    expect(utterance).not.toHaveBeenCalled();
+    for (let i = 0; i < 25; i++) input.feed(new Float32Array(2048));
+    for (let i = 0; i < 20; i++) input.feed(voiced);
+    for (let i = 0; i < 25; i++) input.feed(new Float32Array(2048));
     expect(utterance).toHaveBeenCalledOnce();
     const bins = utterance.mock.calls[0]?.[0] as Uint8Array;
     expect(bins.length).toBeLessThanOrEqual(384_000);
     expect(bins.length % 2).toBe(0);
-    input.reset();
-    for (let i = 0; i < 25; i++) input.feed(new Float32Array(2048));
-    expect(utterance).toHaveBeenCalledOnce();
   });
 
   it("uses little mono windows and blocks fragments of the current playback", () => {

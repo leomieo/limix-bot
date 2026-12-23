@@ -1,3 +1,21 @@
+Limix Bot 0.3.192
+
+## Tiếng Việt
+
+- Limix Cloud: kiểm tra bản mới không chặn các máy Cloud khác khi tải chậm; có giới hạn chờ và thử lại. Hiển thị phần trăm sao lưu theo dữ liệu thực, giữ bản cũ để quay lui.
+- Limix Voice: truyền cấu hình cổng nội bộ tới tiến trình ứng dụng Cloud. Giữ nguyên lựa chọn cổng và mô hình bot. Thêm chuông chờ và lời chào ngắn; chỉ dừng chuông khi có âm thanh lời chào chuẩn bị phát.
+- Không tự gửi câu thoại bị cắt do vượt giới hạn thu âm. Phát câu trả lời đã hoàn tất ngay, không đợi bộ đệm văn bản.
+- Khi gác máy Limix Voice, hiện bản bàn giao nháp riêng của đúng phiên gọi: yêu cầu đã nhận, bước công cụ thành công, việc còn chờ và lời bot báo cáo. Có thể sửa hoặc đóng nháp; không tự gửi, lập lịch hay lưu thêm âm thanh. Đây là bản nháp trong phiên giao diện, không phải bản ghi đồng bộ giữa thiết bị.
+- Cần kiểm tra mic, loa thật và kết nối thoại nội bộ thực tế sau khi cài đặt.
+
+## English
+
+- Cloud checks no longer block other homes during a slow download. Bounded wait, retry, measured backup progress, and previous-image rollback.
+- Pass private voice configuration to the Cloud application process. Keep the selected voice route and bot model. Ring until the first playable greeting audio, not just a configured route.
+- Reject a clipped overlong spoken command instead of dispatching its partial transcription. Flush completed replies without the streaming idle delay.
+- An editable in-session call handoff draft uses only accepted sends from that call, distinguishes observed successful tool steps, pending requests and bot-reported text, and never sends or schedules a task or archives additional audio. No cross-device recap sync.
+- Physical microphone, speaker, and deployed private-route acceptance still need verification.
+
 Limix Bot 0.3.191
 
 ## Tiếng Việt

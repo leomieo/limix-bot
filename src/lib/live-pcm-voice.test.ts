@@ -21,14 +21,32 @@ it("starts the first chunk before EOF and stops the output on interrupt", async 
   })));
   vi.stubGlobal("fetch", request);
   const error = vi.fn();
-  const voice = createLivePcmVoice(context, { voiceId: "truc_ly" }, error);
+  const first = vi.fn();
+  const voice = createLivePcmVoice(context, { voiceId: "truc_ly", onFirstAudio: first }, error);
   voice.push("Chào anh");
+  expect(first).not.toHaveBeenCalled();
   upstream.enqueue(new Uint8Array(3841));
   await vi.waitFor(() => expect(source.start).toHaveBeenCalledTimes(1));
+  expect(first).toHaveBeenCalledOnce();
+  expect(first.mock.invocationCallOrder[0]).toBeLessThan(source.start.mock.invocationCallOrder[0]!);
   expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toMatchObject({format:"pcm",voiceId:"truc_ly"});
   voice.cancel();
   expect(source.stop).toHaveBeenCalledTimes(1);
   upstream.close();
   await voice.end();
   expect(error).not.toHaveBeenCalled();
+});
+
+
+it("reports empty successful PCM without falsely connecting", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(), {
+    headers: { "content-type": "audio/pcm; rate=48000; bits=16; channels=1" },
+  })));
+  const context = { state: "running", currentTime: 0 } as AudioContext;
+  const first = vi.fn(), error = vi.fn();
+  const voice = createLivePcmVoice(context, { onFirstAudio: first }, error);
+  voice.push("Chào anh");
+  await voice.end();
+  expect(first).not.toHaveBeenCalled();
+  expect(error).toHaveBeenCalledOnce();
 });

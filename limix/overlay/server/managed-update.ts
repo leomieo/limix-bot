@@ -7,6 +7,8 @@ export const MANAGED_UPDATE_PATH = "/api/updates/managed";
 export const MANAGED_UPDATE_STATUS_PATH = "/api/cloud/managed-update/status";
 const version = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 const idleMs = 24 * 60 * 60_000;
+const checkMs = 2 * 60_000;
+const downloadMs = 10 * 60_000;
 type Phase = "checking" | "downloading" | "ready" | "queued" | "updating" | "current" | "error" | "rolled-back";
 type Ticket = {
   id: string; phase: Phase; expires: number; target?: string; notes?: string;
@@ -20,7 +22,12 @@ export function createManagedUpdate(current: string, now = Date.now) {
   let scannedAt = 0;
   let discovery: { target: string; notes?: string } | null = null;
   const active = () => {
-    if (ticket && ticket.expires <= now()) ticket = null;
+    if (ticket && ticket.expires <= now()) {
+      if (ticket.phase === "checking" || ticket.phase === "downloading") {
+        ticket.phase = "error";
+        ticket.expires = now() + idleMs;
+      } else ticket = null;
+    }
     return ticket;
   };
   const isLive = () => heartbeat !== null && now() - heartbeat < 3 * 60_000;
@@ -31,6 +38,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     return {
       current, hostReady: isLive(), phase: available ? "available" : item?.phase ?? "idle",
       ...(scannedAt ? { scannedAt } : {}),
+      ...(item && ["queued", "updating"].includes(item.phase) ? { backupTicket: item.id } : {}),
       ...(detail?.target ? { latest: detail.target, releaseUrl: "https://github.com/leomieo/limix-bot/releases/tag/v" + detail.target } : {}),
       ...(detail?.notes ? { notes: detail.notes } : {}),
     };
@@ -41,7 +49,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     if (item && ["checking", "downloading", "ready", "queued", "updating"].includes(item.phase)) return true;
     if (now() - lastCheck < 30_000) return true;
     lastCheck = now();
-    ticket = { id: randomUUID(), phase: "checking", expires: now() + 15 * 60_000 };
+    ticket = { id: randomUUID(), phase: "checking", expires: now() + checkMs };
     return true;
   }
   function requestInstall(target: unknown) {
@@ -82,6 +90,7 @@ export function createManagedUpdate(current: string, now = Date.now) {
     }
     if (!item || typeof id !== "string" || id !== item.id || !["checking", "downloading"].includes(item.phase)) return false;
     if (phase === "current" || phase === "error" || phase === "downloading") {
+      if (phase === "downloading" && item.phase === "checking") item.expires = now() + downloadMs;
       item.phase = phase;
       if (phase === "current") discovery = null;
       if (phase !== "downloading") item.expires = now() + idleMs;

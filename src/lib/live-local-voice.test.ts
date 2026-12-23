@@ -20,6 +20,18 @@ describe("Live local voice", () => {
     expect(stream.push).toHaveBeenLastCalledWith("Kết quả");
   });
 
+  it("flushes final short input immediately without duplicating the timer", () => {
+    vi.useFakeTimers();
+    const { stream, voice } = fixture();
+    voice.add("Vâng.");
+    expect(stream.push).not.toHaveBeenCalled();
+    voice.finishInput();
+    expect(stream.push).toHaveBeenCalledExactlyOnceWith("Vâng.");
+    vi.advanceTimersByTime(500);
+    expect(stream.push).toHaveBeenCalledOnce();
+    expect(stream.end).toHaveBeenCalledOnce();
+  });
+
   it("drops buffered and late output after interruption; resumes on input", () => {
     vi.useFakeTimers();
     const { stream, voice } = fixture();

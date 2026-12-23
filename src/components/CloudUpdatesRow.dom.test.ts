@@ -50,3 +50,68 @@ it("shows release notes while prefetching and sends install only after the expli
     vi.unstubAllGlobals();
   }
 });
+
+it("re-enables checking after a stalled download and never sends an install automatically", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  fixture.api.mockReset();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const current = { current: "0.3.183", hostReady: true };
+  fixture.api.mockResolvedValueOnce({ ...current, phase: "available" })
+    .mockResolvedValueOnce({ ...current, phase: "downloading", latest: "0.3.191" })
+    .mockResolvedValueOnce({ ...current, phase: "error", latest: "0.3.191" })
+    .mockResolvedValueOnce({ ...current, phase: "checking" });
+  try {
+    await act(async () => root.render(createElement(CloudUpdatesRow)));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector("[role=status]")?.textContent).toContain("Downloading");
+    expect(host.querySelector("button")?.disabled).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(host.querySelector("button")?.disabled).toBe(false);
+    expect(host.querySelector("button")?.textContent).toBe("Check for updates");
+    await act(async () => host.querySelector("button")!.click());
+    const posts = fixture.api.mock.calls.filter(c => c[1]?.method === "POST").map(c => JSON.parse(c[1].body));
+    expect(posts).toEqual([{ action: "check" }, { action: "check" }]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("renders measured backup progress even while the app status request fails", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  fixture.api.mockReset();
+  const ticket="12345678-1234-4123-8123-123456789abc";
+  const readProgress=vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({phase:"preparing",percent:null})))
+    .mockResolvedValueOnce(new Response(JSON.stringify({phase:"backing-up",percent:37})))
+    .mockResolvedValueOnce(new Response(JSON.stringify({phase:"complete",percent:100})));
+  vi.stubGlobal("fetch",readProgress);
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  const current={current:"0.3.183",hostReady:true,latest:"0.3.184"};
+  fixture.api.mockResolvedValueOnce({...current,phase:"ready"})
+    .mockResolvedValueOnce({...current,phase:"queued",backupTicket:ticket})
+    .mockRejectedValueOnce(new Error("Cloud is stopped"));
+  try {
+    await act(async()=>root.render(createElement(CloudUpdatesRow)));
+    await act(async()=>host.querySelector("button")!.click());
+    expect(host.querySelector("[role=status]")?.textContent).toContain("Measuring");
+    expect(readProgress).toHaveBeenCalledWith("/api/updates/managed/backup",
+      expect.objectContaining({cache:"no-store",headers:{"x-limix-update-ticket":ticket}}));
+    await act(async()=>vi.advanceTimersByTimeAsync(3000));
+    expect(host.querySelector("[role=status]")?.textContent).toContain("37%");
+    await act(async()=>vi.advanceTimersByTimeAsync(3000));
+    expect(host.querySelector("[role=status]")?.textContent).toContain("100%");
+    expect(host.querySelector("[role=status]")?.textContent).toContain("Starting");
+  } finally {
+    await act(async()=>root.unmount());
+    host.remove();vi.useRealTimers();vi.unstubAllGlobals();
+  }
+});

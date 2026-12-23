@@ -45,7 +45,7 @@ const SERVER_ENV_NAMES = new Set([
   // The bot box switch (server/bot-box/detect.ts): the Admin may turn a home's box off for support.
   "OMB_BOT_BOX",
   // An ended Cloud started only for its owner's export: the server runs frozen (server/move-freeze.ts).
-  "OMB_CLOUD_EXPORT_ONLY",
+  "OMB_CLOUD_EXPORT_ONLY", "LIMIX_LOCAL_CALL_API_PORT", "LIMIX_LOCAL_CALL_API_ORIGIN", "LIMIX_LOCAL_CALL_VOICE_ID",
 ]);
 export function serverEnvironmentAllowed(name: string): boolean {
   return SERVER_ENV_NAMES.has(name) || name.startsWith("LC_");
