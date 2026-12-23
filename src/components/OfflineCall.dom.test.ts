@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import type { Bot, Message } from "@/state/store";
 
 const fx = vi.hoisted(() => ({
-  api: vi.fn(), dispatch: vi.fn(), push: vi.fn(), cancel: vi.fn(), stop: vi.fn(), close: vi.fn(),
+  ring: vi.fn(), stopRing: vi.fn(), api: vi.fn(), dispatch: vi.fn(), push: vi.fn(), cancel: vi.fn(), stop: vi.fn(), close: vi.fn(),
   context: { onaudioprocess: null as null | ((event: { inputBuffer: { getChannelData(): Float32Array } }) => void), connect: vi.fn(), disconnect: vi.fn() },
 }));
 vi.mock("@/state/store", async (original) => ({
@@ -17,6 +17,7 @@ vi.mock("@/state/store", async (original) => ({
 vi.mock("@/lib/live-pcm-voice", () => ({
   createLivePcmVoice: () => ({ push: fx.push, cancel: fx.cancel, end: () => new Promise<void>(() => {}) }),
 }));
+vi.mock("@/lib/call-ringback", () => ({ startCallRingback: fx.ring }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("./PendingApproval", () => ({ pendingApprovals: () => [] }));
 import { OfflineCall, startOfflineCall } from "./OfflineCall";
@@ -69,6 +70,50 @@ it("runs a continuous local voice call, speaks only its own reply, suppresses ec
   } finally {
     endCall(bot.id);
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["connected", "hang-up", "unready"] as const)("rings and greets only a connected Limix Voice call (%s)", async (outcome) => {
+  vi.clearAllMocks();
+  fx.api.mockReset();
+  fx.ring.mockReturnValue(fx.stopRing);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  let report!: (result: { ready: boolean }) => void;
+  fx.api.mockReturnValueOnce(new Promise(resolve => { report = resolve; }));
+  const mic = vi.fn(async () => ({ getTracks: () => [{ stop: fx.stop }] }));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: mic } });
+  vi.stubGlobal("AudioContext", class {
+    sampleRate = 16000;
+    destination = {};
+    resume = async () => {};
+    close = async () => {};
+    createMediaStreamSource = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+    createScriptProcessor = () => fx.context;
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const bot = { id:"ring-bot", threadId:"call-thread", name:"Pilot", messages:[] } as unknown as Bot;
+  try {
+    await act(async () => { startOfflineCall(bot.id, bot.threadId!, true); root.render(createElement(OfflineCall,{bot})); });
+    expect(container.textContent).toContain("Calling");
+    expect(fx.ring).toHaveBeenCalledOnce();
+    expect(fx.push).not.toHaveBeenCalled();
+    if (outcome === "hang-up") await act(async () => { endCall(bot.id); root.render(null); });
+    await act(async () => report({ready:outcome !== "unready"}));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(fx.stopRing).toHaveBeenCalled();
+    expect(fx.dispatch).not.toHaveBeenCalled();
+    if (outcome === "connected") {
+      expect(fx.push).toHaveBeenCalledOnce();
+      expect(fx.stopRing.mock.invocationCallOrder[0]).toBeLessThan(fx.push.mock.invocationCallOrder[0]!);
+    } else expect(fx.push).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => { endCall(bot.id); root.unmount(); });
+    container.remove();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });
