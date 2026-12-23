@@ -57,6 +57,8 @@ const memberLayer = (id: string): boolean => isLayerId(id) && layerAudience(id).
 /** A path in the data folder that is one member's: their folder under people/, their inbox, a file only their chats use,
  * or anything named for one of their conversations, their layers or their own bot, wherever it is kept. */
 export function omittedAsTeamPrivate(path: string, privacy: TeamPrivacy): boolean {
+  // Personal responsibilities must never be copied into a Team Cloud export, even if restored from a personal home.
+  if (/^limix-responsibilities\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   if (/^(?:people(?:\/|$)|person-inbox\.json)/.test(path)) return true;
   const attachment = /^attachments\/([^/]+)$/.exec(path)?.[1];
   if (attachment && privacy.attachments.has(attachment)) return true;

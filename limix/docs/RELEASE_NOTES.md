@@ -1,3 +1,18 @@
+Limix Bot 0.3.194
+
+## Tiếng Việt
+
+- Bot chính: thêm mục Trách nhiệm trong Hoạt động để quản lý mục tiêu dài hạn, phạm vi, tiêu chí xác nhận, bằng chứng và tiến độ riêng của chủ tài khoản.
+- Liên kết lịch tự động hiện có; kết quả một lần chạy không tự đánh dấu mục tiêu đã hoàn thành. Tạm dừng lịch trước khi đóng hoặc tạm gác trách nhiệm.
+- Memory Dream đề xuất ý tưởng để chủ tài khoản xem và duyệt, không tự tạo lịch hoặc thực hiện hành động bên ngoài. Bot chính dùng ngữ cảnh của mục tiêu còn mở trong cuộc trò chuyện riêng của chủ tài khoản.
+- Giữ nguyên dữ liệu đội nhóm, phân quyền, mô hình và Limix Voice. Đây là giai đoạn nền tảng, chưa phải trợ lý tự hành hoàn toàn.
+
+## English
+
+- Personal main-bot Responsibilities panel with durable goals, scope, explicit evidence and verification criteria; optional links to existing automation runs.
+- A completed automation occurrence is not goal verification; pause future runs before parking or cancelling a linked goal. Dream suggestions are review-only; no new autonomous scheduling or external actions.
+- Bounded context for the exact personal main bot in direct owner chats, excluded from shared-team exports. Existing voice, models and permissions remain unchanged.
+
 Limix Bot 0.3.193
 
 ## Tiếng Việt
