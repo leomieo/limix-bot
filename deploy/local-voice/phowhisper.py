@@ -2,6 +2,7 @@ import argparse, json, math, socketserver, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import numpy as np
 model = None
+model_name = "PhoWhisper"
 slots=threading.BoundedSemaphore(1)
 
 def recognize_pcm(pcm, recognizer):
@@ -65,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(blob)
     def do_GET(self):
-        self.reply(200,{'ok':True,'model':'PhoWhisper-base-int8'}) if self.path=='/health' else self.reply(404,{'error':'not found'})
+        self.reply(200,{'ok':True,'model':model_name}) if self.path=='/health' else self.reply(404,{'error':'not found'})
     def do_POST(self):
         if self.path!='/v1/transcribe': return self.reply(404,{'error':'not found'})
         if self.headers.get_content_type()!='application/octet-stream': return self.reply(415,{'error':'expected raw PCM16'})
@@ -83,13 +84,15 @@ class Handler(BaseHTTPRequestHandler):
         except Exception: self.reply(500,{'error':'recognition failed'})
         finally: slots.release()
 def main():
-    global model
+    global model, model_name
     cli = argparse.ArgumentParser(description="Loopback-only PhoWhisper Base adapter")
     cli.add_argument("--model-dir", required=True, help="Local PhoWhisper Base CTranslate2 model directory")
+    cli.add_argument("--model-name", default="PhoWhisper", help="Health label for the loaded model")
     cli.add_argument("--port", type=int, default=18084)
     args = cli.parse_args()
     if not 1024 <= args.port <= 65535:
         cli.error("--port must be between 1024 and 65535")
+    model_name = args.model_name
     from faster_whisper import WhisperModel
     model = WhisperModel(args.model_dir, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
     Server(("127.0.0.1", args.port), Handler).serve_forever()
