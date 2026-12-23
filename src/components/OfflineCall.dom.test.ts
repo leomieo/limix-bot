@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import type { Bot, Message } from "@/state/store";
 
 const fx = vi.hoisted(() => ({
-  firstAudio: vi.fn(), failAudio: vi.fn(), ring: vi.fn(), stopRing: vi.fn(), api: vi.fn(), dispatch: vi.fn(), push: vi.fn(), cancel: vi.fn(), stop: vi.fn(), close: vi.fn(),
+  end: vi.fn(() => new Promise<void>(() => {})), firstAudio: vi.fn(), failAudio: vi.fn(), ring: vi.fn(), stopRing: vi.fn(), api: vi.fn(), dispatch: vi.fn(), push: vi.fn(), cancel: vi.fn(), stop: vi.fn(), close: vi.fn(),
   context: { onaudioprocess: null as null | ((event: { inputBuffer: { getChannelData(): Float32Array } }) => void), connect: vi.fn(), disconnect: vi.fn() },
 }));
 vi.mock("@/state/store", async (original) => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/live-pcm-voice", () => ({
   createLivePcmVoice: (_context: unknown, opts: { onFirstAudio?: () => void }, onError: () => void) => {
     fx.firstAudio.mockImplementation(() => opts.onFirstAudio?.());
     fx.failAudio.mockImplementation(onError);
-    return { push: fx.push, cancel: fx.cancel, end: () => new Promise<void>(() => {}) };
+    return { push: fx.push, cancel: fx.cancel, end: fx.end };
   },
 }));
 vi.mock("@/lib/call-ringback", () => ({ startCallRingback: fx.ring }));
@@ -28,6 +28,7 @@ import { OfflineCall, startOfflineCall } from "./OfflineCall";
 import { endCall } from "@/lib/call";
 import { LocalCallHandoff } from "./LocalCallHandoff";
 import { showCallHandoff } from "@/lib/call-handoff";
+import { keepCallScreenAwake } from "@/lib/call-screen-wake";
 
 it("runs a continuous local voice call, speaks only its own reply, suppresses echo and shuts down", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -175,4 +176,92 @@ it("shows only the ended call's accepted messages and lets the user dismiss the 
     container.remove();
     vi.unstubAllGlobals();
   }
+});
+
+it("reads matching progress while busy and does not lose the final reply after two minutes", async () => {
+  vi.clearAllMocks();
+  fx.api.mockReset();
+  fx.end.mockImplementation(async () => {});
+  fx.api.mockResolvedValue({ text: "Find five articles." });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop: fx.stop }] }) } });
+  let context!: { state: string };
+  vi.stubGlobal("AudioContext", class {
+    sampleRate = 16000;
+    state = "running";
+    constructor() { context = this; }
+    destination = {};
+    resume = async () => { this.state = "running"; };
+    close = async () => fx.close();
+    createMediaStreamSource = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+    createScriptProcessor = () => fx.context;
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const bot = { id: "long-bot", threadId: "thread", name: "Pilot", messages: [] } as unknown as Bot;
+  try {
+    await act(async () => { startOfflineCall(bot.id, bot.threadId!); root.render(createElement(OfflineCall, { bot })); });
+    await act(async () => {
+      for (let i = 0; i < 8; i++) fx.context.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.15) } });
+      for (let i = 0; i < 9; i++) fx.context.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(2048) } });
+    });
+    const sendId = fx.dispatch.mock.calls[0]?.[0]?.sendId;
+    expect(sendId).toBeTruthy();
+    const user = { id: "user", role: "user", kind: "text", sendId } as Message;
+    const progress = { id: "progress", role: "bot", kind: "text", text: "I will look for articles.", requestMessageId: "user" } as Message;
+    const unrelated = { id: "unrelated", role: "bot", kind: "text", text: "Do not read this.", requestMessageId: "different" } as Message;
+    const busyBot = { ...bot, busy: true, messages: [user, progress, unrelated] };
+    await act(async () => root.render(createElement(OfflineCall, { bot: busyBot })));
+    expect(fx.push).toHaveBeenCalledExactlyOnceWith("I will look for articles.");
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    const final = { id: "final", role: "bot", kind: "text", text: "Here are the five articles.", requestMessageId: "user", turnTerminal: true } as Message;
+    const completed = { ...busyBot, busy: false, messages: [...busyBot.messages, final] };
+    context.state = "suspended";
+    await act(async () => root.render(createElement(OfflineCall, { bot: completed })));
+    expect(fx.push).toHaveBeenCalledTimes(1);
+    const resume = [...container.querySelectorAll("button")].find(b => b.textContent === "Resume audio");
+    expect(resume).toBeTruthy();
+    await act(async () => resume?.click());
+    expect(fx.push.mock.calls.map(([text]) => text)).toEqual(["I will look for articles.", "Here are the five articles."]);
+    await act(async () => root.render(createElement(OfflineCall, { bot: { ...completed } })));
+    expect(fx.push).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => { endCall(bot.id); root.unmount(); });
+    container.remove();
+    fx.end.mockImplementation(() => new Promise<void>(() => {}));
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("reacquires screen wake lock only when visible, releases on hangup and ignores late grants", async () => {
+  let visible = true;
+  const doc = Object.assign(new EventTarget(), {}) as unknown as Document;
+  Object.defineProperty(doc, "visibilityState", { get: () => visible ? "visible" : "hidden" });
+  const grants: Array<(value: WakeLockSentinel) => void> = [];
+  const nav = { wakeLock: { request: vi.fn(() => new Promise<WakeLockSentinel>(r => grants.push(r))) } } as unknown as Navigator;
+  const onChange = vi.fn();
+  const sentinel = () => {
+    const e = new EventTarget() as unknown as WakeLockSentinel;
+    Object.defineProperty(e, "released", { value: false });
+    Object.defineProperty(e, "release", { value: vi.fn(async () => {}) });
+    return e;
+  };
+  const stop = keepCallScreenAwake(onChange, doc, nav);
+  const first = sentinel();
+  grants[0]!(first);
+  await Promise.resolve();
+  expect(onChange).toHaveBeenLastCalledWith(true);
+  visible = false; doc.dispatchEvent(new Event("visibilitychange"));
+  expect(first.release).toHaveBeenCalledOnce();
+  visible = true; doc.dispatchEvent(new Event("visibilitychange"));
+  expect(grants).toHaveLength(2);
+  stop();
+  const late = sentinel();
+  grants[1]!(late);
+  await Promise.resolve(); await Promise.resolve();
+  expect(late.release).toHaveBeenCalledOnce();
+  expect(nav.wakeLock.request).toHaveBeenCalledTimes(2);
 });

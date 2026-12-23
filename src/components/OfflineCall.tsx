@@ -7,6 +7,10 @@ import { createLivePcmVoice } from "@/lib/live-pcm-voice";
 import { LiveLocalVoice } from "@/lib/live-local-voice";
 import { createLocalSpeechCapture, likelyPlayback, openOfflineMicrophone } from "@/lib/offline-speech";
 import { t } from "@/lib/i18n";
+import { keepCallScreenAwake } from "@/lib/call-screen-wake";
+import { optimisticMessageId } from "@/state/optimistic-send";
+import { stripLeakedSystemHarnessMessages } from "../../shared/system-message-guard";
+import { redactSecretsInText } from "../../shared/redact";
 import { showCallHandoff } from "@/lib/call-handoff";
 import { callStartCopy } from "@/lib/call-start-copy";
 import { BotAvatar } from "./Avatar";
@@ -51,6 +55,8 @@ export function OfflineCall({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const [caption, setCaption] = useState("");
   const [note, setNote] = useState("");
+  const [screenHeld, setScreenHeld] = useState(false);
+  const [resumeNeeded, setResumeNeeded] = useState(false);
   const line = lines.get(bot.id);
   const [phase, setPhase] = useState<"connecting" | "listening" | "sending" | "working" | "speaking">(line?.dedicated ? "connecting" : "listening");
   const latest = useRef(bot);
@@ -58,16 +64,20 @@ export function OfflineCall({ bot }: { bot: Bot }) {
   const mounted = useRef(false);
   const active = useRef<LiveLocalVoice | null>(null);
   const recentPlayback = useRef("");
-  const turn = useRef<{ sendId: string; expires: ReturnType<typeof setTimeout> } | null>(null);
+  const turn = useRef<{ sendId: string; expires: ReturnType<typeof setTimeout>; seen: Set<string> } | null>(null);
   const recognizing = useRef(false);
 
   useEffect(() => {
     if (!line || bot.threadId !== line.threadId) { endCall(bot.id); return; }
     const { audio, mic, shutdown } = line;
+    setResumeNeeded(false);
+    const releaseWakeLock = line.dedicated ? keepCallScreenAwake(setScreenHeld) : () => {};
     let disposed = false;
     mounted.current = true;
     let processor: ScriptProcessorNode | undefined;
     let source: MediaStreamAudioSourceNode | undefined;
+    let resetCapture: (() => void) | undefined;
+    let mediaStream: MediaStream | undefined;
     const canContinue = () => !disposed && !shutdown.signal.aborted
       && currentCall() === bot.id && latest.current.threadId === line.threadId;
     let connectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,12 +95,13 @@ export function OfflineCall({ bot }: { bot: Bot }) {
     }, () => {
       if (!canContinue()) return;
       if (!connected) connectionFailed("call.offline.connectFailed");
-      else { setNote(t("call.live.localVoiceError")); setPhase("listening"); }
+      else { setNote(t("call.live.localVoiceError")); if (audio.state && audio.state !== "running") setResumeNeeded(true); setPhase("listening"); }
     }));
     active.current = play;
     const attempt = new AbortController();
     const stop = () => {
       clearTimeout(connectTimer);
+      releaseWakeLock();
       attempt.abort();
       play.close();
       clearTimeout(turn.current?.expires);
@@ -115,6 +126,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
       if (!canContinue() || attempt.signal.aborted) return;
       await audio.resume();
       if (!canContinue() || attempt.signal.aborted) return;
+      mediaStream = stream;
       source = audio.createMediaStreamSource(stream);
       processor = audio.createScriptProcessor(2048, 1, 1);
       const capture = createLocalSpeechCapture(audio.sampleRate, 2048, {
@@ -149,10 +161,10 @@ export function OfflineCall({ bot }: { bot: Bot }) {
             line.sendIds.add(sendId);
             const expires = setTimeout(() => {
               if (!canContinue() || turn.current?.sendId !== sendId) return;
-              turn.current = null;
-              setPhase("listening");
+              setNote(callStartCopy().waiting);
             }, 120_000);
-            turn.current = { sendId, expires };
+            turn.current = { sendId, expires, seen: new Set<string>() };
+            play.heard();
             setPhase("working");
             dispatch({
               type: "send", sendId, botId: bot.id, threadId: line.threadId, text: said,
@@ -173,6 +185,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
           }
         },
       });
+      resetCapture = capture.reset;
       processor.onaudioprocess = (e) => {
         if (!canContinue() || !connected) return;
         if (turn.current || recognizing.current || latest.current.busy) { capture.reset(); return; }
@@ -189,6 +202,22 @@ export function OfflineCall({ bot }: { bot: Bot }) {
         play.finishInput();
       } else connectedNow();
     }).catch(() => connectionFailed("call.turns.micFailed"));
+    const visibility = () => {
+      resetCapture?.();
+      if (document.visibilityState !== "visible" || !canContinue()) return;
+      if (mediaStream?.getTracks().some(track => track.readyState === "ended")) {
+        setNote(callStartCopy().micInterrupted);
+        setResumeNeeded(false);
+        return;
+      }
+      if (audio.state !== "running") {
+        setResumeNeeded(true);
+        void audio.resume().then(() => { if (canContinue()) setResumeNeeded(audio.state !== "running"); }).catch(() => {});
+      } else setResumeNeeded(false);
+    };
+    const contextChanged = () => { if (canContinue() && document.visibilityState === "visible") setResumeNeeded(audio.state !== "running"); };
+    document.addEventListener("visibilitychange", visibility);
+    audio.addEventListener?.("statechange", contextChanged);
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") endCall(bot.id); };
     window.addEventListener("keydown", key);
     return () => {
@@ -198,6 +227,8 @@ export function OfflineCall({ bot }: { bot: Bot }) {
       active.current = null;
       shutdown.signal.removeEventListener("abort", stop);
       window.removeEventListener("keydown", key);
+      document.removeEventListener("visibilitychange", visibility);
+      audio.removeEventListener?.("statechange", contextChanged);
       deferCallCleanup(bot.id, () => mounted.current);
     };
   }, [bot.id, bot.threadId, bot.voice, dispatch, line]);
@@ -209,23 +240,43 @@ export function OfflineCall({ bot }: { bot: Bot }) {
       setNote(t("call.offline.approval"));
       return;
     }
-    const sent = messages.find((m) => m.role === "user" && m.sendId === turn.current?.sendId);
-    if (!sent || bot.busy) return;
-    const reply = [...messages].reverse().find((m) => m.role === "bot" && m.kind === "text"
-      && (m.requestMessageId === sent.id || m.replyToId === sent.id) && m.text?.trim());
-    if (!reply?.text) return;
-    clearTimeout(turn.current.expires);
-    turn.current = null;
-    setCaption(reply.text);
-    setNote("");
+    const pending = turn.current;
+    const sent = messages.find(m => m.role === "user" && m.sendId === pending.sendId &&
+      m.id !== optimisticMessageId(pending.sendId));
+    if (!sent) return;
+    // An accepted request remains tied to this call until the matching turn
+    // ends, however long its tools take.
+    clearTimeout(pending.expires);
+    const replies = messages.filter(m => m.role === "bot" && m.kind === "text"
+      && (m.requestMessageId === sent.id || (!m.requestMessageId && m.replyToId === sent.id)) && m.text?.trim());
     const voice = active.current;
     if (!voice) return;
-    recentPlayback.current = reply.text;
-    voice.heard();
-    for (const part of reply.text.match(/.{1,280}/gs) ?? []) voice.add(part);
-    voice.finishInput();
-    setPhase("speaking");
-  }, [bot, line]);
+    // Retain the exact pending request and do not mark any response as spoken
+    // while the OS has suspended the audio context (e.g. a locked iPhone).
+    if (line.audio.state && line.audio.state !== "running") {
+      setResumeNeeded(true);
+      return;
+    }
+    let spoke = false;
+    for (const reply of replies) {
+      if (pending.seen.has(reply.id)) continue;
+      // Authoritative stored rows, never unredacted runtime deltas or tool output.
+      pending.seen.add(reply.id);
+      const words = redactSecretsInText(stripLeakedSystemHarnessMessages(reply.text ?? "")).trim();
+      if (!words) continue;
+      setCaption(words);
+      setNote("");
+      recentPlayback.current = (recentPlayback.current + " " + words).slice(-6000);
+      for (const part of words.match(/.{1,280}/gs) ?? []) voice.add(part);
+      voice.finishInput();
+      spoke = true;
+    }
+    if (spoke) setPhase(bot.busy ? "working" : "speaking");
+    if (replies.some(m => m.turnTerminal || m.turnCompletedAt) || (!bot.busy && replies.length > 0)) {
+      turn.current = null;
+      if (!spoke) setPhase("listening");
+    }
+  }, [bot, line, resumeNeeded]);
 
   return (
     <>
@@ -237,6 +288,11 @@ export function OfflineCall({ bot }: { bot: Bot }) {
       <div aria-live="polite" className="max-h-[25vh] max-w-[520px] overflow-auto px-6 text-center text-sm">
         {note || caption || (phase === "connecting" ? callStartCopy().connecting : t("call.turns.saySomething"))}
       </div>
+      {screenHeld && <p className="text-xs text-ink-secondary">{callStartCopy().screenHeld}</p>}
+      {resumeNeeded && line && <button type="button" className="rounded-md bg-raised px-4 py-2 text-sm"
+        onClick={() => { void line.audio.resume().then(() => { if (!line.shutdown.signal.aborted) setResumeNeeded(line.audio.state !== "running"); }).catch(() => {}); }}>
+        {callStartCopy().resumeAudio}
+      </button>}
       <button onClick={() => endCall(bot.id)} className="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-sm text-white">
         <PhoneOff size={16} /> {t("call.live.hangUp")}
       </button>

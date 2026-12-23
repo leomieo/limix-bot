@@ -1,3 +1,17 @@
+Limix Bot 0.3.193
+
+## Tiếng Việt
+
+- Giữ theo dõi đúng yêu cầu đã được máy chủ nhận trong cuộc gọi, không bỏ sau 120 giây. Đọc từng tin nhắn tiến độ đã lưu của đúng lượt; bỏ qua dữ liệu công cụ và tin của cuộc trò chuyện khác. Không phát lặp.
+- Giữ màn hình sáng trong phiên gọi nếu trình duyệt hỗ trợ Screen Wake Lock; giải phóng khi gác máy, yêu cầu lại khi quay về trang. Nếu hệ điều hành tạm dừng âm thanh, giữ kết quả chưa phát và cho tiếp tục âm thanh. Không khẳng định web chạy mic ngầm khi khóa màn hình; cần ứng dụng iOS gốc và quyền audio background để hỗ trợ điều đó.
+- PhoWhisper: lọc hoạt động giọng nói, từ chối kết quả thiếu tin cậy nguyên câu, hiển thị lời nhắc nói lại, hỗ trợ cấu hình số luồng CPU. Không đổi mô hình làm việc của bot.
+
+## English
+
+- Preserve the exact accepted local-call request until its terminal reply; speak committed progress messages without waiting for all tools to finish, never tool payloads or unrelated messages.
+- Hold an available screen wake lock only during an active visible call. Re-request on foreground return and allow audio resume; no guarantee of web microphone operation on a locked iPhone. Native background audio requires a native client and platform permissions.
+- Voice adapter adds VAD and whole-utterance confidence checks, a retry prompt and configurable inference worker threads.
+
 Limix Bot 0.3.192
 
 ## Tiếng Việt
