@@ -30,11 +30,13 @@ Limix Bot là không gian làm việc với AI cho cá nhân và đội nhóm. M
 2. Vào **Cài đặt → AI**. Chọn nhà cung cấp rồi đăng nhập hoặc thêm khóa API.
 3. Mở **Trợ lý Limix**, chọn mẫu bot hoặc nhóm theo ngành rồi bấm **Dùng mẫu**. Bạn cũng có thể chọn **+** ở thanh bên để tự tạo bot.
 
-## Điểm mới trong 0.3.179
+## Điểm mới gần đây (0.3.194)
 
-- Gõ `/swarm` để chia việc thành nhiều phần và gộp kết quả. Lệnh `/burst` vẫn dùng được.
-- Mở menu của một câu trả lời để tải riêng nội dung đó dưới dạng Markdown.
-- Xem tỷ lệ hạn mức đã dùng, phần còn lại và giờ đặt lại theo múi giờ của bạn khi nhà cung cấp hỗ trợ.
+- **Bot chính:** Quản lý trách nhiệm dài hạn, tiến độ và tiêu chí hoàn thành trong Hoạt động; xem và duyệt đề xuất Memory Dream.
+- **Limix Voice:** Gọi thoại tiếng Việt, nghe tiến độ khi bot đang xử lý và xem bản bàn giao nháp sau cuộc gọi.
+- **Ghi âm thành văn bản:** Nói ngay trong ô chat, lọc tạp âm và tiếng vọng; tự gửi khi nhận dạng hoàn chỉnh.
+- **Cổng API Limix Voice:** Một khóa dùng cho cả nghe và đọc; chọn đường kết nối được cấp quyền.
+- **Limix Cloud:** Kiểm tra bản mới, xem ghi chú phát hành và phần trăm sao lưu khi cập nhật.
 
 [Xem lịch sử phiên bản](https://github.com/leomieo/limix-bot/releases)
 
@@ -86,11 +88,13 @@ Limix Bot is an AI workspace for individuals and teams. Each bot can have its ow
 2. Open **Settings → AI**. Choose a provider, then sign in or add an API key.
 3. Open the **Limix assistant**, choose a bot or industry team, then select **Use template**. You can also select **+** in the sidebar to create your own bot.
 
-## What's new in 0.3.179
+## What's new recently (0.3.194)
 
-- Type `/swarm` to split a task into parallel parts and combine the results. You can still use `/burst`.
-- Open a reply's menu to download just that reply as Markdown.
-- See how much of your allowance you've used, how much remains and when it resets in your time zone, where supported by your provider.
+- **Main bot:** Manage long-term responsibilities, progress and completion criteria in Activity; review Memory Dream suggestions.
+- **Limix Voice:** Vietnamese voice calls, spoken progress updates and an editable handoff draft after a call.
+- **Voice dictation:** Speak in the chat composer with noise and echo suppression; send complete transcriptions automatically.
+- **Limix Voice API:** One key for speech recognition and playback; choose an authorized connection route.
+- **Limix Cloud:** Check for updates, view release notes and see backup progress during installation.
 
 [View release history](https://github.com/leomieo/limix-bot/releases)
 

@@ -2,281 +2,261 @@ Limix Bot 0.3.194
 
 ## Tiếng Việt
 
-- Bot chính: thêm mục Trách nhiệm trong Hoạt động để quản lý mục tiêu dài hạn, phạm vi, tiêu chí xác nhận, bằng chứng và tiến độ riêng của chủ tài khoản.
-- Liên kết lịch tự động hiện có; kết quả một lần chạy không tự đánh dấu mục tiêu đã hoàn thành. Tạm dừng lịch trước khi đóng hoặc tạm gác trách nhiệm.
-- Memory Dream đề xuất ý tưởng để chủ tài khoản xem và duyệt, không tự tạo lịch hoặc thực hiện hành động bên ngoài. Bot chính dùng ngữ cảnh của mục tiêu còn mở trong cuộc trò chuyện riêng của chủ tài khoản.
-- Giữ nguyên dữ liệu đội nhóm, phân quyền, mô hình và Limix Voice. Đây là giai đoạn nền tảng, chưa phải trợ lý tự hành hoàn toàn.
+- **Trách nhiệm của bot chính:** Theo dõi mục tiêu dài hạn, tiến độ, bằng chứng và tiêu chí hoàn thành trong Hoạt động.
+- Liên kết mục tiêu với lịch tự động, tạm gác hoặc đóng khi cần.
+- **Memory Dream:** Xem và duyệt đề xuất của bot; bot có thể ghi nhớ mục tiêu đang mở trong cuộc trò chuyện riêng.
 
 ## English
 
-- Personal main-bot Responsibilities panel with durable goals, scope, explicit evidence and verification criteria; optional links to existing automation runs.
-- A completed automation occurrence is not goal verification; pause future runs before parking or cancelling a linked goal. Dream suggestions are review-only; no new autonomous scheduling or external actions.
-- Bounded context for the exact personal main bot in direct owner chats, excluded from shared-team exports. Existing voice, models and permissions remain unchanged.
+- **Main-bot Responsibilities:** Track long-term goals, progress, evidence and completion criteria in Activity.
+- Link goals to existing automations, pause or close them as needed.
+- **Memory Dream:** Review the bot's suggestions; the bot can recall open goals in private conversations.
 
 Limix Bot 0.3.193
 
 ## Tiếng Việt
 
-- Ghi âm ngay ô nhập chat bằng Limix Voice, lọc tạp âm và vọng, chia theo khoảng nghỉ (tối đa 60 giây). Tự gửi một lần khi toàn bộ đoạn ghi âm hoàn chỉnh và được nhận dạng thành công. Đoạn không rõ, bị cắt hoặc có bản nháp cũ được giữ để xem lại, không tự gửi.
-- Cloud và Windows/Linux phát hành trước, macOS bổ sung từ đúng commit sau khi đủ kiểm thử.
-- Giữ theo dõi đúng yêu cầu đã được máy chủ nhận trong cuộc gọi, không bỏ sau 120 giây. Đọc từng tin nhắn tiến độ đã lưu của đúng lượt; bỏ qua dữ liệu công cụ và tin của cuộc trò chuyện khác. Không phát lặp.
-- Giữ màn hình sáng trong phiên gọi nếu trình duyệt hỗ trợ Screen Wake Lock; giải phóng khi gác máy, yêu cầu lại khi quay về trang. Nếu hệ điều hành tạm dừng âm thanh, giữ kết quả chưa phát và cho tiếp tục âm thanh. Không khẳng định web chạy mic ngầm khi khóa màn hình; cần ứng dụng iOS gốc và quyền audio background để hỗ trợ điều đó.
-- PhoWhisper: lọc hoạt động giọng nói, từ chối kết quả thiếu tin cậy nguyên câu, hiển thị lời nhắc nói lại, hỗ trợ cấu hình số luồng CPU. Không đổi mô hình làm việc của bot.
+- **Ghi âm thành văn bản:** Ghi âm tối đa 60 giây ngay ô chat, lọc tạp âm và tiếng vọng. Tự gửi đoạn nhận dạng hoàn chỉnh; giữ đoạn chưa rõ để sửa.
+- **Cuộc gọi:** Nghe tin nhắn tiến độ trong khi bot xử lý việc lâu, tiếp nhận câu trả lời khi hoàn tất.
+- Giữ màn hình sáng khi gọi trên trình duyệt hỗ trợ, tiếp tục phát âm thanh khi quay lại. Trên iPhone, cuộc gọi web không hỗ trợ mic khi khóa màn hình.
+- Nhận dạng tiếng Việt: nhắc nói lại khi câu chưa rõ.
 
 ## English
 
-- Record composer dictation with the existing authenticated Limix Voice API, echo/noise suppression and bounded pause-based chunks (up to 60 seconds). Automatically send one complete successful recording; incomplete, edited or existing drafts remain for review.
-- Publish verified Windows/Linux and Cloud first; supplement macOS from the identical release revision after its platform checks.
-- Preserve the exact accepted local-call request until its terminal reply; speak committed progress messages without waiting for all tools to finish, never tool payloads or unrelated messages.
-- Hold an available screen wake lock only during an active visible call. Re-request on foreground return and allow audio resume; no guarantee of web microphone operation on a locked iPhone. Native background audio requires a native client and platform permissions.
-- Voice adapter adds VAD and whole-utterance confidence checks, a retry prompt and configurable inference worker threads.
+- **Voice dictation:** Record up to 60 seconds in chat with noise and echo suppression. Send complete transcriptions automatically; review unclear ones.
+- **Calls:** Hear progress updates while the bot works and receive the final reply when it is ready.
+- Keep the screen awake during supported browser calls and resume audio on return. Web calls on iPhone do not support microphone access with the screen locked.
+- Vietnamese speech recognition prompts you to repeat unclear speech.
 
 Limix Bot 0.3.192
 
 ## Tiếng Việt
 
-- Limix Cloud: kiểm tra bản mới không chặn các máy Cloud khác khi tải chậm; có giới hạn chờ và thử lại. Hiển thị phần trăm sao lưu theo dữ liệu thực, giữ bản cũ để quay lui.
-- Limix Voice: truyền cấu hình cổng nội bộ tới tiến trình ứng dụng Cloud. Giữ nguyên lựa chọn cổng và mô hình bot. Thêm chuông chờ và lời chào ngắn; chỉ dừng chuông khi có âm thanh lời chào chuẩn bị phát.
-- Không tự gửi câu thoại bị cắt do vượt giới hạn thu âm. Phát câu trả lời đã hoàn tất ngay, không đợi bộ đệm văn bản.
-- Khi gác máy Limix Voice, hiện bản bàn giao nháp riêng của đúng phiên gọi: yêu cầu đã nhận, bước công cụ thành công, việc còn chờ và lời bot báo cáo. Có thể sửa hoặc đóng nháp; không tự gửi, lập lịch hay lưu thêm âm thanh. Đây là bản nháp trong phiên giao diện, không phải bản ghi đồng bộ giữa thiết bị.
-- Cần kiểm tra mic, loa thật và kết nối thoại nội bộ thực tế sau khi cài đặt.
+- **Cập nhật Cloud:** Hiển thị phần trăm sao lưu dữ liệu khi cài bản mới.
+- **Limix Voice:** Có chuông chờ và lời chào khi bắt đầu cuộc gọi.
+- Khi gác máy, xem và chỉnh sửa bản bàn giao nháp của cuộc gọi, gồm việc đã nhận, tiến độ và việc còn chờ. Không tự gửi.
 
 ## English
 
-- Cloud checks no longer block other homes during a slow download. Bounded wait, retry, measured backup progress, and previous-image rollback.
-- Pass private voice configuration to the Cloud application process. Keep the selected voice route and bot model. Ring until the first playable greeting audio, not just a configured route.
-- Reject a clipped overlong spoken command instead of dispatching its partial transcription. Flush completed replies without the streaming idle delay.
-- An editable in-session call handoff draft uses only accepted sends from that call, distinguishes observed successful tool steps, pending requests and bot-reported text, and never sends or schedules a task or archives additional audio. No cross-device recap sync.
-- Physical microphone, speaker, and deployed private-route acceptance still need verification.
+- **Cloud updates:** See backup progress as a percentage during installation.
+- **Limix Voice:** Hear a ringing tone and greeting when a call starts.
+- After hanging up, review and edit a call handoff draft covering requests, progress and pending work. It is not sent automatically.
 
 Limix Bot 0.3.191
 
 ## Tiếng Việt
 
-- Thêm Cổng API Limix Voice trong Cài đặt → AI → Giọng nói và cuộc gọi. Chọn kết nối nội bộ, cổng công khai vc.limixmedia.com hoặc giữ chế độ tự động.
-- Đường nội bộ dùng kết nối do quản trị viên cấu hình, không gửi khóa công khai tới mạng LAN. Khi chọn riêng một đường, bot không tự chuyển sang đường khác.
-- Quản trị viên phân loại quyền thoại của tài khoản Cloud tại Máy Cloud trên admin.limixmedia.com. Tài khoản nội bộ ưu tiên kết nối riêng; khách hàng dùng cổng công khai.
+- Chọn cổng API Limix Voice trong **Cài đặt → AI → Giọng nói và cuộc gọi**: tự động, kết nối nội bộ hoặc cổng công khai.
+- Quản trị viên có thể phân loại quyền thoại theo tài khoản Cloud; tài khoản nội bộ được dùng kết nối riêng đã cấu hình.
 
 ## English
 
-- Adds a Limix Voice API route selector under Settings → AI → Voice and calls. Choose the private route, public vc.limixmedia.com, or the existing automatic behavior.
-- The private route is operator configured. Public keys are never sent to the private network, and explicit route choices do not fall back.
-- Cloud voice access is classified by the administrator: internal accounts default to the private route; customers use the public gateway.
+- Choose the Limix Voice API route in **Settings → AI → Voice and calls**: automatic, private or public.
+- Administrators can classify Cloud accounts for voice access; internal accounts can use a configured private connection.
 
 Limix Bot 0.3.190
 
 ## Tiếng Việt
 
-- Thêm Khóa API Limix Voice trong Cài đặt → AI → Giọng nói và cuộc gọi, cùng mục với các nhà cung cấp giọng khác. Địa chỉ API cố định: https://vc.limixmedia.com.
-- Khi chọn Tiếng Việt (Limix Voice), một khóa xử lý cả nghe lẫn đọc; nếu không nhập khóa, vẫn dùng được kết nối nội bộ do quản trị viên đã bật. Không đổi mô hình hay dịch vụ mặc định của bot.
-- Trang cấp khóa dùng tài khoản Limix Bot. Có thể tạo một khóa, cấp lại hoặc thu hồi mà không ảnh hưởng các tài khoản khác.
+- Thêm **Limix Voice** trong Cài đặt → AI → Giọng nói và cuộc gọi; một khóa API dùng cho cả nghe và đọc.
+- Đăng nhập [Limix Voice](https://vc.limixmedia.com) bằng tài khoản Limix để tạo, cấp lại hoặc thu hồi khóa API. Kết nối nội bộ đã được cấp quyền không cần nhập khóa cá nhân.
 
 ## English
 
-- Adds the Limix Voice key in Settings → AI → Voice and calls, with https://vc.limixmedia.com as its fixed API origin.
-- One key handles speech recognition and playback when Vietnamese (Limix Voice) is selected. An operator-configured private connection remains available without a personal key. Existing provider defaults and bot models are unchanged.
-- Sign in with Limix Bot to create, replace, or revoke your voice API key.
+- Adds **Limix Voice** in Settings → AI → Voice and calls; one API key supports speech recognition and playback.
+- Sign in to [Limix Voice](https://vc.limixmedia.com) with your Limix account to create, replace or revoke an API key. Authorized private connections do not require a personal key.
 
 Limix Bot 0.3.189
 
 ## Tiếng Việt
 
-- Thêm tùy chọn Tiếng Việt (nội bộ) trong Cài đặt → AI → Giọng nói và cuộc gọi. PhoWhisper nghe, VieNeu đọc và bot tiếp tục dùng mô hình đã chọn.
-- Hai chức năng dùng chung một API nội bộ do quản trị viên cấu hình. Người gọi trong Limix không phải nhập khóa. Không đổi chế độ gọi mặc định.
-- Chưa bao gồm trang cấp khóa thoại cho ứng dụng bên ngoài. Kiểm tra mic, loa và chen lời trên thiết bị thật trước khi bật rộng.
+- Thêm lựa chọn **Tiếng Việt (nội bộ)** trong Cài đặt → AI → Giọng nói và cuộc gọi, hỗ trợ nghe và đọc tiếng Việt cùng mô hình bot đang chọn. Kết nối do quản trị viên cấu hình.
 
 ## English
 
-- Adds a Vietnamese (local) choice to Settings → AI → Voice and calls. PhoWhisper transcribes, VieNeu speaks, and the bot keeps its selected model.
-- Both operations share one private operator-configured voice API. In-app callers do not enter a key. The existing default is unchanged.
-- This release does not include account-issued keys for external clients. Verify physical microphone, speaker, and interruption behavior before wider rollout.
+- Adds **Vietnamese (local)** in Settings → AI → Voice and calls, with Vietnamese recognition and speech using the bot's selected model. Requires an administrator-configured connection.
 
 Limix Bot 0.3.188
 
-- Thêm tùy chọn thử nghiệm gọi hai chiều bằng PhoWhisper và VieNeu, không cần OpenAI Live hay Azure cho âm thanh.
-- Không tự bật trên Cloud. Quản trị viên phải cấu hình cả hai dịch vụ thoại riêng trước khi thử; chưa hỗ trợ quyền gọi dùng chung cho bản cài độc lập.
-- Kiểm thử tự động đã đạt trên bản thử. Khả năng chen lời và khử vọng bằng mic, loa thật chưa được xác nhận.
+## Tiếng Việt
+
+- Thử nghiệm **gọi thoại hai chiều bằng tiếng Việt**, dùng dịch vụ nghe và đọc nội bộ đã cấu hình. Chưa bật mặc định.
 
 ## English
 
-- Adds an opt-in two-way voice preview with PhoWhisper and VieNeu, without OpenAI Live or Azure for audio.
-- Cloud defaults stay unchanged. Operators must configure both private voice services; shared calling entitlement for standalone desktop is not available.
-- Automated preview tests passed. Physical microphone and speaker echo and interruption testing remain pending.
+- Preview **two-way Vietnamese voice calls** using configured private speech services. Not enabled by default.
 
 Limix Bot 0.3.187
 
 ## Tiếng Việt
 
-- Thêm tùy chọn thử nghiệm Gọi Live bằng giọng nội bộ trên giao diện web và desktop. Bot vẫn giữ mô hình và quyền đã chọn. VieNeu Rust q8 phát giọng tiếng Việt theo luồng qua máy đọc riêng khi được cấu hình. Chế độ Live hiện tại và cấu hình mặc định không đổi; dịch vụ Live vẫn xử lý mic và tính phí theo nhà cung cấp.
+- Thử nghiệm giọng đọc tiếng Việt trong cuộc gọi Live trên web và desktop khi có dịch vụ giọng đọc đã cấu hình. Nhà cung cấp Live vẫn xử lý mic và tính phí theo dịch vụ.
 
 ## English
 
-- Added an opt-in Live local voice preview for web and desktop. The bot keeps its model and approvals. A configured private VieNeu Rust q8 service can stream Vietnamese speech. Default Live behavior is unchanged; the Live provider still receives microphone audio and bills the call.
+- Preview Vietnamese speech in Live calls on web and desktop with a configured voice service. The Live provider still processes microphone audio and bills usage.
 
 Limix Bot 0.3.186
 
 ## Tiếng Việt
 
-- Nếu tiến trình Codex đã thoát nhưng tiến trình con vẫn giữ luồng nhật ký mở, Limix Bot kết thúc lượt lỗi thay vì để cuộc trò chuyện kẹt ở “Đang xử lý”. Lượt đã bắt đầu không tự chạy lại.
+Không có tính năng mới.
 
 ## English
 
-- If Codex exits but a helper keeps its output pipes open, Limix Bot ends the failed turn instead of leaving the chat stuck on “Working”. Accepted turns are not replayed.
+No new features.
 
 Limix Bot 0.3.185
 
 ## Tiếng Việt
 
-- Limix Cloud tự tìm bản mới mỗi 3 tiếng, không tải hay cài ngầm. Bấm Kiểm tra bản cập nhật để tải, rồi bấm Cập nhật để cài khi máy rảnh. Cần nâng trình quản lý máy chủ cùng bản Cloud để dùng chế độ này.
+- Limix Cloud tự kiểm tra thông tin bản cập nhật mỗi 3 giờ. Người dùng vẫn chủ động tải và cài đặt.
 
 ## English
 
-- Limix Cloud checks for release information every three hours without downloading or installing. Choose Check for updates to download, then Install update to apply it when idle. Upgrade the host manager as well as the Cloud app to enable this workflow.
+- Limix Cloud automatically checks for release information every three hours. Download and installation remain user-controlled.
 
 Limix Bot 0.3.184
 
 ## Tiếng Việt
 
-- Limix Cloud có thể hiện phiên bản mới và ghi chú phát hành, tự tải gói sau khi kiểm tra, rồi chờ chủ máy bấm Cập nhật. Chỉ cài khi bot rảnh và khôi phục bản trước nếu bản mới không khởi động. Cần cập nhật trình quản lý Cloud trên máy chủ một lần để mở tính năng này.
+- Xem phiên bản mới và ghi chú phát hành ngay trên Limix Cloud, tải trước bản cập nhật rồi bấm Cập nhật để cài.
 
 ## English
 
-- Limix Cloud can show release details, prefetch a verified update, then install it after the owner confirms and the home is idle. Health-check failure rolls back to the previous release. The feature requires a one-time upgrade of the Cloud host manager.
+- View new versions and release notes in Limix Cloud, download an update and select Install update to apply it.
 
 Limix Bot 0.3.183
 
 ## Tiếng Việt
 
-- Thêm 9Router trong Cài đặt → AI của bạn. Kết nối riêng bằng khóa 9Router, hỗ trợ tải mô hình hoặc chọn Combo; không đổi mô hình mặc định của bot.
+- Thêm **9Router** trong Cài đặt → AI của bạn; kết nối bằng khóa API, tải danh sách mô hình hoặc chọn Combo.
 
 ## English
 
-- Your AI now includes 9Router, an opt-in Chat Completions connection with its own key and support for model discovery or explicit combo aliases.
+- Adds **9Router** in Settings → Your AI, with API-key connection, model discovery and Combo selection.
 
 Limix Bot 0.3.182
 
 ## Tiếng Việt
 
-- Chat gửi trực tiếp một MP4 tối đa 12 MiB cho máy chủ mô hình tương thích OpenAI trên cùng máy khi mô hình hỗ trợ video. Kết nối khác giữ cách xử lý video hiện có.
+- Gửi trực tiếp một video MP4 tối đa 12 MiB trong chat khi dùng mô hình hỗ trợ video trên máy chủ tương thích OpenAI cùng máy.
 
 ## English
 
-- Chat can send a single MP4 up to 12 MiB to an OpenAI-compatible loopback server that declares video support for the selected model. Other connections retain existing video handling.
+- Send one MP4 up to 12 MiB directly in chat with a video-capable model on a local OpenAI-compatible server.
 
 Limix Bot 0.3.181
 
 ## Tiếng Việt
 
-- Kho Tri Thức: quản trị viên có thể cấp hoặc thu hồi quyền đọc tài liệu riêng cho từng bot được chọn. Sửa nội dung sẽ thu hồi quyền đã cấp.
+- **Kho Tri Thức:** Cấp hoặc thu hồi quyền đọc tài liệu riêng cho từng bot. Sửa nội dung sẽ thu hồi quyền đã cấp.
 
 ## English
 
-- In Knowledge Vault, administrators can grant or revoke read access to a private document for selected bots. Editing content clears existing grants.
+- **Knowledge Vault:** Grant or revoke read access to private documents for selected bots. Editing content clears existing grants.
 
 Limix Bot 0.3.180
 
 ## Tiếng Việt
 
-- Nút nhận và trả quyền điều khiển trình duyệt dễ bấm hơn và hiển thị trạng thái chờ xác nhận.
-- Cải thiện việc trả quyền khi mất kết nối hoặc khi nhả chuột, phím bên ngoài cửa sổ.
-- Thêm tùy chọn kết nối lại khi trình duyệt mở chậm và hạn chế khởi động lại khi trình duyệt chỉ tạm thời phản hồi chậm.
+- Nút nhận và trả quyền điều khiển trình duyệt có trạng thái chờ xác nhận.
+- Thêm tùy chọn kết nối lại khi trình duyệt mở chậm.
 
 ## English
 
-- Browser control buttons are easier to press and show when a handoff is awaiting confirmation.
-- Improved handoff recovery after connection loss or when you release a key or mouse button outside the window.
-- Added a reconnect option when the browser is slow to open and reduced unnecessary restarts during temporary delays.
+- Browser control handoff buttons show when confirmation is pending.
+- Adds a reconnect option when a browser is slow to open.
 
 Limix Bot 0.3.179
 
 ## Tiếng Việt
 
-- Dùng `/swarm` để chia việc và gộp kết quả. Lệnh `/burst` vẫn hoạt động.
+- Dùng `/swarm` để chia việc song song và gộp kết quả.
 - Tải từng câu trả lời dưới dạng Markdown.
-- Xem hạn mức đã dùng, phần còn lại và thời gian đặt lại theo giờ địa phương nếu nhà cung cấp hỗ trợ.
-- Cải thiện nút Dừng, thông báo thử lại bằng tiếng Việt và khả năng gửi tin khi mạng chập chờn.
+- Xem hạn mức đã dùng, phần còn lại và giờ đặt lại theo múi giờ địa phương khi nhà cung cấp hỗ trợ.
 
 ## English
 
-- Use `/swarm` to split a task and combine results. The `/burst` command still works.
-- Download individual replies as Markdown files.
-- See used and remaining allowances and local reset times where supported by your provider.
-- Improved Stop, Vietnamese retry messages and message delivery on unstable connections.
+- Use `/swarm` to split work into parallel tasks and combine results.
+- Download individual replies as Markdown.
+- See used and remaining allowances and local reset times where supported by the provider.
 
 Limix Bot 0.3.178
 
 ## Tiếng Việt
 
-- Sửa nút Dừng để lượt Codex kết thúc ngay sau khi tiến trình đã dừng, giải phóng trạng thái bận và cho phép chạy lượt tiếp theo.
+Không có tính năng mới.
 
 ## English
 
-- Fixed Stop so a Codex turn settles immediately after its process stops, clears the busy state, and allows the next turn to run.
+No new features.
 
 Limix Bot 0.3.177
 
 ## Tiếng Việt
 
-- Trên Windows, Limix Bot gộp hai mục khởi động do ứng dụng tạo khi người dùng bật cả mở lúc đăng nhập và cho Cloud dùng máy. Sửa tên nhà phát hành trong bộ cài.
+Không có tính năng mới.
 
 ## English
 
-- Limix Bot removes a redundant Windows startup entry when both open at login and computer lending are enabled. The installer uses the corrected publisher name.
+No new features.
 
 Limix Bot 0.3.176
 
 ## Tiếng Việt
 
-- Limix Bot Cloud lưu dữ liệu nhất quán cho tài khoản mới và tài khoản đã nâng cấp. Thẻ bàn giao hiển thị nhãn liên kết tệp.
-
-- Thiết lập nhóm hiển thị thư mục của từng bot và cho thêm nhiều thư mục chia sẻ cho cả nhóm hoặc một bot.
+- Thẻ bàn giao hiển thị nhãn liên kết tệp.
+- Trong thiết lập nhóm, xem thư mục từng bot và thêm nhiều thư mục chia sẻ cho nhóm hoặc một bot.
 
 ## English
 
-- Limix Bot Cloud stores data consistently for new and upgraded accounts. Handoff cards display file link labels.
-- Team settings show each bot’s folders and support adding multiple shared folders to all members or one bot.
+- Handoff cards display file-link labels.
+- In team settings, view each bot's folders and add multiple shared folders for the team or one bot.
 
 Limix Bot 0.3.175
 
 ## Tiếng Việt
 
-- Nhóm Creative Stack dùng AI mặc định hiện có, kể cả Codex. Thêm nhóm tạo bảy bot trong một phòng chung. Các agent tự quản lý công cụ tích hợp tiếp tục dùng quyền công cụ của agent và chế độ hỏi trước của bot.
+- Nhóm Creative Stack hỗ trợ dùng AI mặc định hiện có, kể cả Codex.
 
 ## English
 
-- Creative Stack teams use your existing default AI, including Codex. Adding a team creates seven bots in one shared room. Agents that manage their own native tools retain their native tools and the bots use approval prompts.
+- Creative Stack teams support your existing default AI, including Codex.
 
 Limix Bot 0.3.174
 
 ## Tiếng Việt
 
-- Mở Bản mẫu → Bản mẫu Nhóm → Bộ công nghệ sáng tạo bằng AI. Chọn Dùng mẫu → Thêm nhóm để tạo bảy bot và một phòng chat chung.
-- Mỗi bot dùng bộ công cụ được cấp theo vai trò. Limix UI Designer trả lời mặc định trong phòng. Nhóm dùng AI mặc định hỗ trợ giới hạn công cụ.
-- Bộ cài desktop chưa có chữ ký phát hành. Bản macOS chưa được notarize.
+- Tạo nhóm **Bộ công nghệ sáng tạo bằng AI** từ Bản mẫu Nhóm, gồm bảy bot và một phòng chat chung.
+- Mỗi bot có công cụ theo vai trò; Limix UI Designer trả lời mặc định trong phòng.
+
+Lưu ý cài đặt: Bộ cài desktop của phiên bản này chưa được ký; bản macOS chưa được notarize.
 
 ## English
 
-- Open Templates → Team templates → AI Creative Stack. Choose Use template → Add team to create seven bots and a shared chat room.
-- Each bot receives the tools for its role. Limix UI Designer answers by default in the room. The team uses a default AI that supports tool restrictions.
-- Desktop installers are unsigned. The macOS builds are not notarized.
+- Create an **AI Creative Stack** team from Team templates, with seven bots and a shared chat room.
+- Each bot has role-specific tools; Limix UI Designer replies by default.
+
+Installation note: Desktop installers for this version are unsigned; macOS builds are not notarized.
 
 Limix Bot 0.3.173
 
 ## Tiếng Việt
 
-- Thêm bảy mẫu Creative Stack trong Bản mẫu để tạo giao diện, website, video, cảnh 3D, sơ đồ, đồ họa và báo cáo kiểm tra. Tải sản phẩm trực tiếp từ chat.
-- Ghép lời thoại và nhạc nền WAV hoặc MP3 vào video xem trước khi máy chủ có FFmpeg. Xuất PNG nền trong suốt khi máy chủ có môi trường tách nền đã cấu hình.
-- Quản trị viên có thể bật kết nối chỉ đọc cho Figma và Blender theo từng bot. Blender đã qua kiểm thử MCP thật. Figma đã qua kiểm thử mô phỏng và cần kết nối có quyền đọc file để xác minh trên dịch vụ thật.
-- Mẫu Creative yêu cầu trình chạy hỗ trợ giới hạn công cụ native. Lượt kiểm thử GPT‑6.1 Sol dùng quyền riêng trong môi trường cách ly.
-- Bộ cài desktop chưa có chữ ký phát hành. Bản macOS chưa được notarize.
+- Bảy mẫu Creative Stack giúp tạo giao diện, website, video, cảnh 3D, sơ đồ, đồ họa và báo cáo kiểm tra; tải sản phẩm từ chat.
+- Ghép lời thoại và nhạc WAV/MP3 vào video xem trước khi có FFmpeg; xuất PNG nền trong suốt khi đã bật công cụ tách nền.
+- Quản trị viên có thể bật kết nối chỉ đọc với Figma và Blender cho từng bot.
+
+Lưu ý cài đặt: Bộ cài desktop của phiên bản này chưa được ký; bản macOS chưa được notarize.
 
 ## English
 
-- Templates now includes seven Creative Stack bots for interfaces, websites, videos, 3D scenes, diagrams, graphics and quality reports. Download the results from chat.
-- Mix WAV or MP3 voice and music tracks into preview videos when FFmpeg is installed on the host. Export transparent PNGs with a configured background removal runtime.
-- Administrators can enable read-only Figma and Blender connections per bot. Blender passed a live MCP test. Figma passed simulated tests and needs an authorized file to verify the live connection.
-- Creative templates require a driver that can restrict native tools. The GPT‑6.1 Sol test used separate permissions in an isolated environment.
-- Desktop installers are unsigned. The macOS builds are not notarized.
+- Seven Creative Stack templates for interfaces, websites, videos, 3D scenes, diagrams, graphics and quality reports; download results from chat.
+- Mix WAV/MP3 voice and music into video previews with FFmpeg; export transparent PNGs with background removal configured.
+- Administrators can enable read-only Figma and Blender connections per bot.
+
+Installation note: Desktop installers for this version are unsigned; macOS builds are not notarized.
 
 Limix Bot 0.3.172
 
