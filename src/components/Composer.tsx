@@ -2,7 +2,7 @@ import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { TeamAudienceLabel } from "./TeamSideSwitch";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
-import { Mic, Paperclip, Square } from "lucide-react";
+import { Check, Mic, Paperclip, Square, X } from "lucide-react";
 import { useStore, visibleMessages, currentTaskBot, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -236,7 +236,8 @@ export function Composer({
     },
     [text, editText, editAttachments],
   );
-  const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({ draftId, text, onText: editText });
+  const dictationSend = useRef<(text: string, id: string) => void>(() => {});
+  const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation, limix: limixDictation } = useComposerDictation({ draftId, text, onText: editText, onAutoSend: (value, id) => dictationSend.current(value, id) });
   const [caret, setCaret] = useState(0);
   const shellRef = useRef<HTMLDivElement>(null);
   const tall = useTallPill(shellRef, simpleDock);
@@ -581,26 +582,27 @@ export function Composer({
     return true;
   };
 
-  const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
-    if (locked || attachmentPending || runContextCommand(text.trim().toLowerCase())) return;
+  const send = (followUp: FollowUp | undefined = followUpFor(false), dictated?: string) => {
+    if (locked || attachmentPending || (dictated === undefined && runContextCommand(text.trim().toLowerCase()))) return;
+    const outgoingText = dictated ?? effectiveText;
     setContextThread(null);
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
-      !imageTargetsSupport(effectiveText, effectiveChannelMode)
+      !imageTargetsSupport(outgoingText, effectiveChannelMode)
     ) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
       return;
     }
-    const composed = composeMessage(serializeThreadRefs(effectiveText, threads, currentBotId), attachments);
+    const composed = composeMessage(serializeThreadRefs(outgoingText, threads, currentBotId), attachments);
     if (!composed) return;
     stopDictation();
-    const body = restoredRequestText(draftId) ?? composed;
+    const body = dictated === undefined ? (restoredRequestText(draftId) ?? composed) : composed;
     const dataContext = dataContextFor(body, state.computerOpen ? state.dataView : null, !group && bot ? { botId: bot.id, threadId } : undefined);
     const sentDraft: ComposerDraftSnapshot = {
       draftId,
       revision: draftRevision(draftId),
-      sendId: restoredSendId(draftId) ?? randomUuid(),
-      text,
+      sendId: dictated === undefined ? (restoredSendId(draftId) ?? randomUuid()) : randomUuid(),
+      text: dictated ?? text,
       requestText: body,
       attachments: [...attachments],
       reply: replyTo ?? null,
@@ -635,6 +637,14 @@ export function Composer({
     setAttachments([]); picks.clear();
     onConsumeReply?.();
     setChannelMode("chat");
+  };
+
+  dictationSend.current = (value, id) => {
+    // Send through the normal composer pipeline, but never attach or command-run
+    // anything not authorized by this recording. Keep the draft for manual review otherwise.
+    if (id !== draftId || locked || blocking || attachmentPending || attachments.length || typedGoalText !== null || effectiveChannelMode !== "chat" || calling) return;
+    if (!value.trim() || value.trim().startsWith("/")) return;
+    send(followUpFor(false), value);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1000,7 +1010,13 @@ export function Composer({
             <Square size={simpleDock ? 10 : 14} className="fill-current" />
           </button>
         )}
-        {!locked && !busy && micReady && (
+        {!locked && recording && limixDictation && (
+          <button type="button" onClick={stopDictation} aria-label={activeLocale().startsWith("vi") ? "Hủy ghi âm" : "Cancel recording"}
+            title={activeLocale().startsWith("vi") ? "Hủy ghi âm" : "Cancel recording"} className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised">
+            <X size={16} />
+          </button>
+        )}
+        {!locked && (!busy || recording) && (micReady || recording) && (
           <button
             onClick={toggleMic}
             aria-label={recording ? t("composer.dictation.stop") : t("composer.dictation.start")}
@@ -1011,9 +1027,9 @@ export function Composer({
                 ? "animate-pulse bg-danger/20 text-danger"
                 : advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL,
             )}
-            title={recording ? t("composer.dictation.stopHint") : t("composer.dictation.hint")}
+            title={limixDictation ? (recording ? (activeLocale().startsWith("vi") ? "Nhận dạng và gửi" : "Transcribe and send") : (activeLocale().startsWith("vi") ? "Ghi âm Limix Voice (tối đa 60 giây)" : "Record with Limix Voice (up to 60 seconds)")) : recording ? t("composer.dictation.stopHint") : t("composer.dictation.hint")}
           >
-            <Mic size={16} strokeWidth={1.75} absoluteStrokeWidth className="[&_rect]:fill-current" />
+            {recording && limixDictation ? <Check size={16} /> : <Mic size={16} strokeWidth={1.75} absoluteStrokeWidth className="[&_rect]:fill-current" />}
           </button>
         )}
         {callShown && bot && !group && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} />}

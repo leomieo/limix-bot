@@ -36,6 +36,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Verify split release safeguards
         run: node --test scripts/publish-platform-assets.test.mjs
+      - name: Verify Limix Voice dictation and safe automatic send
+        run: pnpm exec vitest run src/lib/limix-dictation.test.ts src/lib/use-composer-dictation.limix.test.ts src/lib/use-composer-dictation.fish.test.ts src/components/Composer.limix-dictation.test.ts src/components/Composer.dictation.test.ts
       - name: Verify Cloud update schedule and installation guards
         run: node --test deploy/managed-beta/host.test.mjs deploy/managed-beta/updater.test.mjs deploy/managed-beta/manual-update.test.mjs
       - name: Verify Codex exit recovery

@@ -4,20 +4,41 @@ import { withOpenSettings } from "@/components/OpenSystemSettings";
 import { useStore } from "@/state/store";
 import { t } from "./i18n";
 import { fishSpeech } from "./fish-speech";
+import { api } from "@/state/api";
+import { limixDictation } from "./limix-dictation";
 import { listensHere, speechBridge } from "./speech";
 
-export function useComposerDictation({ draftId, text, onText }: {
+export function useComposerDictation({ draftId, text, onText, onAutoSend }: {
   draftId: string;
   text: string;
   onText: (text: string) => void;
+  onAutoSend?: (text: string, draftId: string) => void;
 }) {
   const { capabilities } = useDesktopCapabilities();
-  const ready = listensHere(capabilities, useStore().state.config);
+  const config = useStore().state.config;
+  const voice = config?.tts;
+  const configured = Boolean(voice?.dedicatedLocalCall || voice?.limixVoicePrivateReady || voice?.limixVoicePublicReady);
+  const routeKey = configured ? JSON.stringify([voice?.limixVoiceRoute, voice?.limixVoicePrivateReady, voice?.limixVoicePublicReady]) : "";
+  const [account, setAccount] = useState<{ key: string; ready: boolean } | null>(null);
+  useEffect(() => {
+    if (!routeKey) return;
+    const abort = new AbortController();
+    api<{ ready?: boolean }>("/api/tts/limix-account", { signal: abort.signal, timeoutMs: 5000 })
+      .then(result => { if (!abort.signal.aborted) setAccount({ key: routeKey, ready: result.ready === true }); })
+      .catch(() => { if (!abort.signal.aborted) setAccount({ key: routeKey, ready: false }); });
+    return () => abort.abort();
+  }, [routeKey]);
+  const vcReady = configured && account?.key === routeKey && account.ready &&
+    typeof AudioContext !== "undefined" && Boolean(globalThis.navigator?.mediaDevices?.getUserMedia);
+  const chosen = configured ? (vcReady ? limixDictation : undefined) : speechBridge();
+  const ready = configured ? vcReady : listensHere(capabilities, config);
   const [recording, setRecording] = useState(false);
   const [speechError, setSpeechError] = useState<ReactNode>(null);
+  const autoSend = useRef(onAutoSend);
+  autoSend.current = onAutoSend;
   const draft = useRef({ id: draftId, text });
   draft.current = { id: draftId, text };
-  const session = useRef({ draftId: "", base: "" });
+  const session = useRef<{ draftId: string; base: string; bridge: ReturnType<typeof speechBridge> }>({ draftId: "", base: "", bridge: undefined });
   const cancel = useRef<(() => void) | null>(null);
   // Fish Audio hears the clip only at its end, so stopping the mic must finish it.
   const finish = useRef<(() => void) | null>(null);
@@ -28,7 +49,7 @@ export function useComposerDictation({ draftId, text, onText }: {
 
   useEffect(() => {
     if (!recording) return;
-    const bridge = speechBridge();
+    const bridge = session.current.bridge;
     if (!bridge || session.current.draftId !== draftId) {
       setRecording(false);
       return;
@@ -44,7 +65,7 @@ export function useComposerDictation({ draftId, text, onText }: {
       setRecording(false);
     };
     cancel.current = cancelSession;
-    finish.current = bridge === fishSpeech ? () => void fishSpeech.speechFinish() : null;
+    finish.current = bridge === fishSpeech || bridge === limixDictation ? () => void bridge.speechFinish?.() : null;
     const offTranscript = bridge.onSpeechTranscript((line) => {
       if (!active || draft.current.id !== draftId) return;
       if (draft.current.text !== lastText) {
@@ -60,6 +81,11 @@ export function useComposerDictation({ draftId, text, onText }: {
       if (!active || draft.current.id !== draftId) return;
       active = false;
       setRecording(false);
+      // Only the Limix recorder automatically sends an accepted whole recording. A nonempty pre-existing draft,
+      // failed chunk, or edit is not permission to submit unrelated or incomplete content.
+      if (code === 0 && bridge === limixDictation && !base.trim() && lastText.trim() && draft.current.text === lastText) {
+        autoSend.current?.(lastText, draftId);
+      }
       if (code === 2) {
         setSpeechError(t("composer.dictation.macOnly"));
       } else if (code === 1) {
@@ -86,15 +112,15 @@ export function useComposerDictation({ draftId, text, onText }: {
   }, [recording, draftId, onText]);
 
   const toggle = () => {
-    if (!ready || !speechBridge()) {
+    if (!ready || !chosen) {
       setSpeechError(t("composer.dictation.unavailable"));
     } else if (recording) {
       if (finish.current) finish.current();
       else stop();
     } else {
-      session.current = { draftId, base: text };
+      session.current = { draftId, base: text, bridge: chosen };
       setRecording(true);
     }
   };
-  return { recording, ready, speechError, toggle, stop };
+  return { recording, ready, speechError, toggle, stop, limix: recording ? session.current.bridge === limixDictation : configured && vcReady };
 }
