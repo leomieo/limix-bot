@@ -7,11 +7,12 @@ import { createLivePcmVoice } from "@/lib/live-pcm-voice";
 import { LiveLocalVoice } from "@/lib/live-local-voice";
 import { createLocalSpeechCapture, likelyPlayback, openOfflineMicrophone } from "@/lib/offline-speech";
 import { t } from "@/lib/i18n";
+import { showCallHandoff } from "@/lib/call-handoff";
 import { callStartCopy } from "@/lib/call-start-copy";
 import { BotAvatar } from "./Avatar";
 import { pendingApprovals } from "./PendingApproval";
 
-type LocalLine = ReturnType<typeof openOfflineMicrophone> & { shutdown: AbortController; threadId: string; dedicated: boolean; stopRing: () => void; stopMic: () => void; greeted: boolean };
+type LocalLine = ReturnType<typeof openOfflineMicrophone> & { shutdown: AbortController; threadId: string; dedicated: boolean; stopRing: () => void; stopMic: () => void; greeted: boolean; callId: string; sendIds: Set<string> };
 const lines = new Map<string, LocalLine>();
 let lastGreeting = -1;
 function nextGreeting() {
@@ -23,9 +24,10 @@ function nextGreeting() {
 
 export function startOfflineCall(botId: string, threadId: string, dedicated = false) {
   if (currentCall() !== null) return;
+  showCallHandoff(null);
   const media = openOfflineMicrophone();
   let micStopped = false;
-  const line = { ...media, threadId, dedicated, shutdown: new AbortController(), greeted: false,
+  const line = { ...media, threadId, dedicated, shutdown: new AbortController(), greeted: false, callId: crypto.randomUUID(), sendIds: new Set<string>(),
     stopRing: dedicated ? startCallRingback(media.audio) : () => {},
     stopMic: () => {
       if (micStopped) return;
@@ -39,6 +41,7 @@ export function startOfflineCall(botId: string, threadId: string, dedicated = fa
     line.stopRing();
     line.shutdown.abort();
     lines.delete(botId);
+    if (line.dedicated && line.sendIds.size) showCallHandoff({ id: line.callId, botId, threadId, sendIds: [...line.sendIds] });
     line.stopMic();
     void line.audio.close().catch(() => {});
   });
@@ -67,11 +70,24 @@ export function OfflineCall({ bot }: { bot: Bot }) {
     let source: MediaStreamAudioSourceNode | undefined;
     const canContinue = () => !disposed && !shutdown.signal.aborted
       && currentCall() === bot.id && latest.current.threadId === line.threadId;
-    const play = new LiveLocalVoice(() => createLivePcmVoice(audio, { voiceId: bot.voice, localCall: line.dedicated },
-      () => { if (canContinue()) { setNote(t("call.live.localVoiceError")); setPhase("listening"); } }));
-    active.current = play;
     let connectTimer: ReturnType<typeof setTimeout> | undefined;
     let connected = false;
+    const connectedNow = () => {
+      if (!canContinue() || attempt.signal.aborted || connected) return;
+      clearTimeout(connectTimer);
+      line.stopRing();
+      connected = true;
+      line.greeted = line.dedicated;
+      setPhase("listening");
+    };
+    const play = new LiveLocalVoice(() => createLivePcmVoice(audio, {
+      voiceId: bot.voice, localCall: line.dedicated, onFirstAudio: connectedNow,
+    }, () => {
+      if (!canContinue()) return;
+      if (!connected) connectionFailed("call.offline.connectFailed");
+      else { setNote(t("call.live.localVoiceError")); setPhase("listening"); }
+    }));
+    active.current = play;
     const attempt = new AbortController();
     const stop = () => {
       clearTimeout(connectTimer);
@@ -108,6 +124,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
             setPhase("listening");
           }
         },
+        capped() { if (canContinue()) { setNote(callStartCopy().capped); setPhase("listening"); } },
         async utterance(pcm) {
           if (!canContinue() || recognizing.current || turn.current || latest.current.busy ||
               pendingApprovals(visibleMessages(latest.current)).length > 0) return;
@@ -128,6 +145,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
             setCaption(said);
             setNote("");
             const sendId = crypto.randomUUID();
+            line.sendIds.add(sendId);
             const expires = setTimeout(() => {
               if (!canContinue() || turn.current?.sendId !== sendId) return;
               turn.current = null;
@@ -138,6 +156,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
             dispatch({
               type: "send", sendId, botId: bot.id, threadId: line.threadId, text: said,
               onError: () => {
+                line.sendIds.delete(sendId);
                 if (canContinue() && turn.current?.sendId === sendId) {
                   clearTimeout(turn.current.expires);
                   turn.current = null;
@@ -160,18 +179,14 @@ export function OfflineCall({ bot }: { bot: Bot }) {
       };
       source.connect(processor);
       processor.connect(audio.destination);
-      clearTimeout(connectTimer);
-      line.stopRing();
-      connected = true;
-      setPhase("listening");
       if (line.dedicated && !line.greeted) {
-        line.greeted = true;
         const greeting = nextGreeting();
         recentPlayback.current = greeting;
         setCaption(greeting);
         play.heard();
         play.add(greeting + " ");
-      }
+        play.finishInput();
+      } else connectedNow();
     }).catch(() => connectionFailed("call.turns.micFailed"));
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") endCall(bot.id); };
     window.addEventListener("keydown", key);
@@ -207,6 +222,7 @@ export function OfflineCall({ bot }: { bot: Bot }) {
     recentPlayback.current = reply.text;
     voice.heard();
     for (const part of reply.text.match(/.{1,280}/gs) ?? []) voice.add(part);
+    voice.finishInput();
     setPhase("speaking");
   }, [bot, line]);
 

@@ -33,6 +33,7 @@ import { VoiceSetupDialog } from "./VoiceSetupDialog";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { MENU_SHEET } from "./menu-recipe";
 import { OfflineCall, startOfflineCall } from "./OfflineCall";
+import { LocalCallHandoff } from "./LocalCallHandoff";
 
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 850;
@@ -494,7 +495,8 @@ export function CallOverlay({ bot }: { bot: Bot }) {
   const active = useOnCall() === bot.id;
   const media = useLiveMedia();
   const onLiveCall = media.botId === bot.id && isLiveCallRunning(media.phase);
-  if (!active || onLiveCall) return null;
+  if (onLiveCall) return null;
+  if (!active) return <LocalCallHandoff bot={bot} />;
   return (
     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-6 bg-app/95 backdrop-blur-sm">
       {offlineCallActive() ? <OfflineCall key={bot.threadId} bot={bot} /> : <Call key="turns" bot={bot} />}

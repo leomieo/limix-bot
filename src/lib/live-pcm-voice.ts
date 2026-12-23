@@ -13,7 +13,7 @@ export function decodePcm16(bytes: Uint8Array): Float32Array<ArrayBuffer> {
 
 export function createLivePcmVoice(
   context: AudioContext,
-  opts: { voiceId?: string; localCall?: boolean },
+  opts: { voiceId?: string; localCall?: boolean; onFirstAudio?: () => void },
   onError: () => void,
 ): LiveVoiceStream {
   const controller = new AbortController();
@@ -21,6 +21,7 @@ export function createLivePcmVoice(
   let next = 0;
   let chain = Promise.resolve();
   let closed = false;
+  let started = false;
 
   function cancel() {
     controller.abort();
@@ -46,6 +47,10 @@ export function createLivePcmVoice(
     node.onended = () => { nodes.delete(node); node.disconnect(); };
     nodes.add(node);
     next = Math.max(next, context.currentTime + 0.025);
+    if (!started) {
+      started = true;
+      opts.onFirstAudio?.();
+    }
     node.start(next);
     next += audio.duration;
   }
@@ -66,10 +71,12 @@ export function createLivePcmVoice(
     }
     const reader = response.body.getReader();
     let pending = new Uint8Array(0);
+    let received = 0;
     try {
       for (;;) {
         const part = await reader.read();
         if (part.done) break;
+        received += part.value.length;
         const merged = new Uint8Array(pending.length + part.value.length);
         merged.set(pending);
         merged.set(part.value, pending.length);
@@ -81,6 +88,7 @@ export function createLivePcmVoice(
         }
         pending = merged.slice(offset);
       }
+      if (!received && !controller.signal.aborted) throw new Error("Empty PCM stream");
       if (pending.length & 1) throw new Error("Incomplete PCM sample");
       await schedule(pending);
     } finally {

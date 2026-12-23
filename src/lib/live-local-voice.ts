@@ -34,6 +34,12 @@ export class LiveLocalVoice {
     this.timer = setTimeout(() => this.flush(), this.pauseMs);
   }
 
+  /** The caller has a final reply, not an ongoing stream. Drain it without the idle timer. */
+  finishInput(): void {
+    clearTimeout(this.timer);
+    this.flush();
+  }
+
   interrupt(): void {
     if (!this.active) return;
     this.awaitingInput = true;
