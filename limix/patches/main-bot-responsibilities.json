@@ -1,0 +1,42 @@
+{
+  "server/index.ts": [
+    {
+      "before": "import { createTaskRoutes } from \"./routes/tasks.ts\";",
+      "after": "import { createTaskRoutes } from \"./routes/tasks.ts\";\nimport { ResponsibilityLedger } from \"./limix-responsibility-ledger.ts\";\nimport { responsibilityContext } from \"./limix-responsibility-context.ts\";\nimport { createResponsibilityRoutes } from \"./routes/limix-responsibilities.ts\";\nimport { proactiveOwner as personalResponsibilityOwner } from \"./host/proactive-owner.ts\";"
+    },
+    {
+      "before": "const threadStarters = new ThreadStarters(join(DATA_DIR, \"thread-starters.json\"));",
+      "after": "const threadStarters = new ThreadStarters(join(DATA_DIR, \"thread-starters.json\"));\nconst responsibilityLedger = new ResponsibilityLedger(join(DATA_DIR, \"limix-responsibilities.json\"));\nfunction personalResponsibilityContext(botId: string): string { try { return responsibilityContext(responsibilityLedger.list(botId)); } catch { return \"\"; } }"
+    },
+    {
+      "before": "}); ROUTES.push(taskRoutes); const leaveTeam",
+      "after": "}); ROUTES.push(taskRoutes);\nROUTES.push(createResponsibilityRoutes({\n  ledger: responsibilityLedger,\n  allowed: (auth, botId) => !sharedMembership() && signInAllowList().admins.length <= 1 && (CLOUD_HOME ? cloudOwnerSession(auth) : ownerOrAdmin(auth)) && personalResponsibilityOwner(store)?.id === botId && visibleTo(viewerFor(auth)).bot(botId),\n  canMutate: () => !moveFreeze.frozen(),\n  threadAllowed: (auth, botId, threadId) => Boolean(store.taskByThread(botId, threadId) || store.bot(botId)?.threadId === threadId) && !store.groupByThread(threadId) && visibleTo(viewerFor(auth)).thread(threadId) && !cloudThreadRefusal(auth, threadId),\n  routines: () => routines?.listRoutines() ?? [], runs: () => routines?.listRuns() ?? [],\n  suggestions: (botId) => { const dream = memoryUpkeep.status(botId).lastDream; return dream && Date.now() - dream.at <= 24 * 60 * 60_000 ? dream.ideas : []; },\n})); const leaveTeam"
+    },
+    {
+      "before": "        { id: \"routine-execution\", label: \"Routine execution\", text:",
+      "after": "        { id: \"responsibilities\", label: \"Personal responsibilities\", text: !sharedMembership() && signInAllowList().admins.length <= 1 && personLine && !userMessage.relayed && !opts?.unattended && !opts?.app?.context && !guestConfined && !confined && !apiFenced && !outsideDrivenThread(threadId) && !store.groupByThread(threadId) && (!CLOUD_HOME || cloudOwnerOnlyThread(threadId)) && personalResponsibilityOwner(store)?.id === bot.id ? personalResponsibilityContext(bot.id) : \"\" },\n        { id: \"routine-execution\", label: \"Routine execution\", text:"
+    }
+  ],
+  "server/system-prompt.ts": [
+    {
+      "before": "\"availability\", \"active-routines\",",
+      "after": "\"availability\", \"active-routines\", \"responsibilities\","
+    }
+  ],
+  "src/components/ActivityPanel.tsx": [
+    {
+      "before": "import { t } from \"@/lib/i18n\";",
+      "after": "import { t } from \"@/lib/i18n\";\nimport { LimixResponsibilityPanel } from \"./LimixResponsibilityPanel\";"
+    },
+    {
+      "before": "      <div ref={list} className=\"min-h-0 flex-1 overflow-y-auto\">",
+      "after": "      <div ref={list} className=\"min-h-0 flex-1 overflow-y-auto\">\n        {(bot.defaultBot && !bot.defaultBot.person || bot.chiefOfStaff) && <LimixResponsibilityPanel key={bot.id} botId={bot.id} threadId={bot.threadId} />}"
+    }
+  ],
+  "server/workspace-backup-team-private.ts": [
+    {
+      "before": "export function omittedAsTeamPrivate(path: string, privacy: TeamPrivacy): boolean {",
+      "after": "export function omittedAsTeamPrivate(path: string, privacy: TeamPrivacy): boolean {\n  // Personal responsibilities must never be copied into a Team Cloud export, even if restored from a personal home.\n  if (/^limix-responsibilities\\.json(?:$|\\.\\d+\\.[0-9a-f-]+\\.tmp$)/.test(path)) return true;"
+    }
+  ]
+}

@@ -657,6 +657,10 @@ import { createRoomHoldRoutes } from "./routes/room-holds.ts";
 import { checkedGroupResponder, createGroupRoutes } from "./routes/groups.ts";
 import { createChannelRoutes } from "./routes/channels.ts";
 import { createTaskRoutes } from "./routes/tasks.ts";
+import { ResponsibilityLedger } from "./limix-responsibility-ledger.ts";
+import { responsibilityContext } from "./limix-responsibility-context.ts";
+import { createResponsibilityRoutes } from "./routes/limix-responsibilities.ts";
+import { proactiveOwner as personalResponsibilityOwner } from "./host/proactive-owner.ts";
 import { createTeamRoutes } from "./routes/teams.ts";
 import { createThreadModelRoutes } from "./routes/thread-models.ts";
 import { createUndoRoutes } from "./routes/undo.ts";
@@ -783,6 +787,8 @@ if (CLOUD_HOME && Object.keys(CLOUD_SECRETS).length === 0) {
   console.warn("cloud home: its secrets came in this process's environment, which anything running as the same user can read in /proc; start it with cloud-home-start");
 }
 const threadStarters = new ThreadStarters(join(DATA_DIR, "thread-starters.json"));
+const responsibilityLedger = new ResponsibilityLedger(join(DATA_DIR, "limix-responsibilities.json"));
+function personalResponsibilityContext(botId: string): string { try { return responsibilityContext(responsibilityLedger.list(botId)); } catch { return ""; } }
 const commandAllowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
 // Every value saved in the Vault is scrubbed from whatever a bot or a transcript can read.
 const logins = new VaultStore({ dataDir: DATA_DIR, secretChanged: (item) => mcpServersHost.keyChanged(item) });
@@ -8633,6 +8639,7 @@ async function beginTurn(
           include: (CLOUD_TEAM || CLOUD_HOME) ? (id) => Boolean(threadOwner(id)) && (recentWorkFilter(threadId).include?.(id) ?? false) : undefined,
           title: (id) => store.taskByThread(bot.id, id)?.title ?? store.groupByThread(id)?.name,
         }) : "" },
+        { id: "responsibilities", label: "Personal responsibilities", text: !sharedMembership() && signInAllowList().admins.length <= 1 && personLine && !userMessage.relayed && !opts?.unattended && !opts?.app?.context && !guestConfined && !confined && !apiFenced && !outsideDrivenThread(threadId) && !store.groupByThread(threadId) && (!CLOUD_HOME || cloudOwnerOnlyThread(threadId)) && personalResponsibilityOwner(store)?.id === bot.id ? personalResponsibilityContext(bot.id) : "" },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },
@@ -12675,7 +12682,15 @@ const taskRoutes = createTaskRoutes({
   revokeInternalCapabilitiesForThread,
   stagedSkillCleanupsForThread,
   rejectDeletedThreadSkillStages,
-}); ROUTES.push(taskRoutes); const leaveTeam = CLOUD_TEAM ? createTeamMemberLeft({ dataDir: DATA_DIR, store, openedBy: (person) => threadStarters.threadsOf(person, 50_000), privateTo: teamHost.privateTo, revokeSessions: (email) => sessions.revokeMember(email), busy: threadBusy, stop: (botId, threadId) => interruptDirectThread(botId, threadId, "The person left the team"), deleteTasks: taskRoutes.deleteTasks, stopBot: (botId) => memberOwnBot.stopWork(botId, "The person left the team"), deleteBot: memberOwnBot.remove, threadsReferencing, deleteAttachment: (name) => deleteAttachment(join(ATTACHMENTS_DIR, name)), eraseBrowsers: eraseAudienceBrowsers, forgetConnections: (person) => { connectionHealth.forgetPerson(person); personRooms.reads?.forgetPerson(person); return teamConnections.forgetPerson(person); }, ...teamRoutines.leaving, forgetOnBots: (email) => forgetMember(store, email, (bot, access) => writeAccess({ store, publicGroupState, broadcast, audienceChanged }, bot, access)).length, ownerOf: (botId) => { const bot = store.bot(botId); return bot ? botOwner(bot) : null; }, record: (row) => appendAdminAction(DATA_DIR, { ...row, actor: { kind: "session", sessionId: "", label: "Limix Bot Cloud" } }) }) : null;
+}); ROUTES.push(taskRoutes);
+ROUTES.push(createResponsibilityRoutes({
+  ledger: responsibilityLedger,
+  allowed: (auth, botId) => !sharedMembership() && signInAllowList().admins.length <= 1 && (CLOUD_HOME ? cloudOwnerSession(auth) : ownerOrAdmin(auth)) && personalResponsibilityOwner(store)?.id === botId && visibleTo(viewerFor(auth)).bot(botId),
+  canMutate: () => !moveFreeze.frozen(),
+  threadAllowed: (auth, botId, threadId) => Boolean(store.taskByThread(botId, threadId) || store.bot(botId)?.threadId === threadId) && !store.groupByThread(threadId) && visibleTo(viewerFor(auth)).thread(threadId) && !cloudThreadRefusal(auth, threadId),
+  routines: () => routines?.listRoutines() ?? [], runs: () => routines?.listRuns() ?? [],
+  suggestions: (botId) => { const dream = memoryUpkeep.status(botId).lastDream; return dream && Date.now() - dream.at <= 24 * 60 * 60_000 ? dream.ideas : []; },
+})); const leaveTeam = CLOUD_TEAM ? createTeamMemberLeft({ dataDir: DATA_DIR, store, openedBy: (person) => threadStarters.threadsOf(person, 50_000), privateTo: teamHost.privateTo, revokeSessions: (email) => sessions.revokeMember(email), busy: threadBusy, stop: (botId, threadId) => interruptDirectThread(botId, threadId, "The person left the team"), deleteTasks: taskRoutes.deleteTasks, stopBot: (botId) => memberOwnBot.stopWork(botId, "The person left the team"), deleteBot: memberOwnBot.remove, threadsReferencing, deleteAttachment: (name) => deleteAttachment(join(ATTACHMENTS_DIR, name)), eraseBrowsers: eraseAudienceBrowsers, forgetConnections: (person) => { connectionHealth.forgetPerson(person); personRooms.reads?.forgetPerson(person); return teamConnections.forgetPerson(person); }, ...teamRoutines.leaving, forgetOnBots: (email) => forgetMember(store, email, (bot, access) => writeAccess({ store, publicGroupState, broadcast, audienceChanged }, bot, access)).length, ownerOf: (botId) => { const bot = store.bot(botId); return bot ? botOwner(bot) : null; }, record: (row) => appendAdminAction(DATA_DIR, { ...row, actor: { kind: "session", sessionId: "", label: "Limix Bot Cloud" } }) }) : null;
 ROUTES.push(createTeamRoutes({
   store,
   cfg,
