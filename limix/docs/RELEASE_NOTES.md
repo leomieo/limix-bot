@@ -4,12 +4,14 @@ Limix Bot 0.3.195
 
 - **Kho Plugin:** Nhập plugin từ file JSON ngay trong kho; xem thành phần và kiểm duyệt trước khi cài.
 - **REA Video (Windows):** Thiết lập công cụ phân tích video cục bộ, nhận dạng chữ, lời nói và tách âm thanh. Chọn cài phần còn thiếu và kiểm tra kết nối trước khi bật cho bot. Nhận dạng tiếng Việt chưa được xác thực.
+- **Kho Tri Thức:** Đóng gói bộ kỹ năng Obsidian, kiểm tra công cụ thiếu; nút cài đặt từng công cụ tùy chọn. Không tự đăng nhập hoặc cấp quyền.
 - **Bot chính:** Ưu tiên tìm và dùng lại bot phù hợp đã cấu hình khi lập nhóm thay vì đề xuất bot trùng.
 
 ## English
 
 - **Plugin library:** Import plugin JSON files directly from the library; inspect and review components before installation.
 - **REA Video (Windows):** Set up local video analysis, OCR, speech recognition and audio separation. Install missing components on request and test the connection before enabling it. Vietnamese speech recognition is not validated.
+- **Knowledge Vault:** Package Obsidian skills and check missing tools; install optional tools individually. No automatic login or access grants.
 - **Main bot:** Prefer matching configured bots when assembling a team instead of proposing duplicates.
 
 Limix Bot 0.3.194

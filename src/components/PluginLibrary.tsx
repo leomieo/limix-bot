@@ -7,6 +7,7 @@ import { activeLocale } from "@/lib/i18n";
 import { pluginText as line, pluginError, pluginField, downloadPluginManifest } from "@/lib/hybrid-plugin-ui";
 import { HybridMcpSkills } from "./HybridMcpSkills";
 import { PluginBadge } from "./PluginBadge";
+import { KnowledgePluginSetup } from "./KnowledgePluginSetup";
 import { ReaVideoPluginSetup } from "./ReaVideoPluginSetup";
 import { PluginIcon } from "./PluginIcon";
 import { PluginApproval, PluginExecutionConsent } from "./PluginExecutionConsent";
@@ -87,6 +88,7 @@ function ManifestDetails({ manifest }: { manifest: HybridPluginManifest }) {
 }
 
 export function PluginLibrary() {
+  const cloudHome = useStore().state.config?.cloudHome === true;
   const [view, setView] = useState<View>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -249,6 +251,7 @@ export function PluginLibrary() {
           <p className="text-sm">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
           {!!info.requiresMcp.length && <p className="text-xs text-ink-secondary">{line("Bot cần được cấp kết nối MCP riêng để sử dụng các công cụ.", "The bot needs its own MCP connection grants to use the tools.")}</p>}
           {local?.id === "limix.rea-video" && <ReaVideoPluginSetup /> }
+          {(local?.id === "limix.knowledge-vault" || local?.id === "limix-knowledge-engine") && <KnowledgePluginSetup cloud={cloudHome} />}
           {local && <details><summary>{line("Xem nội dung đã cài", "Inspect installed package")} · v{local.version}</summary>
             <p className="break-all text-xs">SHA-256 · {local.sha256}</p>
             <PluginExecutionConsent key={local.sha256} plugin={local} busy={busy} save={enabled=>act({action:"set-host-execution",id:local.id,sha256:local.sha256,enabled})}/>

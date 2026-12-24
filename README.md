@@ -33,6 +33,7 @@ Limix Bot là không gian làm việc với AI cho cá nhân và đội nhóm. M
 ## Điểm mới gần đây (0.3.195)
 
 - **Kho Plugin:** Nhập file JSON trực tiếp, kiểm duyệt trước khi cài. Trên Windows, thiết lập REA Video từng bước và cài phần còn thiếu khi được yêu cầu.
+- **Kho Tri Thức:** Kiểm tra công cụ thiếu và chọn cài đặt riêng, không tự bật quyền hay đồng bộ.
 - **Bot chính:** Ưu tiên dùng lại bot đã cấu hình phù hợp khi lập nhóm.
 
 - **Bot chính:** Quản lý trách nhiệm dài hạn, tiến độ và tiêu chí hoàn thành trong Hoạt động; xem và duyệt đề xuất Memory Dream.
@@ -94,6 +95,7 @@ Limix Bot is an AI workspace for individuals and teams. Each bot can have its ow
 ## What's new recently (0.3.195)
 
 - **Plugin library:** Import JSON files directly and review before installation. On Windows, set up REA Video and install missing components when requested.
+- **Knowledge Vault:** Check and install missing optional tools individually, without automatic access grants or sync.
 - **Main bot:** Reuse suitable configured bots when assembling a team.
 
 - **Main bot:** Manage long-term responsibilities, progress and completion criteria in Activity; review Memory Dream suggestions.

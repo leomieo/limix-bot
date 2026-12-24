@@ -180,8 +180,13 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
   };
   const installed = async (id) => Boolean(await locate(id));
 
-  const installerRequirement = req => req.kind === "bin" && req.name === "hypit"
-    ? { ...req, kind: "npm", name: "@hypit/hypit", installScope: "tool" } : req;
+  const knowledgePackages = { defuddle: ["defuddle", "0.19.13"], knap: ["knap", "0.6.0"], ob: ["obsidian-headless", "0.0.14"] };
+  const installerRequirement = req => {
+    if (req.kind !== "bin") return req;
+    if (req.name === "hypit") return { ...req, kind: "npm", name: "@hypit/hypit", installScope: "tool" };
+    const pinned = Object.hasOwn(knowledgePackages, req.name) ? knowledgePackages[req.name] : null;
+    return pinned ? { ...req, kind: "npm", name: pinned[0], required: pinned[1], installScope: "tool" } : req;
+  };
 
   const state = async ({ rescanPath = false } = {}) => {
     if (rescanPath || freshPath.length === 0) await rescan();

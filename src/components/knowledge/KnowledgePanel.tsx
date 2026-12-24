@@ -4,6 +4,7 @@ import { lx } from "@/lib/limix-text";
 import { api, useStore } from "@/state/store";
 import { Switch } from "../SettingsPrimitives";
 import { openBotSettings } from "../bot-panel/panel-link";
+import { KnowledgePluginSetup } from "../KnowledgePluginSetup";
 import { KnowledgeDocuments } from "./KnowledgeDocuments";
 import { KnowledgeTransfer } from "./KnowledgeTransfer";
 import { KnowledgeTemplate } from "./KnowledgeTemplate";
@@ -25,6 +26,7 @@ export function KnowledgePanel() {
         {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
       </select>
     </div>
+    <KnowledgePluginSetup cloud={state.config?.cloudHome === true}/>
     {!bots.length && <p className={caption}>{lx("Chưa có bot trong danh sách của bạn.", "You have no bots in this workspace.")}</p>}
     {selected && <BotKnowledge key={selected.id} botId={selected.id} openMemory={() => {
       dispatch({ type: "togglePlugins", open: false });
