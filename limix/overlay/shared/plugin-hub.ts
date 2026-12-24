@@ -18,6 +18,7 @@ export interface PluginContent {
   content: string;
 }
 export const pluginServiceIcons = {
+  "rea-video": { label: "REA Video", domain: "reavideo.ai" },
   youtube: { label: "YouTube", domain: "youtube.com" },
   github: { label: "GitHub", domain: "github.com" },
   notion: { label: "Notion", domain: "notion.so" },

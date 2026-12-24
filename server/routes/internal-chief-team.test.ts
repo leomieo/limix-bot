@@ -115,6 +115,21 @@ describe("what a Chief of Staff reads about its team", () => {
     });
   });
 
+  it("returns configured specialists ahead of new templates, scoped to authorized visible bots", async () => {
+    const chief = bot("chief", { chiefOfStaff: true, section: "Work" });
+    const github = fakeTemplateGithub();
+    const existing = bot("rights", { section: "Work", name: "Limix Copyright Guardian", title: "Bản quyền", description: "Xử lý tranh chấp bản quyền" });
+    const { get } = await serve(chief, async () => TEAMS, {
+      teams: ["Work", "Private"], bots: [chief, existing, bot("hidden", { ...existing, id: "hidden", hidden: true }), bot("private", { ...existing, id: "private", section: "Private" })],
+      templates: createChiefTemplates(githubSources(github.fetcher)),
+    });
+    const result = await get("/api/internal/team-library?q=" + encodeURIComponent("tạo nhóm bot bản quyền"));
+    expect(result.status).toBe(200);
+    expect(result.body.existingBots).toEqual([expect.objectContaining({ id: "rights", kind: "existing-bot", name: "Limix Copyright Guardian" })]);
+    const catalog = await get("/api/internal/team-setup-catalog");
+    expect(catalog.body.bots).toEqual([expect.objectContaining({ id: "chief" }), expect.objectContaining({ id: "rights", description: "Xử lý tranh chấp bản quyền" })]);
+  });
+
   it("leaves every other route to the next handler", async () => {
     const { get } = await serve(bot("chief", { chiefOfStaff: true }), async () => TEAMS);
     expect(await get("/api/internal/team-setup-requests")).toEqual({ status: 404, body: { from: "next routes" } });

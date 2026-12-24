@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { FileUp, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -6,6 +6,7 @@ import { activeLocale } from "@/lib/i18n";
 import { pluginText as line, pluginError, pluginField, downloadPluginManifest } from "@/lib/hybrid-plugin-ui";
 import { HybridMcpSkills } from "./HybridMcpSkills";
 import { PluginBadge } from "./PluginBadge";
+import { ReaVideoPluginSetup } from "./ReaVideoPluginSetup";
 import { PluginIcon } from "./PluginIcon";
 import { PluginApproval, PluginExecutionConsent } from "./PluginExecutionConsent";
 import { HurdleReview } from "./HurdleReview";
@@ -99,6 +100,28 @@ export function PluginLibrary() {
     }).finally(() => { if (!abort.signal.aborted) setBusy(false); });
     return () => abort.abort();
   }, []);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const readingFile = useRef(false);
+  const [importingFile, setImportingFile] = useState(false);
+  async function importPluginFile(file?: File) {
+    if (!file || busy || readingFile.current || inFlight.current) return;
+    readingFile.current = true;
+    setImportingFile(true);
+    setError("");
+    try {
+      if (file.size > 1024 * 1024) throw Error(line("Tệp lớn hơn 1 MiB.", "The file exceeds 1 MiB."));
+      const manifest: unknown = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+        throw Error(line("Tệp phải chứa một manifest plugin JSON.", "The file must contain a JSON plugin manifest."));
+      }
+      if (await act({ action: "import", manifest })) setSurface("review");
+    } catch (cause) {
+      setError(cause instanceof SyntaxError ? line("JSON không hợp lệ.", "Invalid JSON.") : cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      readingFile.current = false;
+      setImportingFile(false);
+    }
+  }
   const inFlight = useRef(false);
   async function act(payload: Record<string, unknown>, url = endpoint) {
     if (inFlight.current) return false;
@@ -132,7 +155,15 @@ export function PluginLibrary() {
       {sections.map(([name,label]) => <button type="button" key={name} aria-pressed={surface === name} className={cn(button,surface === name && "bg-raised text-accent-text")} onClick={() => {setError(""); setSurface(name);}}>{label}</button>)}
     </nav>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy} onClick={() => void act({action:"sync"})}><RefreshCw size={14} />{line("Đồng bộ kho", "Refresh catalog")}</button>
+      <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy || importingFile} onClick={() => void act({action:"sync"})}><RefreshCw size={14} />{line("Đồng bộ kho", "Refresh catalog")}</button>
+      <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label={line("Tệp plugin JSON", "Plugin JSON file")} onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        void importPluginFile(file);
+      }}/>
+      <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy || importingFile} onClick={() => fileInput.current?.click()}>
+        <FileUp size={15} aria-hidden="true"/>{line("Nhập plugin từ file", "Import plugin from file")}
+      </button>
       <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-ink px-3 py-1.5 text-sm text-app" onClick={() => setSurface("studio")}><Plus size={15}/>{line("Thêm plugin", "Add plugin")}</button>
     </div>
     </div>
@@ -159,7 +190,7 @@ export function PluginLibrary() {
             {p.warnings.map(warning => <p className="text-sm" key={warning}>{warning}</p>)}
             <p className="text-sm">{line("Sau khi duyệt, chọn bot hoặc nhóm trong kho để bật phiên bản này.","After approval, enable this version for a bot or team in the catalog.")}</p>
             <div className="flex gap-2">
-              <PluginApproval key={p.sha256} pending={p} busy={busy} approve={allow=>act({action:"approve",id:p.id,sha256:p.sha256,allowHostExecution:allow})}/>
+              <PluginApproval key={p.sha256} pending={p} busy={busy} approve={async allow=>{const ok=await act({action:"approve",id:p.id,sha256:p.sha256,allowHostExecution:allow});if(ok && p.id==="limix.rea-video"){setSurface("catalog");setQuery("REA Video");setType("");setOrigin("");}return ok;}}/>
               <button type="button" className={button} disabled={busy} onClick={() => void act({action:"reject",id:p.id,sha256:p.sha256})}>{line("Từ chối","Reject")}</button>
             </div>
           </div>
@@ -193,7 +224,7 @@ export function PluginLibrary() {
       </div>
       {view && !team && bot && <FactoryPluginPins key={bot.id} bot={bot} installed={view.installed} busy={busy}
         apply={plugins => act({action:"assign-pins", botId:bot.id, plugins})} />}
-      {view && !visible.length && <p>{rows.length ? line("Không có plugin phù hợp.","No matching plugins.") : line("Đồng bộ kho hoặc nhập manifest trong Plugin Studio.", "Sync the catalog or import a manifest in Plugin Studio.")}</p>}
+      {view && !visible.length && <p>{rows.length ? line("Không có plugin phù hợp.","No matching plugins.") : line("Đồng bộ kho hoặc nhập plugin từ file.", "Refresh the catalog or import a plugin from file.")}</p>}
       {displayedRows.map(({info, installed:local, catalog:found}, index) => {
         const changed = found && local && found.sha256 !== (local.catalogSha256 ?? local.sha256);
         const awaiting = found && pending.some(row => row.catalogSha256 === found.sha256);
@@ -210,6 +241,7 @@ export function PluginLibrary() {
           </div>
           <p className="text-sm">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
           {!!info.requiresMcp.length && <p className="text-xs text-ink-secondary">{line("Bot cần được cấp kết nối MCP riêng để sử dụng các công cụ.", "The bot needs its own MCP connection grants to use the tools.")}</p>}
+          {local?.id === "limix.rea-video" && <ReaVideoPluginSetup /> }
           {local && <details><summary>{line("Xem nội dung đã cài", "Inspect installed package")} · v{local.version}</summary>
             <p className="break-all text-xs">SHA-256 · {local.sha256}</p>
             <PluginExecutionConsent key={local.sha256} plugin={local} busy={busy} save={enabled=>act({action:"set-host-execution",id:local.id,sha256:local.sha256,enabled})}/>

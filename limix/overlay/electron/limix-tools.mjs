@@ -53,6 +53,7 @@ const CATALOG = [
   { id: "ffmpeg", name: "ffmpeg", get why() { return lxm("Xử lý video và âm thanh. Kỹ năng rea-video cần.", "Processes video and audio. The rea-video skill needs it."); }, size: "~80 MB", recommended: true },
   { id: "agent-reach", name: "Agent-Reach", get why() { return lxm("Đọc X/Twitter, Reddit, YouTube, GitHub… cho kỹ năng Agent-Reach.", "Reads X/Twitter, Reddit, YouTube, GitHub… for the Agent-Reach skill."); }, size: "~40 MB", recommended: true },
   { id: "rea-video", name: "rea-video", get why() { return lxm("Mổ xẻ cách làm một video. Cần ffmpeg.", "Breaks down how a video was made. Needs ffmpeg."); }, size: "~400 MB", recommended: true, needs: ["ffmpeg"] },
+  { id: "rea-video-full", name: "REA Video Full (local)", get why() { return lxm("Cài đầy đủ OCR, ASR và tách âm thanh; tải mô hình đã kiểm tra một lần.", "Install full local OCR, ASR and audio separation, with verified models."); }, size: "~1 GB", needs: ["node", "ffmpeg"] },
   { id: "jdk", name: "Java (JDK 21)", get why() { return lxm("JADX và Ghidra cần Java.", "JADX and Ghidra need Java."); }, size: "~190 MB" },
   { id: "jadx", name: "JADX", get why() { return lxm("Dịch ngược ứng dụng Android (APK) cho rea.", "Decompiles Android apps (APK) for rea."); }, size: "~30 MB", needs: ["jdk"] },
   { id: "ghidra", name: "Ghidra", get why() { return lxm("Dịch ngược file .exe/.dll cho rea. Chỉ dùng với phần mềm bạn có quyền.", "Decompiles .exe/.dll files for rea. Only use it on software you have the right to analyze."); }, size: "~450 MB", needs: ["jdk"] },
@@ -140,6 +141,7 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
       case "ffmpeg": return own(path.join(p.ffmpeg, "bin", exe("ffmpeg"))) ?? sys(findOnSystem("ffmpeg"));
       case "agent-reach": return own(path.join(p.bin, exe("agent-reach"))) ?? sys(findOnSystem("agent-reach"));
       case "rea-video": return own(path.join(p.bin, exe("rea-video"))) ?? sys(findOnSystem("rea-video"));
+      case "rea-video-full": return (await fullRuntimeReady()) ? own(fullExe) : null;
       case "jdk": {
         const mine = own(path.join(p.jdk, "bin", exe("java")));
         if (mine) return mine;
@@ -151,6 +153,30 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
       case "rea": return (await reaAdded()) ? { from: "limix", where: "MCP" } : null;
       default: return null;
     }
+  };
+  const fullRoot = path.join(p.tools, "rea-video-full");
+  const fullModels = path.join(fullRoot, "models");
+  const fullMarker = path.join(fullRoot, "ready.json");
+  const fullExe = path.join(fullRoot, "bin", exe("rea-video"));
+  const fullPython = path.join(fullRoot, "uv-tools", "rea-video", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  const fullReports = path.join(fullRoot, "reports");
+  const fullServer = path.join(resourcesPath, "skills", "rea-video", "mcp-server.mjs");
+  const fullPreflight = path.join(resourcesPath, "skills", "rea-video", "rea-video-ready.py");
+  const fullRuntimeReady = async () => {
+    try {
+      if (!fs.existsSync(fullExe) || !fs.existsSync(fullPython) || !fs.existsSync(fullServer)) return false;
+      const marker = JSON.parse(await fsp.readFile(fullMarker, "utf8"));
+      if (marker.schema !== 1 || marker.commit !== REA_VIDEO_COMMIT || !Array.isArray(marker.models) || marker.models.length !== 4 ||
+          !["ocr", "asr", "vad", "stems"].every(name => marker.verified?.includes(name))) return false;
+      for (const file of marker.models) {
+        if (typeof file.path !== "string" || !Number.isSafeInteger(file.size) || file.size < 1) return false;
+        const candidate = path.resolve(fullModels, file.path), rel = path.relative(fullModels, candidate);
+        if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) return false;
+        const st = await fsp.lstat(candidate);
+        if (!st.isFile() || st.isSymbolicLink() || st.size !== file.size || path.relative(candidate, await fsp.realpath(candidate))) return false;
+      }
+      return true;
+    } catch { return false; }
   };
   const installed = async (id) => Boolean(await locate(id));
 
@@ -171,7 +197,14 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
       const installable = Boolean(skillPackageSpec(req) || skillBaseTool(req));
       return { ...row, installScope: req.installScope, id, installable, packages: installable ? skillInstallPackages(req) : [], job: requirementJobs.get(id) ?? null };
     }) } : null;
-    return { supported: process.platform === "win32" && Boolean(python), items, skillScan: report };
+    const fullReady = items.some(item => item.id === "rea-video-full" && item.installed);
+    const fullNode = fullReady ? (await locate("node"))?.where : undefined;
+    const fullFfmpeg = fullReady ? (await locate("ffmpeg"))?.where : undefined;
+    const reaVideoSetup = fullReady && fullNode && fullFfmpeg ? {
+      ready: true, command: fullNode, serverScript: fullServer, executable: fullExe,
+      ffmpegDir: path.dirname(fullFfmpeg), modelsDir: fullModels, readyMarker: fullMarker, reportsDir: fullReports
+    } : { ready: false };
+    return { supported: process.platform === "win32" && Boolean(python), items, skillScan: report, reaVideoSetup };
   };
 
   const set = (id, patch) => jobs.set(id, { ...(jobs.get(id) ?? { status: "working", progress: null }), ...patch });
@@ -292,6 +325,20 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
       set("rea-video", { step: lxm("Đang cài (khá lâu)", "Installing (this takes a while)"), progress: null });
       await run(uv, ["tool", "install", "--force", `rea-video[ocr] @ https://github.com/JuneYaooo/rea-video/archive/${REA_VIDEO_COMMIT}.zip`]);
     },
+    async "rea-video-full"() {
+      if (!python || !fs.existsSync(uv) || !fs.existsSync(fullPreflight) || !fs.existsSync(fullServer)) throw new Error("REA Video runtime assets are not packaged.");
+      await fsp.mkdir(fullRoot, { recursive: true });
+      const env = {
+        UV_PYTHON: python, UV_TOOL_DIR: path.join(fullRoot, "uv-tools"), UV_TOOL_BIN_DIR: path.join(fullRoot, "bin"),
+        REA_VIDEO_MODELS: fullModels, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8",
+      };
+      set("rea-video-full", { step: lxm("Đang cài thư viện OCR và ASR", "Installing OCR and ASR dependencies"), progress: null });
+      await run(uv, ["tool", "install", "--force", `rea-video[ocr,asr] @ https://github.com/JuneYaooo/rea-video/archive/${REA_VIDEO_COMMIT}.zip`], env);
+      set("rea-video-full", { step: lxm("Đang tải mô hình và kiểm tra OCR/ASR/tách âm", "Downloading models and verifying OCR/ASR/stems"), progress: null });
+      await run(fullPython, [fullPreflight], env);
+      await fsp.mkdir(fullReports, { recursive: true });
+      if (!(await fullRuntimeReady())) throw new Error("REA Video full local runtime verification failed.");
+    },
     async jdk() {
       const list = await getJson("https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse");
       const pkg = list?.[0]?.binary?.package;
@@ -347,10 +394,11 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
     if (!tool || seen.has(id)) return;
     if (process.platform !== "win32" && !(process.platform === "darwin" && id === "docker")) throw new Error("Automatic installation is unavailable for this tool on this OS");
     seen.add(id);
-    if (await installed(id)) { jobs.delete(id); return; }
+    if (await installed(id) && id !== "rea-video-full") { jobs.delete(id); return; }
     set(id, { status: "working", step: lxm("Chuẩn bị", "Preparing"), progress: null, message: null });
     try {
       for (const need of tool.needs ?? []) if (!(await installed(need))) await installOne(need, seen);
+      if (id === "rea-video-full" && await installed(id)) { await fsp.mkdir(fullReports, { recursive: true }); jobs.delete(id); return; }
       await installers[id]();
       if (!(process.platform === "darwin" && id === "docker")) jobs.delete(id);
       log(`limix tools: installed ${id}`);
@@ -364,7 +412,7 @@ export function createLimixTools({ userData, resourcesPath, serverRequest, log =
 
   /** Starts in the background (one at a time) and returns at once; the window polls state(). */
   function install(ids) {
-    const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => CATALOG.some((t) => t.id === id) && (process.platform === "win32" || process.platform === "darwin" && id === "docker"));
+    const list = [...new Set((Array.isArray(ids) ? ids : [ids]).filter((id) => CATALOG.some((t) => t.id === id) && (process.platform === "win32" || process.platform === "darwin" && id === "docker")))].filter(id => jobs.get(id)?.status !== "working");
     for (const id of list) set(id, { status: "working", step: lxm("Đang chờ", "Waiting"), progress: null, message: null });
     queue = queue.then(async () => {
       for (const id of list) await installOne(id).catch(() => {});

@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { createLimixTools } from "../electron/limix-tools.mjs";
+const resourcesPath = resolve(process.argv[2] || ".");
+const userData = await mkdtemp(join(tmpdir(),"limix-rea-video-full-fixture-"));
+const noAppMutation = async () => ({ok:true,json:async()=>({servers:[]})});
+const create = () => createLimixTools({userData,resourcesPath,serverRequest:noAppMutation,log:console.log});
+let tools = create();
+let s=await tools.state();
+assert.equal(s.items.find(i=>i.id==="rea-video-full").installed,false);
+assert.equal(s.reaVideoSetup.ready,false);
+console.log("Clean fixture detected missing full runtime:", userData);
+await tools.install(["rea-video-full","rea-video-full"]);
+const deadline=Date.now()+12*60_000;
+let step;
+for (;;) {
+ s=await tools.state();
+ const i=s.items.find(r=>r.id==="rea-video-full");
+ if(i.job?.step!==step){step=i.job?.step;console.log("Installer",step,i.job?.status);}
+ if(i.job?.status==="error")throw Error(i.job.message);
+ if(i.installed && s.reaVideoSetup.ready)break;
+ assert(Date.now()<deadline,"Full runtime install timed out");
+ await delay(2000);
+}
+const marker=s.reaVideoSetup.readyMarker;
+const before=await stat(marker);
+const parsed=JSON.parse(await readFile(marker,"utf8"));
+assert.equal(parsed.verified.length,4);
+assert.equal(parsed.models.length,4);
+tools=create();
+s=await tools.state();
+assert.equal(s.reaVideoSetup.ready,true);
+await tools.install(["rea-video-full"]);
+await delay(1200);
+assert.equal((await stat(marker)).mtimeMs,before.mtimeMs,"Second setup should not rewrite verified marker");
+assert.equal((await tools.state()).reaVideoSetup.ready,true);
+console.log("PASS: clean install, verified OCR/ASR/VAD/stems, reload and idempotent second click. Fixture",userData);

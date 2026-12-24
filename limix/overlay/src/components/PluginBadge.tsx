@@ -2,6 +2,7 @@ import { ChartNoAxesColumn, SquarePlay, Headphones, Search, ShoppingBag, Workflo
 import { isPluginServiceIcon, pluginServiceIcons, type PluginIconKind } from "../../shared/plugin-hub";
 import { ServiceIcon } from "./ServiceIcon";
 import { PluginIcon } from "./PluginIcon";
+import reaVideoIcon from "../assets/rea-video-official.svg";
 
 const designs = {
   video: [SquarePlay, "bg-red-500/10 text-red-500"],
@@ -16,7 +17,7 @@ const designs = {
 export function PluginBadge({ icon = "plugin", compact = false }: { icon?: PluginIconKind; compact?: boolean }) {
   if (isPluginServiceIcon(icon)) {
     return <span aria-hidden="true" data-plugin-icon={icon} className="shrink-0">
-      <ServiceIcon key={icon} card={{ ...pluginServiceIcons[icon], logo: null }} className={compact ? "size-8" : "size-10"} />
+      <ServiceIcon key={icon} card={{ ...pluginServiceIcons[icon], logo: icon === "rea-video" ? reaVideoIcon : null }} className={compact ? "size-8" : "size-10"} />
     </span>;
   }
   const [Glyph, tone] = designs[icon];

@@ -30,7 +30,10 @@ Limix Bot là không gian làm việc với AI cho cá nhân và đội nhóm. M
 2. Vào **Cài đặt → AI**. Chọn nhà cung cấp rồi đăng nhập hoặc thêm khóa API.
 3. Mở **Trợ lý Limix**, chọn mẫu bot hoặc nhóm theo ngành rồi bấm **Dùng mẫu**. Bạn cũng có thể chọn **+** ở thanh bên để tự tạo bot.
 
-## Điểm mới gần đây (0.3.194)
+## Điểm mới gần đây (0.3.195)
+
+- **Kho Plugin:** Nhập file JSON trực tiếp, kiểm duyệt trước khi cài. Trên Windows, thiết lập REA Video từng bước và cài phần còn thiếu khi được yêu cầu.
+- **Bot chính:** Ưu tiên dùng lại bot đã cấu hình phù hợp khi lập nhóm.
 
 - **Bot chính:** Quản lý trách nhiệm dài hạn, tiến độ và tiêu chí hoàn thành trong Hoạt động; xem và duyệt đề xuất Memory Dream.
 - **Limix Voice:** Gọi thoại tiếng Việt, nghe tiến độ khi bot đang xử lý và xem bản bàn giao nháp sau cuộc gọi.
@@ -88,7 +91,10 @@ Limix Bot is an AI workspace for individuals and teams. Each bot can have its ow
 2. Open **Settings → AI**. Choose a provider, then sign in or add an API key.
 3. Open the **Limix assistant**, choose a bot or industry team, then select **Use template**. You can also select **+** in the sidebar to create your own bot.
 
-## What's new recently (0.3.194)
+## What's new recently (0.3.195)
+
+- **Plugin library:** Import JSON files directly and review before installation. On Windows, set up REA Video and install missing components when requested.
+- **Main bot:** Reuse suitable configured bots when assembling a team.
 
 - **Main bot:** Manage long-term responsibilities, progress and completion criteria in Activity; review Memory Dream suggestions.
 - **Limix Voice:** Vietnamese voice calls, spoken progress updates and an editable handoff draft after a call.

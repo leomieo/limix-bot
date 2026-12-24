@@ -1,5 +1,6 @@
 import { hasTeamAuthority, peerAllowed } from "../peer-roster.ts"; import { chiefLevel } from "../chief-level.ts";
 import type { BotRecord } from "../store.ts";
+import { redactSecretsInText } from "../redact.ts";
 import { libraryTeamRoles } from "../team-library.ts";
 import { diagnoseLimix, type ChannelConnection } from "../limix-diagnose.ts";
 import { READY_BOTS } from "../../shared/ready-bots.ts";
@@ -37,6 +38,23 @@ export function createInternalChiefTeamRoutes(deps: {
     const bot = deps.bot();
     return chiefLevel(bot) && !bot!.hidden ? bot : null;
   };
+  const configured = (caller: BotRecord) => deps.bots()
+    .filter(bot => !bot.hidden && hasTeamAuthority(caller, bot.section) && (bot.id === caller.id || peerAllowed(caller, bot)))
+    .map(bot => ({ id: bot.id, name: redactSecretsInText(bot.name), title: redactSecretsInText(bot.title),
+      description: redactSecretsInText(bot.description).slice(0, 600), section: bot.section ?? "",
+      modelSelection: bot.modelSelection, chiefOfStaff: Boolean(bot.chiefOfStaff) }));
+  const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+  const existingMatches = (caller: BotRecord, query: string) => {
+    const ignored = new Set(["toi", "cho", "cua", "tao", "can", "muon", "nhom", "bot", "mau", "mot", "va", "team", "create", "the", "for"]);
+    const terms = [...new Set(fold(query).split(/[^\p{L}\p{N}]+/u).filter(term => term.length > 1 && !ignored.has(term)))];
+    return configured(caller).filter(bot => bot.id !== caller.id)
+      .map(({ id, name, title, description, section }) => {
+        const text = new Set(fold([name, title, description].join(" ")).split(/[^\p{L}\p{N}]+/u));
+        return { id, name, title, description, section, kind: "existing-bot" as const,
+          score: terms.filter(term => text.has(term)).length };
+      }).filter(bot => bot.score > 0).sort((a, b) => b.score - a.score).slice(0, 8)
+      .map(({ score: _score, ...bot }) => bot);
+  };
   return async ({ res, url, path, method, json }) => {
     if (method !== "GET" || (path !== "/api/internal/team-setup-catalog" && path !== "/api/internal/team-library" && path !== "/api/internal/limix-diagnosis")) return PASS;
     if (!chief()) return json(res, 403, { error: NOT_CHIEF });
@@ -63,8 +81,9 @@ export function createInternalChiefTeamRoutes(deps: {
     if (path === "/api/internal/team-library" && deps.templates && query !== null) {
       const found = await deps.templates.search(query);
       deps.requireActive();
-      if (!chief()) return json(res, 403, { error: NOT_CHIEF });
-      return json(res, 200, { ...found, note: found.unavailable.length
+      const current = chief();
+      if (!current) return json(res, 403, { error: NOT_CHIEF });
+      return json(res, 200, { ...found, existingBots: existingMatches(current, query), note: found.unavailable.length
         ? `The GitHub ${found.unavailable.join(" and ")} library can't be reached right now. ${TEMPLATE_DATA}`
         : TEMPLATE_DATA });
     }
@@ -85,8 +104,7 @@ export function createInternalChiefTeamRoutes(deps: {
     if (!current) return json(res, 403, { error: NOT_CHIEF });
     return json(res, 200, {
       teams: deps.teams().filter((name) => hasTeamAuthority(current, name)),
-      bots: deps.bots().filter((bot) => !bot.hidden && hasTeamAuthority(current, bot.section) && (bot.id === current.id || peerAllowed(current, bot)))
-        .map((bot) => ({ id: bot.id, name: bot.name, title: bot.title, section: bot.section ?? "", modelSelection: bot.modelSelection, chiefOfStaff: Boolean(bot.chiefOfStaff) })),
+      bots: configured(current),
       instances: instances.map((instance) => ({ instanceId: instance.instanceId, driverKind: instance.driverKind, displayName: instance.displayName,
         state: instance.snapshot.state, models: instance.models, effortLevels: instance.capabilities?.effortLevels ?? [] })),
       scope: "Bot model defaults apply to groups and new threads; existing threads retain their models. Requested team setup waits for the person's decision on a card. Existing unauthorized teams remain outside this Chief's scope.",
