@@ -1,3 +1,13 @@
+Limix Bot 0.3.196
+
+## Tiếng Việt
+
+- Gỡ cổng 9Router tích hợp và xóa kết nối của cổng này khi nâng cấp. Kết nối tùy chỉnh 9Router LM vẫn dùng được theo cấu hình riêng. Bot từng dùng cổng bị gỡ giữ lựa chọn model và cần được cấu hình lại để tiếp tục chạy.
+
+## English
+
+- Remove the built-in 9Router preset and clear its saved connections on upgrade. The custom 9Router LM connection keeps its separate configuration. Bots that used the removed preset retain their model selection and need a new connection before they can run.
+
 Limix Bot 0.3.195
 
 ## Tiếng Việt
