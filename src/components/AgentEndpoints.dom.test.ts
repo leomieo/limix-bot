@@ -64,6 +64,19 @@ it("starts the Claude form empty, with Anthropic's URL only as a placeholder", a
   expect(fixture.posts).toHaveLength(0);
 });
 
+it("keeps a custom Codex connection named 9Router LM without offering the 9Router preset", async () => {
+  fixture.instances = [{
+    instanceId: "codex-endpoint-lm", displayName: "9Router LM", driverKind: "codex", access: "custom",
+    snapshot: { state: "available", authenticated: true },
+    models: { default: "model", options: [{ id: "model", label: "model" }] },
+    codexEndpoint: { baseUrl: "https://gateway.example/v1", model: "model", models: ["model"], tokenSaved: true },
+  }];
+  await act(async () => root.render(createElement(EnginesSettings, { simple: true, more: { id: "more", open: false, onToggle: () => {} } })));
+  expect(container.querySelector('[data-simple-engine="codex-endpoint-lm"]')?.textContent).toContain("9Router LM");
+  expect(container.querySelector("[data-nine-router]")).toBeNull();
+  expect(container.textContent?.replaceAll("9Router LM", "")).not.toContain("9Router");
+});
+
 it("edits and confirms deletion on only the chosen API row in AI settings", async () => {
   const endpoint = (instanceId: string, model: string, profile?: "xingchi"): InstanceInfo => ({
     instanceId, displayName: "Fixture connection", driverKind: "codex", access: "custom",
@@ -145,51 +158,4 @@ it("adds a custom API through Codex CLI from API settings when model discovery i
   await input("Model", "fixture-model", form);
   await click("Save");
   expect(fixture.posts.at(-1)).toEqual({ path: "/api/instances/codex-endpoint", body: { displayName: "Restricted provider", baseUrl: "https://gateway.example/v1", token: "fixture-proxy-key", model: "fixture-model" } });
-});
-
-it("adds 9Router in Your AI without touching another provider or sending before Save", async () => {
-  const original: InstanceInfo = {
-    instanceId: "openai", driverKind: "openai-compat", access: "api", displayName: "OpenAI",
-    snapshot: { state: "available", authenticated: true }, models: { default: "original", options: [] },
-  };
-  fixture.instances = [original];
-  await act(async () => root.render(createElement(EnginesSettings, { simple: true, more: { id: "more", open: false, onToggle: () => {} } })));
-  const row = container.querySelector("[data-nine-router]")!;
-  expect(row.textContent).toContain("9Router");
-  expect(row.querySelector("input")).toBeNull();
-  expect(fixture.posts).toEqual([]);
-  await click("Set up", row);
-  expect(row.textContent).toContain("https://9router.limixmedia.com/v1");
-  expect(row.querySelector("input[type=password]")).toBeTruthy();
-  expect(row.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
-  await input("9Router API key", "fixture-only-key", row);
-  await input("Optional model IDs or combo aliases", "my-combo, my-combo", row);
-  expect(fixture.posts).toEqual([]);
-  await act(async () => row.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  expect(fixture.posts).toEqual([{ path: "/api/instances/openai-compat", body: {
-    displayName: "9Router", profile: "limix-9router", url: "https://9router.limixmedia.com/v1", key: "fixture-only-key", models: ["my-combo"],
-  } }]);
-  expect(fixture.instances).toEqual([original]);
-  expect(row.querySelector("input[type=password]")).toBeNull();
-});
-
-it("manages an existing 9Router connection in the same row and hides setup in a read-only AI list", async () => {
-  const saved: InstanceInfo = {
-    instanceId: "openai-compat-existing", driverKind: "openai-compat", access: "api", displayName: "My router",
-    snapshot: { state: "available", authenticated: true }, models: { default: "", options: [] },
-    url: "https://9router.limixmedia.com/v1",
-  };
-  fixture.instances = [saved];
-  const render = () => createElement(EnginesSettings, { simple: true, more: { id: "more", open: false, onToggle: () => {} } });
-  await act(async () => root.render(render()));
-  const row = container.querySelector("[data-nine-router]")!;
-  expect(row.textContent).toContain("no models listed");
-  expect(container.querySelector('[data-simple-engine="openai-compat-existing"]')).toBeNull();
-  await click("Manage", row);
-  expect(row.textContent).toContain("My router");
-  expect(row.querySelector("input[type=password]")).toBeNull();
-  expect(fixture.posts).toEqual([]);
-  fixture.instances = [{ ...saved, readOnly: true }];
-  await act(async () => root.render(render()));
-  expect(container.querySelector("[data-nine-router]")).toBeNull();
 });

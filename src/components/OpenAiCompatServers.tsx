@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Loader2, Network, Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { keySaved } from "@/lib/product-events";
@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 import { KEY_FIELD } from "./keys/KeyRow";
 import { Select } from "./Select";
 import { CodexEndpoints } from "./ClaudeEndpoints";
-import { LIMIX_9ROUTER_PROFILE, LIMIX_9ROUTER_URL } from "../../shared/limix-9router";
 
 export function modelIds(text: string): string[] {
   return [...new Set(text.split(/[,，、\s]+/).map((id) => id.trim()).filter(Boolean))];
@@ -88,7 +87,7 @@ export function OtherOpenAiCompatServers() {
   );
 }
 
-function AddedServers({ servers, manageOnly = false }: { servers: ReturnType<typeof addedServers>; manageOnly?: boolean }) {
+function AddedServers({ servers }: { servers: ReturnType<typeof addedServers> }) {
   const { dispatch, refreshInstances } = useStore();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -130,10 +129,8 @@ function AddedServers({ servers, manageOnly = false }: { servers: ReturnType<typ
 
   return (
     <div data-api-keys-other>
-      {!manageOnly && <>
-        <div className="mb-0.5 text-[13px] leading-[18px] text-ink">{t("apiInstances.title")}</div>
-        <p className="mb-2 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
-      </>}
+      <div className="mb-0.5 text-[13px] leading-[18px] text-ink">{t("apiInstances.title")}</div>
+      <p className="mb-2 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
       {servers.length === 0 && <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.empty")}</p>}
       {servers.map((server) => (
         <div key={server.instanceId} className="mb-1.5 rounded-lg border border-hairline/60 bg-inset px-3 py-1.5">
@@ -211,7 +208,7 @@ function AddedServers({ servers, manageOnly = false }: { servers: ReturnType<typ
           )}
         </div>
       ))}
-      {!manageOnly && <div className="mt-2 flex flex-col gap-1.5">
+      <div className="mt-2 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => { setName(GEMINI_PRESET.name); setUrl(GEMINI_PRESET.url); }}
@@ -239,87 +236,10 @@ function AddedServers({ servers, manageOnly = false }: { servers: ReturnType<typ
           {busy === "add" ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}
           {busy === "add" ? t("apiInstances.adding") : t("apiInstances.add")}
         </button>
-      </div>}
+      </div>
       {error && !error.at && <div className="mt-1 text-[12px] text-danger">{error.text}</div>}
     </div>
   );
-}
-
-
-/** A branded shortcut in Your AI, backed by a separately saved compatible instance. */
-export function NineRouterRow({ canAdd }: { canAdd: boolean }) {
-  const { state, dispatch, refreshInstances } = useStore();
-  const connections = addedServers(state.instances).filter((server) => server.url === LIMIX_9ROUTER_URL && !server.readOnly && !server.managed);
-  const [open, setOpen] = useState(false);
-  const [key, setKey] = useState("");
-  const [models, setModels] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const saving = useRef(false);
-  if (!canAdd) return null;
-  const configured = connections.length > 0;
-  const hasModels = connections.some(server => server.models.options.length > 0);
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving.current || configured || !key.trim()) return;
-    const ids = modelIds(models);
-    if (!withinModelIdLimits(ids)) { setError(t("apiInstances.modelsLimit", MODEL_ID_LIMITS)); return; }
-    saving.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const { instances } = await api<{ instances?: InstanceInfo[] }>("/api/instances/openai-compat", {
-        method: "POST",
-        body: JSON.stringify({ displayName: "9Router", profile: LIMIX_9ROUTER_PROFILE, url: LIMIX_9ROUTER_URL, key: key.trim(), ...(ids.length ? { models: ids } : {}) }),
-      });
-      setKey("");
-      setModels("");
-      setOpen(false);
-      if (Array.isArray(instances)) dispatch({ type: "instances", instances });
-      else await refreshInstances({ reportErrors: true });
-    } catch {
-      // Do not display a gateway error that could echo a pasted key.
-      setError(t("settings.nineRouter.saveFailed"));
-    } finally {
-      setBusy(false);
-      saving.current = false;
-    }
-  }
-
-  return <div data-nine-router className="group">
-    <div className="flex min-h-11 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
-      <span className="flex min-w-[min(100%,15rem)] flex-1 items-center gap-3">
-        <Network size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[14px] leading-5 text-ink">9Router</span>
-          <span className="text-[13px] leading-[18px] text-ink-secondary">{t(configured
-            ? hasModels ? "settings.nineRouter.configured" : "settings.nineRouter.noModels"
-            : "onboarding.engines.needsSetup")}</span>
-        </span>
-      </span>
-      <button type="button" aria-expanded={open} disabled={busy} className="ui-button ml-auto shrink-0" onClick={() => {
-        setOpen(!open);
-        if (open) { setKey(""); setModels(""); setError(""); }
-      }}>{t(open ? "common.done" : configured ? "settings.simple.ai.manage" : "settings.simple.ai.setUp")}</button>
-    </div>
-    {open && <div className="px-4 pb-3">
-      <p className="mb-2 break-words text-[12px] text-ink-secondary">{t("settings.nineRouter.endpoint")} <code>{LIMIX_9ROUTER_URL}</code></p>
-      {configured ? <AddedServers servers={connections} manageOnly /> : <form onSubmit={save} className="flex flex-col gap-2">
-        <p className="text-[12px] text-ink-secondary">{t("settings.nineRouter.hint")}</p>
-        <input type="password" value={key} onChange={(event) => setKey(event.target.value)} required
-          maxLength={4096} autoComplete="new-password" disabled={busy} aria-label={t("settings.nineRouter.key")}
-          placeholder={t("settings.nineRouter.key")} className={INPUT} />
-        <input value={models} onChange={(event) => setModels(event.target.value)} disabled={busy} spellCheck={false}
-          aria-label={t("settings.nineRouter.models")} placeholder={t("settings.nineRouter.models")} className={cn(INPUT, "font-mono")} />
-        <p className="text-[12px] text-ink-secondary">{t("settings.nineRouter.modelsHint")}</p>
-        <button type="submit" disabled={busy || !key.trim()} className="ui-button self-start">
-          {t(busy ? "apiInstances.adding" : "apiInstances.add")}
-        </button>
-      </form>}
-      {error && <p role="alert" className="mt-1 text-[12px] text-danger">{error}</p>}
-    </div>}
-  </div>;
 }
 
 export const LM_STUDIO_PLACEHOLDER_KEY = "lm-studio";
