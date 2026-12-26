@@ -473,6 +473,20 @@ it("tells Cloud bots that their AIs run on the Cloud and are signed in from the 
 });
 
 describe("longCommandsPrompt", () => {
+  it("keeps optional PowerShell checks separate from required work on local Windows", () => {
+    for (const kind of [null, "local"] as const) {
+      const text = longCommandsPrompt(kind, "win32");
+      expect(text).toContain("Test-Path -LiteralPath $path -ErrorAction Stop");
+      expect(text).toContain("GetActiveTcpListeners().Port -contains $port");
+      expect(text).toContain("fail explicitly on absence");
+      expect(text).toContain("check $LASTEXITCODE immediately");
+      expect(longCommandsPrompt(kind, "linux")).not.toContain("GetActiveTcpListeners");
+    }
+    for (const kind of ["vm-private", "vm-shared", "box", "vps"] as const) {
+      expect(longCommandsPrompt(kind, "win32")).not.toContain("GetActiveTcpListeners");
+    }
+  });
+
   it("names Bash's limit everywhere and vm_exec's own limit only with a Local VM", () => {
     for (const kind of [null, "local", "vps", "box"] as const) {
       const text = longCommandsPrompt(kind);

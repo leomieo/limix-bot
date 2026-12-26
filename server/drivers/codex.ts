@@ -1167,7 +1167,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
                 type: "item.completed",
                 itemType: "tool",
                 itemId: item.id,
-                ok: item.status !== "failed" && item.status !== "declined",
+                ok: item.status !== "failed" && item.status !== "declined" &&
+                  !(item.type === "commandExecution" && typeof item.exitCode === "number" && item.exitCode !== 0),
                 output: toolDetailPreview(item.type === "commandExecution" ? { output: item.aggregatedOutput, exitCode: item.exitCode } : item.type === "mcpToolCall" ? item.error ?? item.result : item.type === "fileChange" ? item.changes : item.action),
               });
               if (item.type === "mcpToolCall") {

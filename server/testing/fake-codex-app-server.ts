@@ -381,7 +381,7 @@ const finishTurn = () => {
     notify("item/fileChange/patchUpdated", { itemId: "p1", changes: change(patchBytes) });
     notify("item/completed", { item: { id: "p1", type: "fileChange", status: "completed", changes: change(patchBytes) } });
   }
-  notify("item/completed", { item: { id: "i1", type: "commandExecution", status: "completed", aggregatedOutput: "README.md\nAPI_KEY=codex-output-secret", exitCode: 0 } });
+  notify("item/completed", { item: { id: "i1", type: "commandExecution", status: process.env.FAKE_CODEX_COMMAND_STATUS ?? "completed", aggregatedOutput: "README.md\nAPI_KEY=codex-output-secret", exitCode: Number(process.env.FAKE_CODEX_COMMAND_EXIT ?? 0) } });
   notify("item/completed", { item: { id: "w1", type: "webSearch", status: "completed" } });
   if (mode === "stream") {
     notify("item/agentMessage/delta", { itemId: "m1", delta: "done from " });

@@ -2067,6 +2067,25 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(types.indexOf("turn.progress")).toBeGreaterThan(types.indexOf("item.started"));
   });
 
+  it.each([
+    ["completed", 0, true],
+    ["completed", 1, false],
+    ["failed", 0, false],
+    ["declined", 0, false],
+  ] as const)("reports command status %s with exit code %i", async (status, code, ok) => {
+    process.env.FAKE_CODEX_COMMAND_STATUS = status;
+    process.env.FAKE_CODEX_COMMAND_EXIT = String(code);
+    try {
+      await create();
+      await instance.adapter.sendTurn({ threadId: "t-command-status", text: "check" });
+      await recorder.until((e) => e.type === "turn.completed");
+      expect(recorder.events.find((e) => e.itemId === "i1" && e.type === "item.completed")).toMatchObject({ ok });
+    } finally {
+      delete process.env.FAKE_CODEX_COMMAND_STATUS;
+      delete process.env.FAKE_CODEX_COMMAND_EXIT;
+    }
+  });
+
   it("streams a running command's output to the bus, and names its app-server while the turn runs", async () => {
     const gate = join(scratch, "command-done");
     Object.assign(process.env, { FAKE_CODEX_COMMAND: "/bin/zsh -lc 'pnpm test'", FAKE_CODEX_COMMAND_OUTPUT: JSON.stringify(["RUN v3\n", " ✓ a.test.ts\n"]), FAKE_CODEX_COMMAND_GATE: gate });

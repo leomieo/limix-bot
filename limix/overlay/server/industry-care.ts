@@ -7,6 +7,7 @@ import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
 import { DATA_DIR } from "./config.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { bundledPicks, limixBundledSwitch } from "./limix-skill-store.ts";
+import { withScultaMcp } from "./sculta-tools.ts";
 
 type CareBot = { id: string; toolScope?: ToolScope };
 type Servers = Record<string, McpServerSpec>;
@@ -58,6 +59,10 @@ export function withIndustryCareMcp(bot: CareBot, custom: Servers, policy: McpPo
   // The tool scope names this bundled server. An external server must never impersonate it.
   delete mounts[INDUSTRY_CARE_SERVER];
   return boxed ? mounts : { ...mounts, ...careServers(bot, policy) };
+}
+
+export function withBundledModelingAndCareMcp(bot: CareBot, custom: Servers, policy: McpPolicy, boxed: boolean, personMessage?: string): Servers {
+  return withScultaMcp(bot, withIndustryCareMcp(bot, custom, policy, boxed), policy, boxed, personMessage);
 }
 
 interface CareToolkit {

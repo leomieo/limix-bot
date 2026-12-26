@@ -1,3 +1,17 @@
+Limix Bot 0.3.198
+
+## Tiếng Việt
+
+- **PowerShell trên Windows** — Hướng dẫn bot kiểm tra cổng mạng và đường dẫn tùy chọn riêng để giảm báo lỗi khi không tìm thấy.
+- **Trạng thái lệnh** — Hiển thị thất bại khi lệnh trả mã khác 0, kể cả khi bộ chạy báo đã hoàn tất.
+- **Công cụ MCP** — Thống nhất cách nạp công cụ dựng hình 3D và chăm sóc khách hàng trong chat riêng và chat nhóm.
+
+## English
+
+- **Windows PowerShell** — Guide bots to check optional paths and TCP listeners separately to reduce false alarms when they are absent.
+- **Command status** — Report nonzero exit codes as failures even when the runner reports completion.
+- **MCP tools** — Load 3D modeling and customer care tools consistently in direct and group chats.
+
 Limix Bot 0.3.197
 
 ## Tiếng Việt
