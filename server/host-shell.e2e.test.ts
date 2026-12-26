@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -133,7 +133,9 @@ it("runs real host commands from a private local chat with approval, tool select
       }
       if (scenario === "location") {
         expect(state.status, JSON.stringify({ scenario, messages: messages.messages, result })).toBe("settled");
-        expect(shellResult(result?.content)).toMatchObject({ exitCode: 0, stdout: expect.stringContaining(dataDir) });
+        const location = shellResult(result?.content);
+        expect(location.exitCode).toBe(0);
+        expect(realpathSync.native(location.stdout.trim())).toBe(realpathSync.native(dataDir));
         expect(requests[before]?.messages.find(line => line.role === "system")?.content).toContain("Use host_shell_exec first");
       }
       if (scenario === "off") expect(requests[before]?.messages.find(line => line.role === "system")?.content).not.toContain("Use host_shell_exec first");
