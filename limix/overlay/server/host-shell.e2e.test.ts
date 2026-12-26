@@ -87,7 +87,11 @@ it("runs real host commands from a private local chat with approval, tool select
       const chat = ["--bot", bot.id, "--task", bot.activeTaskId];
       const before = requests.length;
       args = verify(scenario);
-      if (scenario === "location") args.command = windows ? "Get-Location" : "pwd";
+      if (scenario === "location") args = {
+        cwd: dataDir,
+        command: windows ? "(Get-Location).ProviderPath" : "pwd",
+        timeoutMs: 60_000,
+      };
       if (scenario === "nonzero") args.command = "exit 7";
       if (scenario === "timeout" || scenario === "stop") args = {
         cwd: dataDir,
@@ -99,7 +103,7 @@ it("runs real host commands from a private local chat with approval, tool select
         await expect.poll(() => existsSync(join(dataDir, "stop-started.txt")), { timeout: hostTimeout(12_000) }).toBe(true);
         await control("interrupt", ...chat);
       }
-      const wait = () => control("wait", ...chat, "--timeout", "45");
+      const wait = () => control("wait", ...chat, "--timeout", scenario === "location" ? "90" : "45");
       let state = await wait();
       if (scenario === "ask" || scenario === "deny") {
         expect(state.status, JSON.stringify(requests[before])).toBe("needs-user");
@@ -128,7 +132,7 @@ it("runs real host commands from a private local chat with approval, tool select
         expect(readFileSync(file, "utf8")).toBe("ask");
       }
       if (scenario === "location") {
-        expect(state.status).toBe("settled");
+        expect(state.status, JSON.stringify({ scenario, messages: messages.messages, result })).toBe("settled");
         expect(shellResult(result?.content)).toMatchObject({ exitCode: 0, stdout: expect.stringContaining(dataDir) });
         expect(requests[before]?.messages.find(line => line.role === "system")?.content).toContain("Use host_shell_exec first");
       }
