@@ -7,6 +7,21 @@ import { killCliTree, spawnCli } from "./procs.ts";
 const HOST_ENV = /^(?:APPDATA|COMMONPROGRAMFILES(?:\(X86\)|W6432)?|HOMEDRIVE|HOMEPATH|LANG|LC_\w+|LOCALAPPDATA|PATHEXT|PROCESSOR_ARCHITECTURE|PROGRAMDATA|PROGRAMFILES(?:\(X86\)|W6432)?|PUBLIC|SYSTEMDRIVE|SYSTEMROOT|TEMP|TMP|TMPDIR|USER|USERNAME|USERPROFILE|HOME|WINDIR)$/i;
 const OUTPUT_LIMIT = 20 * 1024;
 
+export const HOST_SHELL_GUIDANCE =
+  "Use host_shell_exec first for commands, scripts, builds, and host files. Keep these tasks in the background. Never open PowerShell, CMD or another terminal, or use Computer Use to type or paste shell commands. If Host Shell fails or permission is denied, report it and stop that operation without switching to a visible terminal.";
+
+const TERMINAL_APP = /^(?:cmd|command prompt|powershell(?: 7)?|windows powershell(?: 5\.1)?|pwsh|wt|windowsterminal(?:preview)?|windows terminal(?: preview)?|terminal|iterm2?|wezterm|alacritty|gnome-terminal|xfce4-terminal|konsole|xterm|kitty|bash|zsh|wsl)(?:\.(?:exe|app|lnk))?$/i;
+
+export function launchesTerminal(args: Record<string, unknown>): boolean {
+  const app = [args.name, args.bundle_id, args.app_id, args.app_name, args.path, args.app_path, args.executable];
+  const urls = [args.url, ...(Array.isArray(args.urls) ? args.urls : [])];
+  return app.some(value => {
+    if (typeof value !== "string") return false;
+    const name = value.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) ?? "";
+    return TERMINAL_APP.test(name) || /^(?:com\.apple\.Terminal|com\.googlecode\.iterm2|org\.gnome\.Terminal|org\.kde\.konsole|Microsoft\.WindowsTerminal(?:Preview)?_[\w]+!App)$/i.test(name);
+  }) || urls.some(value => typeof value === "string" && /^(?:ms-terminal|wt|powershell):/i.test(value.trim()));
+}
+
 export const HOST_SHELL_TOOL = {
   type: "function",
   function: {

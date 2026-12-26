@@ -17,7 +17,7 @@ ICONS = {
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
 CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding", "chat-retry-211", "release-199-211", "openai-local-video", "managed-update-ui", "main-bot-responsibilities")
 
-POST_LAYERS = ("release-198-199-index",)
+POST_LAYERS = ("release-198-199-index", "host-shell-routing")
 
 def apply_layer(source, edits, label):
     for edit in edits:
@@ -115,7 +115,7 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
     planned[sidebar] = remove_sidebar_gateway(source(sidebar), retired[sidebar]).encode("utf-8")
     main = "electron/main.mjs"
     planned[main] = cloud_switch(source(main)).encode("utf-8")
-    for layer in (*CORE_LAYERS, "ai-creative-stack", *POST_LAYERS, "host-shell"):
+    for layer in (*CORE_LAYERS, "ai-creative-stack", "host-shell", *POST_LAYERS):
         patches = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
         for rel, edits in patches.items():
             planned[rel] = apply_layer(source(rel), edits, f"{layer}/{rel}").encode("utf-8")

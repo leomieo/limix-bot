@@ -1,0 +1,32 @@
+{
+  "server/drivers/chat-mcp-tools.test.ts": [
+    {
+      "before": "describe(\"Chat MCP session\", () => {\n  it(\"starts no server when the owner selected no MCP tools\", async () => {\n",
+      "after": "describe(\"Chat MCP session\", () => {\n  it(\"blocks opening a host Terminal before dispatch while keeping other app launches\", async () => {\n    const f = fixture(`\n      if (message.method === \"tools/list\") {\n        reply(message, {tools:[{name:\"launch_app\",description:\"Launch an app\",inputSchema:{type:\"object\",additionalProperties:true}}]});\n        continue;\n      }\n    `);\n    const session = await mountChatTools({ localComputer: { ...f.server, scope: \"local-computer\" } }, f.controller.signal, true,\n      undefined, undefined, undefined, undefined, undefined, undefined, { cwd: f.dir, available: () => true });\n    sessions.push(session);\n    const name = \"computer_launch_app\";\n    for (const args of [{ name: \"Windows PowerShell 5.1\" }, { path: String.raw`C:\\Windows\\System32\\cmd.exe` },\n      { bundle_id: \"com.apple.Terminal\" }, { name: \"Windows Explorer\", urls: [\"ms-terminal:\"] }]) {\n      expect(() => session.validate(name, args)).toThrow(/Use host_shell_exec/);\n      await expect(session.execute(name, args, f.controller.signal)).rejects.toThrow(/Use host_shell_exec/);\n    }\n    expect(f.read().calls.filter(call => call.method === \"tools/call\")).toHaveLength(0);\n    await expect(session.execute(name, { name: \"Notepad\" }, f.controller.signal)).resolves.toMatchObject({ ok: true });\n    await session.refit(1);\n    await session.refit(128);\n    expect(() => session.validate(name, { name: \"cmd.exe\" })).toThrow(/Use host_shell_exec/);\n  });\n\n  it(\"starts no server when the owner selected no MCP tools\", async () => {\n"
+    }
+  ],
+  "server/drivers/chat-mcp-tools.ts": [
+    {
+      "before": "import { listsComputerTool } from \"../computer-tool-list.ts\";\nimport { HOST_SHELL_TOOL, runHostShell, type HostShellAccess } from \"../host-shell.ts\";\nimport { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from \"../tool-count-limit.ts\";\n",
+      "after": "import { listsComputerTool } from \"../computer-tool-list.ts\";\nimport { HOST_SHELL_TOOL, launchesTerminal, runHostShell, type HostShellAccess } from \"../host-shell.ts\";\nimport { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from \"../tool-count-limit.ts\";\n"
+    },
+    {
+      "before": "    if (!object(args) || (!(tool.searched && isDirectoryTool(tool.name)) && !tool.schema(args))) throw new Error(ARGUMENTS_MISFIT);\n  };\n",
+      "after": "    if (!object(args) || (!(tool.searched && isDirectoryTool(tool.name)) && !tool.schema(args))) throw new Error(ARGUMENTS_MISFIT);\n    if (shellListed() && tool.hostComputer && tool.name === \"launch_app\" && launchesTerminal(args)) {\n      throw new Error(\"Terminal was not opened. Use host_shell_exec to run commands in the background. Do not type or paste the command into a window.\");\n    }\n  };\n"
+    }
+  ],
+  "server/drivers/openai-chat.ts": [
+    {
+      "before": "import { RuntimeNoticeError, runtimeErrorText } from \"./runtime-notice-error.ts\";\n",
+      "after": "import { HOST_SHELL_GUIDANCE, HOST_SHELL_TOOL } from \"../host-shell.ts\";\nimport { RuntimeNoticeError, runtimeErrorText } from \"./runtime-notice-error.ts\";\n"
+    },
+    {
+      "before": "          turnEntry.ending = round === roundLimit - 1 && (!repeats || continued);\n          native(\"out\", options.nativeLog.outgoing(turn, messages, model, tools.definitions));\n          let attempt = 0;\n",
+      "after": "          turnEntry.ending = round === roundLimit - 1 && (!repeats || continued);\n          let attempt = 0;\n"
+    },
+    {
+      "before": "            try {\n              completion = await complete(messages, model, true, abort.signal, (text, streamKind) => {\n                streamed = true;\n",
+      "after": "            try {\n              let outbound = messages;\n              if (tools.definitions.includes(HOST_SHELL_TOOL)) {\n                const system = messages[0]?.role === \"system\" ? messages[0] : undefined;\n                outbound = [{ role: \"system\", content: system ? HOST_SHELL_GUIDANCE + \"\\n\\n\" + system.content : HOST_SHELL_GUIDANCE },\n                  ...messages.slice(system ? 1 : 0)];\n              }\n              native(\"out\", options.nativeLog.outgoing(turn, outbound, model, tools.definitions));\n              completion = await complete(outbound, model, true, abort.signal, (text, streamKind) => {\n                streamed = true;\n"
+    }
+  ]
+}

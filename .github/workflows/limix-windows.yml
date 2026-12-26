@@ -43,7 +43,7 @@ jobs:
       - name: Verify local MP4 routing
         run: pnpm exec vitest run server/drivers/openai-compat-video.test.ts
       - name: Verify Host Shell in an isolated local chat
-        run: pnpm exec vitest run server/host-shell.e2e.test.ts
+        run: pnpm exec vitest run server/host-shell.e2e.test.ts server/drivers/chat-mcp-tools.test.ts -t 'private local chat|blocks opening a host Terminal'
       - name: Verify native sampling and large tool responses
         run: |
           cargo test --locked --manifest-path native/process-sampler/Cargo.toml

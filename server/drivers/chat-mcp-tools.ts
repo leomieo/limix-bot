@@ -22,7 +22,7 @@ import { REMOTE_MCP_STARTUP_MS, remoteMcpSpec } from "../mcp-http.ts";
 import { compileToolSchema, schemaProblems, serverToolValidator, type ServerToolCheck } from "../mcp-schema-validator.ts";
 import { fitToolList, withoutDanglingReferences } from "../mcp-tool-schema.ts";
 import { listsComputerTool } from "../computer-tool-list.ts";
-import { HOST_SHELL_TOOL, runHostShell, type HostShellAccess } from "../host-shell.ts";
+import { HOST_SHELL_TOOL, launchesTerminal, runHostShell, type HostShellAccess } from "../host-shell.ts";
 import { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from "../tool-count-limit.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
@@ -722,6 +722,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     if (selectionExcludes(tool, args)) throw new Error("Tool selection excludes this tool");
     omitBlankDefaults(tool.builtInBrowser, tool.name, args);
     if (!object(args) || (!(tool.searched && isDirectoryTool(tool.name)) && !tool.schema(args))) throw new Error(ARGUMENTS_MISFIT);
+    if (shellListed() && tool.hostComputer && tool.name === "launch_app" && launchesTerminal(args)) {
+      throw new Error("Terminal was not opened. Use host_shell_exec to run commands in the background. Do not type or paste the command into a window.");
+    }
   };
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
     const runs = target(tool, args);

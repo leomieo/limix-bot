@@ -1,3 +1,4 @@
+import { HOST_SHELL_GUIDANCE, HOST_SHELL_TOOL } from "../host-shell.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -672,7 +673,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             deliveredAsides.push(...unread);
           }
           turnEntry.ending = round === roundLimit - 1 && (!repeats || continued);
-          native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
           let attempt = 0;
           let reconnected = false;
           let resized = false;
@@ -698,7 +698,14 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               if (visible) emit({ ...base(turn.threadId, turnId), type: "content.delta", streamKind, delta: visible });
             };
             try {
-              completion = await complete(messages, model, true, abort.signal, (text, streamKind) => {
+              let outbound = messages;
+              if (tools.definitions.includes(HOST_SHELL_TOOL)) {
+                const system = messages[0]?.role === "system" ? messages[0] : undefined;
+                outbound = [{ role: "system", content: system ? HOST_SHELL_GUIDANCE + "\n\n" + system.content : HOST_SHELL_GUIDANCE },
+                  ...messages.slice(system ? 1 : 0)];
+              }
+              native("out", options.nativeLog.outgoing(turn, outbound, model, tools.definitions));
+              completion = await complete(outbound, model, true, abort.signal, (text, streamKind) => {
                 streamed = true;
                 if (streamKind === "assistant_text") answerStreamed = true;
                 const shown = holdback && streamKind === "assistant_text" ? holdback.feed(text) : text;

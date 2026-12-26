@@ -1,3 +1,13 @@
+Limix Bot 0.3.203
+
+## Tiếng Việt
+
+- **Ưu tiên Host Shell** — Khi Host Shell khả dụng, model local được hướng dẫn chạy lệnh nền trước. Limix Bot chặn yêu cầu mở PowerShell, CMD hoặc Terminal trực tiếp qua Computer Use. Các ứng dụng khác vẫn đi qua luồng quyền hiện có.
+
+## English
+
+- **Prefer Host Shell** — When Host Shell is available, local models are instructed to run commands in the background. Limix Bot blocks direct Computer Use launches of PowerShell, Command Prompt and other terminal apps. Other apps retain their existing approval flow.
+
 Limix Bot 0.3.202
 
 ## Tiếng Việt

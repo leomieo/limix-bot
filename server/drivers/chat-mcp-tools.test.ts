@@ -111,6 +111,29 @@ afterEach(async () => {
 });
 
 describe("Chat MCP session", () => {
+  it("blocks opening a host Terminal before dispatch while keeping other app launches", async () => {
+    const f = fixture(`
+      if (message.method === "tools/list") {
+        reply(message, {tools:[{name:"launch_app",description:"Launch an app",inputSchema:{type:"object",additionalProperties:true}}]});
+        continue;
+      }
+    `);
+    const session = await mountChatTools({ localComputer: { ...f.server, scope: "local-computer" } }, f.controller.signal, true,
+      undefined, undefined, undefined, undefined, undefined, undefined, { cwd: f.dir, available: () => true });
+    sessions.push(session);
+    const name = "computer_launch_app";
+    for (const args of [{ name: "Windows PowerShell 5.1" }, { path: String.raw`C:\Windows\System32\cmd.exe` },
+      { bundle_id: "com.apple.Terminal" }, { name: "Windows Explorer", urls: ["ms-terminal:"] }]) {
+      expect(() => session.validate(name, args)).toThrow(/Use host_shell_exec/);
+      await expect(session.execute(name, args, f.controller.signal)).rejects.toThrow(/Use host_shell_exec/);
+    }
+    expect(f.read().calls.filter(call => call.method === "tools/call")).toHaveLength(0);
+    await expect(session.execute(name, { name: "Notepad" }, f.controller.signal)).resolves.toMatchObject({ ok: true });
+    await session.refit(1);
+    await session.refit(128);
+    expect(() => session.validate(name, { name: "cmd.exe" })).toThrow(/Use host_shell_exec/);
+  });
+
   it("starts no server when the owner selected no MCP tools", async () => {
     const f = fixture();
     const session = await f.mount(false, false, { allow: ["native:ask_user"] });

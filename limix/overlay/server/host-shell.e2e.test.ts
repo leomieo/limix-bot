@@ -72,7 +72,7 @@ it("runs real host commands from a private local chat with approval, tool select
       timeoutMs: 15_000,
       command: `${put("artifact.txt", name)}\n${windows ? "[Console]::WriteLine('stdout-marker'); [Console]::Error.WriteLine('stderr-marker')" : "printf 'stdout-marker\\n'; printf 'stderr-marker\\n' >&2"}`,
     });
-    const cases = ["off", "ask", "deny", "full", "nonzero", "timeout", "stop", "scope", "tools-off"] as const;
+    const cases = ["off", "ask", "deny", "full", "location", "nonzero", "timeout", "stop", "scope", "tools-off"] as const;
     for (const scenario of cases) {
       if (scenario === "ask") {
         expect((await api<typeof config>("PATCH", "/api/config", { openaiCompat: { hostShell: true } })).openaiCompat.hostShell).toBe(true);
@@ -87,6 +87,7 @@ it("runs real host commands from a private local chat with approval, tool select
       const chat = ["--bot", bot.id, "--task", bot.activeTaskId];
       const before = requests.length;
       args = verify(scenario);
+      if (scenario === "location") args.command = windows ? "Get-Location" : "pwd";
       if (scenario === "nonzero") args.command = "exit 7";
       if (scenario === "timeout" || scenario === "stop") args = {
         cwd: dataDir,
@@ -126,6 +127,12 @@ it("runs real host commands from a private local chat with approval, tool select
         expect(result?.content).toMatch(/denied/i);
         expect(readFileSync(file, "utf8")).toBe("ask");
       }
+      if (scenario === "location") {
+        expect(state.status).toBe("settled");
+        expect(shellResult(result?.content)).toMatchObject({ exitCode: 0, stdout: expect.stringContaining(dataDir) });
+        expect(requests[before]?.messages.find(line => line.role === "system")?.content).toContain("Use host_shell_exec first");
+      }
+      if (scenario === "off") expect(requests[before]?.messages.find(line => line.role === "system")?.content).not.toContain("Use host_shell_exec first");
       if (scenario === "nonzero") expect(shellResult(result?.content)).toMatchObject({ exitCode: 7 });
       if (scenario === "timeout") expect(result?.content).toMatch(/timed out/);
       if (scenario === "stop") {
