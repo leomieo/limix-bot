@@ -1,3 +1,13 @@
+Limix Bot 0.3.202
+
+## Tiếng Việt
+
+- **Host Shell** — Model local tương thích OpenAI như Qwen có thể chạy PowerShell nền trên máy Windows và nhận đầu ra cùng mã thoát ngay trong chat. Bật Host Shell trong cài đặt OpenAI-compatible. Chế độ Toàn quyền thi hành lệnh mà không hỏi từng lần.
+
+## English
+
+- **Host Shell** — Local OpenAI-compatible models can run background commands directly on the host and receive output and exit codes in chat. Enable Host Shell in the OpenAI-compatible settings. Full access runs commands without asking each time.
+
 Limix Bot 0.3.201
 
 ## Tiếng Việt

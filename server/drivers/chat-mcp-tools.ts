@@ -22,6 +22,7 @@ import { REMOTE_MCP_STARTUP_MS, remoteMcpSpec } from "../mcp-http.ts";
 import { compileToolSchema, schemaProblems, serverToolValidator, type ServerToolCheck } from "../mcp-schema-validator.ts";
 import { fitToolList, withoutDanglingReferences } from "../mcp-tool-schema.ts";
 import { listsComputerTool } from "../computer-tool-list.ts";
+import { HOST_SHELL_TOOL, runHostShell, type HostShellAccess } from "../host-shell.ts";
 import { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from "../tool-count-limit.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
@@ -474,10 +475,16 @@ export function directServers(servers: ReadonlyArray<{ name: string; tools: numb
  * A tool result over 50KB is saved whole in `resultFolder`, the bot's working folder, after `scrub` masks secrets (see savedOrBounded).
  * `toolLimit` is the most tools the provider takes in one request, ask_user included; null when it takes any number. */
 export async function mountChatTools(integrations: SendTurnInput["integrations"], signal: AbortSignal, computerUse = false, toolScope?: ToolScope, callTimeoutMs: number = DEFAULT_CALL_MS,
-  schemaProfile?: ToolSchemaProfile, resultFolder?: string, scrub: (text: string) => string = redactSecretsInText, toolLimit: number | null = CHAT_TOOL_LIMIT): Promise<ChatToolSession> {
+  schemaProfile?: ToolSchemaProfile, resultFolder?: string, scrub: (text: string) => string = redactSecretsInText, toolLimit: number | null = CHAT_TOOL_LIMIT,
+  hostShell?: HostShellAccess): Promise<ChatToolSession> {
   const parsed = parseToolScope(toolScope);
   if (!parsed.ok) throw new Error(parsed.error);
   const scope = parsed.scope;
+  const hostShellName = HOST_SHELL_TOOL.function.name;
+  const shell = hostShell && allowsTool(scope, { kind: "native", name: hostShellName }) ? hostShell : undefined;
+  const validateShell = shell && compileToolSchema(HOST_SHELL_TOOL.function.parameters);
+  const shellListed = () => definitions.some((tool) => tool === HOST_SHELL_TOOL);
+  const shellArgs = (args: Record<string, unknown>) => ({ ...args, cwd: args.cwd ?? shell?.cwd });
   const servers: Array<[string, Server]> = [];
   const observers = new Map<string, AppObserver>();
   const searchable = new Set<string>();
@@ -559,7 +566,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       }
       const description = (typeof listed.description === "string" ? listed.description : "Configured MCP tool") +
         (Object.keys(constraints).length ? " Additional argument constraints (validated before execution): " + JSON.stringify(constraints) : "");
-      const name = uniqueName(chatToolName(origin.server, tool.name), (candidate) => registered.has(candidate) || staged.some((entry) => entry.definition.function.name === candidate));
+      const name = uniqueName(chatToolName(origin.server, tool.name), (candidate) => (candidate === hostShellName && shellListed()) || registered.has(candidate) || staged.some((entry) => entry.definition.function.name === candidate));
       staged.push({ tool: { ...origin, name: tool.name, schema }, definition: { type: "function", function: { name, description, parameters } } });
     }
     if (Buffer.byteLength(JSON.stringify([...definitions, ...staged.map((entry) => entry.definition)])) > CATALOG_BYTES) throw new Error("MCP tool catalog exceeds the 1MB limit");
@@ -596,11 +603,12 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     trimmed.length = 0;
     Object.assign(budget, { limit, listed: 0, servers: [] });
     const room = limit === null ? Infinity : Math.max(0, limit - RUNTIME_TOOLS);
-    const wanted = [...offeredTools, ...configured].reduce((sum, server) => sum + server.tools.length, 0);
+    if (shell?.available() && room > 0) definitions.push(HOST_SHELL_TOOL);
+    const wanted = [...offeredTools, ...configured].reduce((sum, server) => sum + server.tools.length, definitions.length);
     const searchRoom = configured.some((server) => server.tools.length) && wanted > room ? DIRECTORY_TOOL_COUNT : 0;
     // The agents server keeps its whole list first; configured servers fit in what the built-ins leave.
     const shares = limit === null ? undefined : shareToolBudget(offeredTools.map(({ origin, tools }, index) => ({ name: String(index), tools: tools.length, agents: origin.agents }))
-      .sort((a, b) => Number(b.agents) - Number(a.agents)), room - searchRoom);
+      .sort((a, b) => Number(b.agents) - Number(a.agents)), room - definitions.length - searchRoom);
     for (const [index, { origin, tools: listed }] of offeredTools.entries()) {
       const tools = capToolList(listed, shares?.get(String(index)));
       if (tools.length < listed.length) {
@@ -697,6 +705,11 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   };
   const validate = (name: string, args: unknown) => {
     if (closed || signal.aborted) throw new ChatToolSessionError("MCP session closed");
+    if (name === hostShellName && shellListed()) {
+      if (!shell?.available()) throw new Error("Host Shell is no longer available for this turn.");
+      if (!validateShell || !validateShell(args) || !allowsTool(scope, { kind: "native", name }, args)) throw new Error(ARGUMENTS_MISFIT);
+      return;
+    }
     const listedAs = directoryNames.get(name);
     if (listedAs) {
       const call = listedAs === CALL_TOOL ? searchedCall(args) : undefined;
@@ -718,6 +731,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, ...(grant ? { grant } : {}) };
   };
   const view = (name: string, args: Record<string, unknown>): ChatToolCallView => {
+    if (name === hostShellName && shellListed()) return { title: name, input: shellArgs(args), ask: true };
     if (directoryNames.has(name)) {
       const call = directoryNames.get(name) === CALL_TOOL ? searchedCall(args) : undefined;
       return call ? viewOf(call.tool, call.args, chatToolName(call.tool.server, call.tool.name)) : { title: name, input: args, ask: false };
@@ -770,6 +784,10 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     async execute(name, args, callSignal) {
       validate(name, args);
       if (callSignal.aborted) { await close(); throw aborted(); }
+      if (name === hostShellName && shellListed()) {
+        const { command, cwd, timeoutMs } = shellArgs(args) as { command: string; cwd: string; timeoutMs?: number };
+        return runHostShell({ command, cwd, timeoutMs }, AbortSignal.any([signal, callSignal]));
+      }
       const listedAs = directoryNames.get(name);
       if (!listedAs) return run(registered.get(name)!, args, callSignal);
       if (listedAs === SEARCH_TOOL) return answer(await directory!.search(args));

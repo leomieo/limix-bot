@@ -201,6 +201,41 @@ export function VpsConnection() {
   );
 }
 
+export function LocalModelHostShell() {
+  const { state, dispatch } = useStore();
+  const enabled = state.config?.openaiCompat?.hostShell;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (enabled === undefined) return null;
+
+  const toggle = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const config: ConfigStatus = await api("/api/config", {
+        method: "PATCH",
+        body: JSON.stringify({ openaiCompat: { hostShell: !enabled } }),
+      });
+      dispatch({ type: "configStatus", config });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[13px] leading-[18px] text-ink">{t("keys.openaiCompat.hostShell")}</span>
+        <Switch checked={enabled} disabled={saving} onClick={toggle} aria-label={t("keys.openaiCompat.hostShell")} />
+      </div>
+      <p className="text-[12px] leading-4 text-ink-secondary">{t("keys.openaiCompat.hostShellHint")}</p>
+      {error && <div role="alert" className="text-[12px] leading-4 text-danger">{error}</div>}
+    </div>
+  );
+}
+
 export function OpenAiCompatUrl() {
   const { state, dispatch } = useStore();
   const saved = state.config?.openaiCompat?.url ?? "";

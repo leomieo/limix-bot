@@ -4119,6 +4119,8 @@
   "keys.openaiCompat.link": "Giới thiệu về OpenAI API",
   "keys.openaiCompat.url": "URL cơ sở tương thích với OpenAI",
   "keys.openaiCompat.urlHint": "Ví dụ https://api.groq.com/openai/v1, hoặc http://localhost:11434/v1 cho Ollama.",
+  "keys.openaiCompat.hostShell": "Host Shell cho model local",
+  "keys.openaiCompat.hostShellHint": "Cho phép model local tương thích OpenAI chạy lệnh nền bằng quyền của tài khoản bạn trên máy này. Chế độ Toàn quyền chạy lệnh mà không hỏi từng lần.",
   "keys.mistral.placeholder": "Dán khóa API Mistral",
   "keys.mistral.label": "Khóa API Mistral",
   "keys.mistral.desc": "Dành cho các mô hình do Mistral AI cung cấp trực tiếp.",

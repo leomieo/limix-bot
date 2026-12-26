@@ -1,0 +1,142 @@
+{
+  "server/config.ts": [
+    {
+      "before": "  openaiCompat: z\n    .object({ key: optionalText, url: optionalText, model: optionalText, provider: optionalText })\n    .optional(),\n",
+      "after": "  openaiCompat: z\n    .object({ key: optionalText, url: optionalText, model: optionalText, provider: optionalText, hostShell: z.boolean().optional() })\n    .optional(),\n"
+    },
+    {
+      "before": "  billing?: { currency?: string; prices?: Record<string, { inputPerMillion: number; outputPerMillion: number; cachedInputPerMillion?: number }> };\n  openaiCompat?: { key?: string; url?: string; model?: string; provider?: string };\n  composio?: { apiKey?: string; userId?: string; sessionId?: string };\n",
+      "after": "  billing?: { currency?: string; prices?: Record<string, { inputPerMillion: number; outputPerMillion: number; cachedInputPerMillion?: number }> };\n  openaiCompat?: { key?: string; url?: string; model?: string; provider?: string; hostShell?: boolean };\n  composio?: { apiKey?: string; userId?: string; sessionId?: string };\n"
+    }
+  ],
+  "server/contracts.ts": [
+    {
+      "before": "  toolResultFolder?: string;\n  /** Also load the person's own CLI MCP setup (Claude Code user scope, claude.ai connectors). */\n",
+      "after": "  toolResultFolder?: string;\n  hostShell?: import(\"./host-shell.ts\").HostShellAccess;\n  /** Also load the person's own CLI MCP setup (Claude Code user scope, claude.ai connectors). */\n"
+    },
+    {
+      "before": "    localComputerMcp?: boolean;\n    /** The driver mounts integrations.custom. */\n",
+      "after": "    localComputerMcp?: boolean;\n    hostShell?: boolean;\n    /** The driver mounts integrations.custom. */\n"
+    }
+  ],
+  "server/drivers/chat-mcp-tools.ts": [
+    {
+      "before": "import { listsComputerTool } from \"../computer-tool-list.ts\";\nimport { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from \"../tool-count-limit.ts\";\n",
+      "after": "import { listsComputerTool } from \"../computer-tool-list.ts\";\nimport { HOST_SHELL_TOOL, runHostShell, type HostShellAccess } from \"../host-shell.ts\";\nimport { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from \"../tool-count-limit.ts\";\n"
+    },
+    {
+      "before": "export async function mountChatTools(integrations: SendTurnInput[\"integrations\"], signal: AbortSignal, computerUse = false, toolScope?: ToolScope, callTimeoutMs: number = DEFAULT_CALL_MS,\n  schemaProfile?: ToolSchemaProfile, resultFolder?: string, scrub: (text: string) => string = redactSecretsInText, toolLimit: number | null = CHAT_TOOL_LIMIT): Promise<ChatToolSession> {\n  const parsed = parseToolScope(toolScope);\n",
+      "after": "export async function mountChatTools(integrations: SendTurnInput[\"integrations\"], signal: AbortSignal, computerUse = false, toolScope?: ToolScope, callTimeoutMs: number = DEFAULT_CALL_MS,\n  schemaProfile?: ToolSchemaProfile, resultFolder?: string, scrub: (text: string) => string = redactSecretsInText, toolLimit: number | null = CHAT_TOOL_LIMIT,\n  hostShell?: HostShellAccess): Promise<ChatToolSession> {\n  const parsed = parseToolScope(toolScope);\n"
+    },
+    {
+      "before": "  const scope = parsed.scope;\n  const servers: Array<[string, Server]> = [];\n",
+      "after": "  const scope = parsed.scope;\n  const hostShellName = HOST_SHELL_TOOL.function.name;\n  const shell = hostShell && allowsTool(scope, { kind: \"native\", name: hostShellName }) ? hostShell : undefined;\n  const validateShell = shell && compileToolSchema(HOST_SHELL_TOOL.function.parameters);\n  const shellListed = () => definitions.some((tool) => tool === HOST_SHELL_TOOL);\n  const shellArgs = (args: Record<string, unknown>) => ({ ...args, cwd: args.cwd ?? shell?.cwd });\n  const servers: Array<[string, Server]> = [];\n"
+    },
+    {
+      "before": "        (Object.keys(constraints).length ? \" Additional argument constraints (validated before execution): \" + JSON.stringify(constraints) : \"\");\n      const name = uniqueName(chatToolName(origin.server, tool.name), (candidate) => registered.has(candidate) || staged.some((entry) => entry.definition.function.name === candidate));\n      staged.push({ tool: { ...origin, name: tool.name, schema }, definition: { type: \"function\", function: { name, description, parameters } } });\n",
+      "after": "        (Object.keys(constraints).length ? \" Additional argument constraints (validated before execution): \" + JSON.stringify(constraints) : \"\");\n      const name = uniqueName(chatToolName(origin.server, tool.name), (candidate) => (candidate === hostShellName && shellListed()) || registered.has(candidate) || staged.some((entry) => entry.definition.function.name === candidate));\n      staged.push({ tool: { ...origin, name: tool.name, schema }, definition: { type: \"function\", function: { name, description, parameters } } });\n"
+    },
+    {
+      "before": "    const room = limit === null ? Infinity : Math.max(0, limit - RUNTIME_TOOLS);\n    const wanted = [...offeredTools, ...configured].reduce((sum, server) => sum + server.tools.length, 0);\n    const searchRoom = configured.some((server) => server.tools.length) && wanted > room ? DIRECTORY_TOOL_COUNT : 0;\n",
+      "after": "    const room = limit === null ? Infinity : Math.max(0, limit - RUNTIME_TOOLS);\n    if (shell?.available() && room > 0) definitions.push(HOST_SHELL_TOOL);\n    const wanted = [...offeredTools, ...configured].reduce((sum, server) => sum + server.tools.length, definitions.length);\n    const searchRoom = configured.some((server) => server.tools.length) && wanted > room ? DIRECTORY_TOOL_COUNT : 0;\n"
+    },
+    {
+      "before": "    const shares = limit === null ? undefined : shareToolBudget(offeredTools.map(({ origin, tools }, index) => ({ name: String(index), tools: tools.length, agents: origin.agents }))\n      .sort((a, b) => Number(b.agents) - Number(a.agents)), room - searchRoom);\n    for (const [index, { origin, tools: listed }] of offeredTools.entries()) {\n",
+      "after": "    const shares = limit === null ? undefined : shareToolBudget(offeredTools.map(({ origin, tools }, index) => ({ name: String(index), tools: tools.length, agents: origin.agents }))\n      .sort((a, b) => Number(b.agents) - Number(a.agents)), room - definitions.length - searchRoom);\n    for (const [index, { origin, tools: listed }] of offeredTools.entries()) {\n"
+    },
+    {
+      "before": "    if (closed || signal.aborted) throw new ChatToolSessionError(\"MCP session closed\");\n    const listedAs = directoryNames.get(name);\n",
+      "after": "    if (closed || signal.aborted) throw new ChatToolSessionError(\"MCP session closed\");\n    if (name === hostShellName && shellListed()) {\n      if (!shell?.available()) throw new Error(\"Host Shell is no longer available for this turn.\");\n      if (!validateShell || !validateShell(args) || !allowsTool(scope, { kind: \"native\", name }, args)) throw new Error(ARGUMENTS_MISFIT);\n      return;\n    }\n    const listedAs = directoryNames.get(name);\n"
+    },
+    {
+      "before": "  const view = (name: string, args: Record<string, unknown>): ChatToolCallView => {\n    if (directoryNames.has(name)) {\n",
+      "after": "  const view = (name: string, args: Record<string, unknown>): ChatToolCallView => {\n    if (name === hostShellName && shellListed()) return { title: name, input: shellArgs(args), ask: true };\n    if (directoryNames.has(name)) {\n"
+    },
+    {
+      "before": "      if (callSignal.aborted) { await close(); throw aborted(); }\n      const listedAs = directoryNames.get(name);\n",
+      "after": "      if (callSignal.aborted) { await close(); throw aborted(); }\n      if (name === hostShellName && shellListed()) {\n        const { command, cwd, timeoutMs } = shellArgs(args) as { command: string; cwd: string; timeoutMs?: number };\n        return runHostShell({ command, cwd, timeoutMs }, AbortSignal.any([signal, callSignal]));\n      }\n      const listedAs = directoryNames.get(name);\n"
+    }
+  ],
+  "server/drivers/openai-chat.ts": [
+    {
+      "before": "        tools = await mountChatTools(toolsOff ? undefined : turn.integrations, abort.signal, options.computerUse, scope, turn.mcpCallTimeoutMs,\n          toolSchemaProfileFor({ url: options.apiUrl, model }), turn.cwd ?? turn.toolResultFolder, safeText, chatToolLimitFor(options.apiUrl, model));\n        noteToolBudget(turn.botId, tools.budget);\n",
+      "after": "        tools = await mountChatTools(toolsOff ? undefined : turn.integrations, abort.signal, options.computerUse, scope, turn.mcpCallTimeoutMs,\n          toolSchemaProfileFor({ url: options.apiUrl, model }), turn.cwd ?? turn.toolResultFolder, safeText, chatToolLimitFor(options.apiUrl, model),\n          !toolsOff && options.localModel && !turn.guestConfined ? turn.hostShell : undefined);\n        noteToolBudget(turn.botId, tools.budget);\n"
+    },
+    {
+      "before": "      provider: options.driverKind,\n      capabilities: { ...(options.computerUse ? { computerMcp: options.tools !== false,\n        localComputerMcp: options.tools !== false,\n",
+      "after": "      provider: options.driverKind,\n      capabilities: { hostShell: options.localModel === true && options.tools !== false, ...(options.computerUse ? { computerMcp: options.tools !== false,\n        localComputerMcp: options.tools !== false,\n"
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "import { isPersistentQuestionCard, shouldSettleRequestCard } from \"../shared/ask-question.ts\";\nimport { allowsTool, canUseMcpServer, parseToolScope } from \"../shared/tool-scope.ts\";\nimport type { TeamComputersPayload } from \"../shared/team-computer.ts\";\n",
+      "after": "import { isPersistentQuestionCard, shouldSettleRequestCard } from \"../shared/ask-question.ts\";\nimport { allowsTool, canUseMcpServer, parseToolScope } from \"../shared/tool-scope.ts\";\nimport { HOST_SHELL_TOOL } from \"./host-shell.ts\";\nimport type { TeamComputersPayload } from \"../shared/team-computer.ts\";\n"
+    },
+    {
+      "before": "const DESKTOP_MANAGED = process.env.OMB_DESKTOP_PARENT === \"1\";\nconst SHARED_WORKSPACE_FULL_ACCESS = sharedWorkspaceFullAccessConfigured();\n",
+      "after": "const DESKTOP_MANAGED = process.env.OMB_DESKTOP_PARENT === \"1\";\nfunction hostShellAvailable(): boolean {\n  return !CLOUD_HOME && !HOSTED_WORKSPACE && LOOPBACK.trust === \"owner\" && !sharedMembership() && !botBox.enabled()\n    && !computerPlaceRefusal(\"thisComputer\");\n}\nconst SHARED_WORKSPACE_FULL_ACCESS = sharedWorkspaceFullAccessConfigured();\n"
+    },
+    {
+      "before": "      let wants: ComputerWant = computerSkipped ? \"off\" : handoffOwnCloud ? \"cloud\" : plan.computer;\n      const skipComputer = (error: unknown) => {\n",
+      "after": "      let wants: ComputerWant = computerSkipped ? \"off\" : handoffOwnCloud ? \"cloud\" : plan.computer;\n      const hostShellAllowed = () => cfg.openaiCompat?.hostShell === true && hostShellAvailable() && !teamComputer\n        && (wants === undefined || wants === \"local\")\n        && !proactive.fence.confines(threadId) && !outsideDrivenThread(threadId)\n        && Boolean(phones.turnOwner({ botId: bot.id, threadId, generation: dispatchClaimId }));\n      const hostShell = instance.adapter.capabilities.hostShell && personLine && requestOrigin.kind === \"user\"\n        && !guestConfined && !opts?.unattended && !opts?.app?.context && hostShellAllowed()\n        && allowsTool(toolScope, { kind: \"native\", name: HOST_SHELL_TOOL.function.name })\n        ? { cwd: cwd ?? bot.cwd ?? ensureTaskWorkspace(bot.id, threadId), available: hostShellAllowed } : undefined;\n      const skipComputer = (error: unknown) => {\n"
+    },
+    {
+      "before": "          if (await attachLocalVm(true)) computerKind = \"vm\";\n        } else if (wants === \"local\") {\n          integrations.localComputer = await mountHostComputer(resourceOwner, bot.id, mountsLocalComputer, surfaceLazyClaimRejection(\"this computer\"), () => placeSource === \"auto-pin\" && liveApprovalMode(bot, threadId, commsDepth > 0) !== \"full\", savedSteps.journals(directRequestOwners.get(threadId)));\n",
+      "after": "          if (await attachLocalVm(true)) computerKind = \"vm\";\n        } else if (wants === \"local\" && (!hostShell || desktopComputer.connection())) {\n          integrations.localComputer = await mountHostComputer(resourceOwner, bot.id, mountsLocalComputer, surfaceLazyClaimRejection(\"this computer\"), () => placeSource === \"auto-pin\" && liveApprovalMode(bot, threadId, commsDepth > 0) !== \"full\", savedSteps.journals(directRequestOwners.get(threadId)));\n"
+    },
+    {
+      "before": "        integrations,\n        ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}),\n        ...(careGuest ? { mcpFromUserConfig: false } : skillsHost.turnSettings(bot, threadId, instance, managedPolicy.restrictsMcp())),\n        cwd, workingFolders, ...(worksInWorkspace || guestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),\n        ...(careGuest ? {} : { botSettingsFile: botSettingsFile(bot) }),\n",
+      "after": "        integrations,\n        hostShell,\n        ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}),\n        ...(careGuest ? { mcpFromUserConfig: false } : skillsHost.turnSettings(bot, threadId, instance, managedPolicy.restrictsMcp())),\n        cwd, ...(worksInWorkspace || guestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),\n        ...(careGuest ? {} : { botSettingsFile: botSettingsFile(bot) }),\n"
+    },
+    {
+      "before": "    safetyFloor: { enabled: safetyFloorOn() },\n    openaiCompat: { ...keyStatus(cfg.openaiCompat?.key), url: cfg.openaiCompat?.url ?? \"\" },\n    composio: {\n",
+      "after": "    safetyFloor: { enabled: safetyFloorOn() },\n    openaiCompat: { ...keyStatus(cfg.openaiCompat?.key), url: cfg.openaiCompat?.url ?? \"\", ...(hostShellAvailable() ? { hostShell: cfg.openaiCompat?.hostShell === true } : {}) },\n    composio: {\n"
+    }
+  ],
+  "server/routes/config.ts": [
+    {
+      "before": "      const patch = parseConfigPatchForPerson(body);\n      if (patch.profile && ownProfile) {\n",
+      "after": "      const patch = parseConfigPatchForPerson(body);\n      if (patch.openaiCompat?.hostShell !== undefined && (!ownerOrAdmin(auth) || (configStatus().openaiCompat as { hostShell?: boolean } | undefined)?.hostShell === undefined)) {\n        return json(res, 403, { error: \"Host Shell settings require the owner of a private local Limix Bot server.\" });\n      }\n      if (patch.profile && ownProfile) {\n"
+    }
+  ],
+  "src/components/keys/KeyPanels.tsx": [
+    {
+      "before": "\nexport function OpenAiCompatUrl() {\n",
+      "after": "\nexport function LocalModelHostShell() {\n  const { state, dispatch } = useStore();\n  const enabled = state.config?.openaiCompat?.hostShell;\n  const [saving, setSaving] = useState(false);\n  const [error, setError] = useState<string | null>(null);\n  if (enabled === undefined) return null;\n\n  const toggle = async () => {\n    setSaving(true);\n    setError(null);\n    try {\n      const config: ConfigStatus = await api(\"/api/config\", {\n        method: \"PATCH\",\n        body: JSON.stringify({ openaiCompat: { hostShell: !enabled } }),\n      });\n      dispatch({ type: \"configStatus\", config });\n    } catch (error) {\n      setError(error instanceof Error ? error.message : String(error));\n    } finally {\n      setSaving(false);\n    }\n  };\n\n  return (\n    <div className=\"flex flex-col gap-1.5\">\n      <div className=\"flex items-center justify-between gap-3\">\n        <span className=\"text-[13px] leading-[18px] text-ink\">{t(\"keys.openaiCompat.hostShell\")}</span>\n        <Switch checked={enabled} disabled={saving} onClick={toggle} aria-label={t(\"keys.openaiCompat.hostShell\")} />\n      </div>\n      <p className=\"text-[12px] leading-4 text-ink-secondary\">{t(\"keys.openaiCompat.hostShellHint\")}</p>\n      {error && <div role=\"alert\" className=\"text-[12px] leading-4 text-danger\">{error}</div>}\n    </div>\n  );\n}\n\nexport function OpenAiCompatUrl() {\n"
+    }
+  ],
+  "src/components/keys/KeysPage.dom.test.ts": [
+    {
+      "before": "describe(\"the keys page\", () => {\n  it(\"groups the keys into plain sections, AI providers open first\", () => {\n",
+      "after": "describe(\"the keys page\", () => {\n  it(\"lets the local owner enable and disable Host Shell from the server settings\", async () => {\n    const setting = (hostShell?: boolean) => ({ openaiCompat: { url: \"http://127.0.0.1:18081/v1\", hostShell } });\n    setConfig({ ...fx.config, ...setting(false) });\n    page();\n    const toggle = () => row(\"openaiCompat\")?.querySelector<HTMLButtonElement>('button[aria-label=\"Host Shell for local models\"]');\n    expect(toggle()?.getAttribute(\"aria-checked\")).toBe(\"false\");\n    fx.api.mockResolvedValueOnce({ ...fx.config, ...setting(true) });\n    flushSync(() => toggle()!.click());\n    expect(fx.api).toHaveBeenLastCalledWith(\"/api/config\", {\n      method: \"PATCH\", body: JSON.stringify({ openaiCompat: { hostShell: true } }),\n    });\n    await vi.waitFor(() => expect(toggle()?.getAttribute(\"aria-checked\")).toBe(\"true\"));\n    fx.api.mockResolvedValueOnce({ ...fx.config, ...setting(false) });\n    flushSync(() => toggle()!.click());\n    expect(fx.api).toHaveBeenLastCalledWith(\"/api/config\", {\n      method: \"PATCH\", body: JSON.stringify({ openaiCompat: { hostShell: false } }),\n    });\n    await vi.waitFor(() => expect(toggle()?.getAttribute(\"aria-checked\")).toBe(\"false\"));\n    flushSync(() => setConfig({ ...fx.config, ...setting() }));\n    expect(toggle()).toBeNull();\n  });\n\n  it(\"groups the keys into plain sections, AI providers open first\", () => {\n"
+    }
+  ],
+  "src/components/keys/KeysPage.tsx": [
+    {
+      "before": "import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from \"./key-focus\";\nimport { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys, VpsConnection } from \"./KeyPanels\";\nimport { KEY_ROW, KeyRow, MaskedKey, RowHeading, type KeyStatus } from \"./KeyRow\";\n",
+      "after": "import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from \"./key-focus\";\nimport { AnthropicEveryClaudeBot, LocalModelHostShell, OpenAiCompatUrl, OpenCodeProviderKeys, VpsConnection } from \"./KeyPanels\";\nimport { KEY_ROW, KeyRow, MaskedKey, RowHeading, type KeyStatus } from \"./KeyRow\";\n"
+    },
+    {
+      "before": "  anthropic: () => <AnthropicEveryClaudeBot />,\n  openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /><OtherOpenAiCompatServers /></>,\n  box: () => <BoatOfferPanel />,\n",
+      "after": "  anthropic: () => <AnthropicEveryClaudeBot />,\n  openaiCompat: () => <><OpenAiCompatUrl /><LocalModelHostShell /><BuiltInReplyWait /><OtherOpenAiCompatServers /></>,\n  box: () => <BoatOfferPanel />,\n"
+    }
+  ],
+  "src/locales/en.json": [
+    {
+      "before": "  \"keys.openaiCompat.urlHint\": \"For example https://api.groq.com/openai/v1, or http://localhost:11434/v1 for Ollama.\",\n  \"keys.mistral.placeholder\": \"Paste a Mistral API key\",\n",
+      "after": "  \"keys.openaiCompat.urlHint\": \"For example https://api.groq.com/openai/v1, or http://localhost:11434/v1 for Ollama.\",\n  \"keys.openaiCompat.hostShell\": \"Host Shell for local models\",\n  \"keys.openaiCompat.hostShellHint\": \"Allow local OpenAI-compatible models to run background commands with your account's access on this computer. Full access runs commands without asking each time.\",\n  \"keys.mistral.placeholder\": \"Paste a Mistral API key\",\n"
+    }
+  ],
+  "src/locales/vi.json": [
+    {
+      "before": "  \"keys.openaiCompat.urlHint\": \"Ví dụ https://api.groq.com/openai/v1, hoặc http://localhost:11434/v1 cho Ollama.\",\n  \"keys.mistral.placeholder\": \"Dán khóa API Mistral\",\n",
+      "after": "  \"keys.openaiCompat.urlHint\": \"Ví dụ https://api.groq.com/openai/v1, hoặc http://localhost:11434/v1 cho Ollama.\",\n  \"keys.openaiCompat.hostShell\": \"Host Shell cho model local\",\n  \"keys.openaiCompat.hostShellHint\": \"Cho phép model local tương thích OpenAI chạy lệnh nền bằng quyền của tài khoản bạn trên máy này. Chế độ Toàn quyền chạy lệnh mà không hỏi từng lần.\",\n  \"keys.mistral.placeholder\": \"Dán khóa API Mistral\",\n"
+    }
+  ],
+  "src/state/config-status.ts": [
+    {
+      "before": "  openrouter?: SavedKey;\n  openaiCompat?: SavedKey & { url?: string };\n  /** what this server is entitled to; Settings shows only what works here.\n",
+      "after": "  openrouter?: SavedKey;\n  openaiCompat?: SavedKey & { url?: string; hostShell?: boolean };\n  /** what this server is entitled to; Settings shows only what works here.\n"
+    }
+  ]
+}

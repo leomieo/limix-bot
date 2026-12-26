@@ -191,6 +191,9 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       const body = await readBody(req);
       if (hostedModels && ["instances", "anthropic", "openai", "openrouter", "openaiCompat", "xai", "mistral", "cerebras", "groq", "greenference", "modelgo", "meta", "opencodeGo"].some(key => Object.hasOwn(body, key))) return json(res, 403, { error: HOSTED_PROVIDER_SETTINGS_ERROR });
       const patch = parseConfigPatchForPerson(body);
+      if (patch.openaiCompat?.hostShell !== undefined && (!ownerOrAdmin(auth) || (configStatus().openaiCompat as { hostShell?: boolean } | undefined)?.hostShell === undefined)) {
+        return json(res, 403, { error: "Host Shell settings require the owner of a private local Limix Bot server." });
+      }
       if (patch.profile && ownProfile) {
         // The address is the verified claim's; a profile names no other.
         const { email: _email, ...own } = patch.profile;

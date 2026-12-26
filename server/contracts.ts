@@ -212,6 +212,7 @@ export interface SendTurnInput {
   workingFolders?: string[];
   /** Engines with no working folder (the chat drivers): where an MCP result too big for the model is saved whole; a folder attach_file can deliver from. */
   toolResultFolder?: string;
+  hostShell?: import("./host-shell.ts").HostShellAccess;
   /** Also load the person's own CLI MCP setup (Claude Code user scope, claude.ai connectors). */
   mcpFromUserConfig?: boolean;
   /** Claude Code loads the person's own `~/.claude/skills` from this folder's `.claude/skills` (`--add-dir`). */
@@ -284,6 +285,7 @@ export interface ProviderAdapter {
     steerImages?: boolean;
     /** True only when local MCP calls can reach the human approval channel; full-auto/bypass instances must leave this false. */
     localComputerMcp?: boolean;
+    hostShell?: boolean;
     /** The driver mounts integrations.custom. */
     customMcp?: boolean;
     /** A resumeCursor turn runs in that exact native session, or fails, or starts a new one from recoveryText (session.started says

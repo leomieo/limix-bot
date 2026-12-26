@@ -4119,6 +4119,8 @@
   "keys.openaiCompat.link": "About the OpenAI API",
   "keys.openaiCompat.url": "OpenAI-compatible base URL",
   "keys.openaiCompat.urlHint": "For example https://api.groq.com/openai/v1, or http://localhost:11434/v1 for Ollama.",
+  "keys.openaiCompat.hostShell": "Host Shell for local models",
+  "keys.openaiCompat.hostShellHint": "Allow local OpenAI-compatible models to run background commands with your account's access on this computer. Full access runs commands without asking each time.",
   "keys.mistral.placeholder": "Paste a Mistral API key",
   "keys.mistral.label": "Mistral API key",
   "keys.mistral.desc": "For models served directly by Mistral AI.",

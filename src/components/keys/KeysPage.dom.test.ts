@@ -86,6 +86,28 @@ afterEach(() => {
 });
 
 describe("the keys page", () => {
+  it("lets the local owner enable and disable Host Shell from the server settings", async () => {
+    const setting = (hostShell?: boolean) => ({ openaiCompat: { url: "http://127.0.0.1:18081/v1", hostShell } });
+    setConfig({ ...fx.config, ...setting(false) });
+    page();
+    const toggle = () => row("openaiCompat")?.querySelector<HTMLButtonElement>('button[aria-label="Host Shell for local models"]');
+    expect(toggle()?.getAttribute("aria-checked")).toBe("false");
+    fx.api.mockResolvedValueOnce({ ...fx.config, ...setting(true) });
+    flushSync(() => toggle()!.click());
+    expect(fx.api).toHaveBeenLastCalledWith("/api/config", {
+      method: "PATCH", body: JSON.stringify({ openaiCompat: { hostShell: true } }),
+    });
+    await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
+    fx.api.mockResolvedValueOnce({ ...fx.config, ...setting(false) });
+    flushSync(() => toggle()!.click());
+    expect(fx.api).toHaveBeenLastCalledWith("/api/config", {
+      method: "PATCH", body: JSON.stringify({ openaiCompat: { hostShell: false } }),
+    });
+    await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
+    flushSync(() => setConfig({ ...fx.config, ...setting() }));
+    expect(toggle()).toBeNull();
+  });
+
   it("groups the keys into plain sections, AI providers open first", () => {
     page();
     expect([...host.querySelectorAll<HTMLElement>("[data-keys-section]")].map((element) => element.dataset.keysSection))
