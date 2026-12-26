@@ -158,6 +158,8 @@ function sameOperation(a: ChatToolCall, b: ChatToolCall): boolean {
 }
 
 const MAX_CHAT_ROUNDS = 64;
+const CONTINUATION_ROUNDS = 12;
+const CONTINUE_REMAINING = "Limix Bot resumed this turn with all prior tool results. Use those results as evidence. Do not repeat completed actions or failed inputs. Work only on unfinished steps with a different approach. If nothing remains or you are blocked, give a final answer with verified results and any blocker.";
 const MAX_TURN_TOOL_CALLS = 200;
 const MAX_ANNOUNCEMENT_NUDGES = 3;
 const stoppedAfter = (count: string) =>
@@ -649,7 +651,18 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         if (questionAllowed && !tools.definitions.some((definition) => definition.function.name === ASK_USER_TOOL)) {
           tools.definitions.push(ASK_USER_TOOL_DEFINITION);
         }
-        for (let round = 0; round < MAX_CHAT_ROUNDS; round++) {
+        let roundLimit = MAX_CHAT_ROUNDS;
+        let continued = false;
+        let repeatedRounds = 0;
+        const continueRemaining = () => {
+          continued = true;
+          repeats?.resume();
+          repeatedRounds = 0;
+          messages.push({ role: "user", content: CONTINUE_REMAINING });
+          emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: "Limix Bot giữ kết quả đã có và tiếp tục phần việc còn lại." });
+        };
+        for (let round = 0; round < roundLimit; round++) {
+          if (repeats && !continued && round === MAX_CHAT_ROUNDS) continueRemaining();
           abort.signal.throwIfAborted();
             // Between rounds, never inside a tool batch.
           unread = turnEntry.asides.splice(0);
@@ -657,7 +670,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             messages.push({ role: "user", content: unread.join("\n\n") });
             deliveredAsides.push(...unread);
           }
-          turnEntry.ending = round === MAX_CHAT_ROUNDS - 1;
+          turnEntry.ending = round === roundLimit - 1 && (!repeats || continued);
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
           let attempt = 0;
           let reconnected = false;
@@ -846,9 +859,20 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           // failed step still shows as failed; a failure in the last calls before the answer, or a person's no, still ends it.
           if (!denials.length) { toolFailed = false; failedCalls.length = 0; }
           const screenshotParts: ChatContentPart[] = [];
+          let reused = 0;
           for (const call of completion.toolCalls) {
             abort.signal.throwIfAborted();
+            const previousResult = repeats?.completedResult(call.function.name, call.function.arguments);
+            if (previousResult !== undefined) {
+              reused++;
+              messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({
+                ok: true, reused: true, result: previousResult,
+                note: "This exact action already succeeded. No input was sent again. Continue only the remaining work.",
+              }) });
+              continue;
+            }
             let result: ChatToolResult;
+            let repeatImages: ChatToolResult["images"];
             let started = false;
             let fatal: Error | undefined, title = call.function.name, skipRepeatCount = false;
             try {
@@ -897,6 +921,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 started = true;
                 if (allowed) {
                   result = await tools.execute(call.function.name, args as Record<string, unknown>, abort.signal);
+                  repeatImages = result.images;
                   if (result.images?.length && !seesImages(turn)) {
                     const { images: _dropped, ...rest } = result;
                     result = { ...rest, text: `${rest.text}\n${TEXT_ONLY_SCREENSHOT_NOTE}` };
@@ -921,8 +946,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 : safeText(asError(error).message).slice(0, 2_000) };
             }
             if (!started) emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id, title: call.function.name });
-            const repeatNote = skipRepeatCount ? undefined : repeats?.noteAfter(call.function.name, call.function.arguments, result);
+            const repeatNote = skipRepeatCount ? undefined : repeats?.noteAfter(call.function.name, call.function.arguments, { ...result, images: repeatImages ?? result.images });
             const text = safeText(result.text);
+            if (result.ok && !fatal) repeats?.rememberCompletion(call.function.name, call.function.arguments, text);
             const output = preview({ ok: result.ok, result: text });
             emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "tool", itemId: call.id, ok: result.ok, output });
             if (!result.ok) { toolFailed = true; failedCalls.push(title); }
@@ -930,11 +956,21 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             screenshotParts.push(...chatToolImages(call.id, result.images));
             abort.signal.throwIfAborted();
             if (fatal) throw fatal;
-            if (repeats?.stopped) { stopReason = "incomplete_action"; throw new ChatProtocolError(repeats.stopped); }
           }
           if (screenshotParts.length) messages.push({ role: "user", content: screenshotParts });
+          repeatedRounds = reused === completion.toolCalls.length ? repeatedRounds + 1 : 0;
+          if (repeats && (repeats.stopped || repeatedRounds >= 2)) {
+            if (continued) {
+              stopReason = "incomplete_action";
+              throw new ChatProtocolError(repeats.stopped ?? "The model kept requesting completed actions. Check the results already available and continue only the unfinished work.");
+            }
+            continueRemaining();
+            roundLimit = round + 1 + CONTINUATION_ROUNDS;
+          } else if (repeats && !continued && round === MAX_CHAT_ROUNDS - 1) {
+            roundLimit += CONTINUATION_ROUNDS;
+          }
         }
-        if (!ok) throw new ChatProtocolError(stoppedAfter(`${MAX_CHAT_ROUNDS} steps`));
+        if (!ok) throw new ChatProtocolError(stoppedAfter(`${roundLimit} steps`));
       } catch (value) {
         stopReason = abort.signal.aborted ? "interrupted" : stopReason ?? "error";
         failure = safeText(asError(value).message).slice(0, 2_000);

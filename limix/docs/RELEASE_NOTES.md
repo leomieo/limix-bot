@@ -1,3 +1,15 @@
+Limix Bot 0.3.200
+
+## Tiếng Việt
+
+- **Tiếp tục tác vụ dài** — Bot dùng model cục bộ có thể tiếp tục phần việc còn lại sau bước 64 trong cùng lượt chat và giữ các kết quả công cụ.
+- **Hạn chế thao tác lặp** — Bot nhận biết ảnh cửa sổ giống nhau và dùng lại kết quả của yêu cầu nhập văn bản, đặt giá trị hoặc hỏi người dùng đã hoàn tất khi yêu cầu trùng khớp.
+
+## English
+
+- **Continue long tasks** — Bots using local models can continue unfinished work in the same turn after step 64 and retain tool results.
+- **Reduce repeated actions** — Bots detect identical window screenshots and reuse completed text entry, value setting, or user question results when the request matches.
+
 Limix Bot 0.3.199
 
 ## Tiếng Việt

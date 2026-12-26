@@ -1331,13 +1331,43 @@ describe("structured tool execution boundaries", () => {
     for (const update of updates) expect(handoff).toContain(update);
     expect(handoff.indexOf(updates[0]!)).toBeLessThan(handoff.indexOf(updates[1]!));
     expect(JSON.stringify(f.requests[1]!.messages)).toContain(updates.join("\\n\\n"));
-    expect(f.requests).toHaveLength(callsPerReply === 1 ? 64 : 9);
-    expect(f.effects()).toHaveLength(callsPerReply === 1 ? 64 : 200);
+    expect(f.requests).toHaveLength(callsPerReply === 1 ? 76 : 9);
+    expect(f.effects()).toHaveLength(callsPerReply === 1 ? 76 : 200);
+  });
+
+  it("continues a local model past round 64 with the existing results", async () => {
+    const f = await fixture((_body, response, round) => {
+      if (round <= 65) sse(response, [chunk({ tool_calls: [toolCall("audit_write", `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")]);
+      else answer(response, "All receipts are ready.");
+    });
+    await f.start({ approvalMode: "full" });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests).toHaveLength(66);
+    expect(f.effects()).toHaveLength(65);
+    expect(JSON.stringify(f.requests[64]!.messages)).toContain("all prior tool results");
+  });
+
+  it("reuses an answered question through a local model loop and completes the remaining tool call", async () => {
+    const question = JSON.stringify({ questions: [{ question: "Which value?", options: [{ label: "A" }, { label: "B" }] }] });
+    const f = await fixture((_body, response, round) => {
+      if (round <= 3) sse(response, [chunk({ tool_calls: [toolCall("ask_user", question, `ask_${round}`)] }, "tool_calls")]);
+      else if (round === 4) sse(response, [chunk({ tool_calls: [toolCall("audit_write", '{"name":"receipt","value":"B"}', "remaining")] }, "tool_calls")]);
+      else answer(response, "Saved the receipt.");
+    });
+    await f.start({ approvalMode: "full" });
+    const prompt = await f.recorder.until(e => e.type === "request.opened");
+    if (prompt.type !== "request.opened") throw new Error("Missing question");
+    await f.instance.adapter.respondToRequest(f.threadId, prompt.requestId!, { behavior: "answer", message: "B" });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.recorder.events.filter(e => e.type === "request.opened")).toHaveLength(1);
+    expect(f.effects()).toHaveLength(1);
+    expect(JSON.stringify(f.requests[3]!.messages)).toContain("all prior tool results");
+    expect(JSON.stringify(f.requests[3]!.messages)).toContain("No input was sent again");
   });
 
   it("answers in the last allowed step and leaves a message steered during it for the next turn", async () => {
     const last = deferred<ServerResponse>();
-    const f = await fixture((_body, response, round) => round < 64
+    const f = await fixture((_body, response, round) => round < 76
       ? sse(response, [chunk({ tool_calls: [toolCall("audit_write", `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")])
       : last.resolve(response));
     await f.start({ approvalMode: "full" });
@@ -1345,19 +1375,19 @@ describe("structured tool execution boundaries", () => {
     await expect(f.instance.adapter.steer!(f.threadId, "One more thing.")).resolves.toBe("refused");
     answer(response);
     expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests).toHaveLength(64);
+    expect(f.requests).toHaveLength(76);
   });
 
   it.each([
     ["a failed tool call", "audit_fail", "The operation is complete.", "tool_error"],
     ["an announced action", "audit_write", "I'll write the next receipt.", "incomplete_action"],
   ])("ends on %s in the last allowed step without asking for another step", async (_, lastTool, text, stopReason) => {
-    const f = await fixture((_body, response, round) => round < 64
-      ? sse(response, [chunk({ tool_calls: [toolCall(round === 63 ? lastTool : "audit_write", `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")])
+    const f = await fixture((_body, response, round) => round < 76
+      ? sse(response, [chunk({ tool_calls: [toolCall(round === 75 ? lastTool : "audit_write", `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")])
       : answer(response, text));
     await f.start({ approvalMode: "full", toolErrorCorrectiveRounds: 1 });
     expect(await f.completed()).toMatchObject({ ok: false, stopReason });
-    expect(f.requests).toHaveLength(64);
+    expect(f.requests).toHaveLength(76);
   });
 
   it("stops at 200 tool calls in one turn without running the batch that crosses it", async () => {

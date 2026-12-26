@@ -4,6 +4,16 @@ import { ChatRepeatGuard } from "./chat-repeat-guard.ts";
 const failed = { ok: false, text: "ENOENT" };
 
 describe("ChatRepeatGuard", () => {
+  it("reuses completed window text input while keeping reads and key presses live", () => {
+    const guard = new ChatRepeatGuard();
+    guard.rememberCompletion("computer_type_text", '{"window_id":1,"text":"hello"}', "sent");
+    expect(guard.completedResult("computer_type_text", '{"text":"hello","window_id":1}')).toBe("sent");
+    expect(guard.completedResult("computer_type_text", '{"text":"hello","window_id":2}')).toBeUndefined();
+    for (const name of ["computer_get_window_state", "computer_press_key"]) {
+      guard.rememberCompletion(name, "{}", "ok");
+      expect(guard.completedResult(name, "{}")).toBeUndefined();
+    }
+  });
   it("refuses a call after three identical failures, then stops at the second refusal", () => {
     const guard = new ChatRepeatGuard();
     expect(guard.noteAfter("read", "{}", failed)).toBeUndefined();
@@ -55,10 +65,19 @@ describe("ChatRepeatGuard", () => {
     expect(guard.stopped).toContain("status");
   });
 
-  it("never counts a screenshot as the same answer", () => {
+  it("does not compare screenshots without image data", () => {
     const guard = new ChatRepeatGuard();
     for (let i = 0; i < 20; i++) expect(guard.noteAfter("shot", "{}", { ok: true, text: "ok", images: [{}] })).toBeUndefined();
     expect(guard.stopped).toBeNull();
+  });
+
+  it("distinguishes a changing screenshot from a repeated screenshot", () => {
+    const guard = new ChatRepeatGuard();
+    const shot = (url: string) => ({ ok: true, text: "window state", images: [{ image_url: { url } }] });
+    for (let i = 0; i < 10; i++) guard.noteAfter("computer_get_window_state", "{}", shot(String(i)));
+    expect(guard.stopped).toBeNull();
+    for (let i = 0; i < 10; i++) guard.noteAfter("computer_get_window_state", "{}", shot("same"));
+    expect(guard.stopped).toContain("computer_get_window_state");
   });
 
   it("a changed answer starts over", () => {

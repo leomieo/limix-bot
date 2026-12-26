@@ -30,8 +30,24 @@ const digest = (text: string) => createHash("sha256").update(text).digest("base6
 
 export class ChatRepeatGuard {
   private readonly seen = new Map<string, Seen>();
+  private readonly completed = new Map<string, string>();
   private refusals = 0;
   private stuck: string | null = null;
+
+  completedResult(name: string, args: string): string | undefined {
+    return this.completed.get(callKey(name, args));
+  }
+
+  rememberCompletion(name: string, args: string, text: string): void {
+    if (name === "ask_user" || /^computer_(?:type_text|set_value)$/.test(name)) {
+      this.completed.set(callKey(name, args), text);
+    }
+  }
+
+  resume(): void {
+    this.stuck = null;
+    this.refusals = 0;
+  }
 
   /** Why this call must not run again, or null. Asked before it runs. */
   refuses(name: string, args: string): string | null {
@@ -43,15 +59,17 @@ export class ChatRepeatGuard {
     return `[Limix Bot: this exact call was not run. It already failed ${seen.streak} times the same way. Use different inputs, try another approach, or say what is blocking.]`;
   }
 
-  /** A result the model has seen before, with a note to add to it. A screenshot is never the same answer: its text says
-   * little, and the picture is what changed. */
-  noteAfter(name: string, args: string, result: { ok: boolean; text: string; images?: readonly unknown[] }): string | undefined {
+  noteAfter(name: string, args: string, result: { ok: boolean; text: string; images?: readonly { image_url?: { url: string } }[] }): string | undefined {
     const key = callKey(name, args);
-    if (result.images?.length) {
+    const images = result.images?.flatMap(image => {
+      const url = image.image_url?.url;
+      return url ? [digest(url)] : [];
+    }) ?? [];
+    if (images.length !== (result.images?.length ?? 0)) {
       this.seen.delete(key);
       return undefined;
     }
-    const answer = digest(result.text);
+    const answer = digest(JSON.stringify([result.text, ...images]));
     const before = this.seen.get(key);
     const streak = before && before.ok === result.ok && before.answer === answer ? before.streak + 1 : 1;
     this.seen.set(key, { ok: result.ok, answer, streak });
