@@ -17,6 +17,7 @@ ICONS = {
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
 CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding", "chat-retry-211", "release-199-211", "openai-local-video", "managed-update-ui", "main-bot-responsibilities")
 
+POST_LAYERS = ("release-198-199-index",)
 
 def apply_layer(source, edits, label):
     for edit in edits:
@@ -64,6 +65,20 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         contents = planned[rel] if rel in planned else reverted[rel] if rel in reverted else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
 
+    # Releases 0.3.198/0.3.199 changed the already-composed server index.
+    # Reverse those exact edits before reconstructing older layers; replay
+    # them after the complete composition. Fail on unknown drift.
+    for layer in reversed(POST_LAYERS):
+        patches = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
+        for rel, edits in patches.items():
+            current = source(rel)
+            for edit in reversed(edits):
+                if current.count(edit["after"]) == 1:
+                    current = current.replace(edit["after"], edit["before"], 1)
+                elif current.count(edit["before"]) != 1:
+                    raise RuntimeError(f"rebrand: patch drift reversing {layer}/{rel}")
+            (planned if rel in planned else reverted)[rel] = current.encode("utf-8")
+
     # Restore the preceding layers before replaying features which patch already branded source.
     for layer in ("managed-update-ui",):
         dependent = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
@@ -100,7 +115,7 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
     planned[sidebar] = remove_sidebar_gateway(source(sidebar), retired[sidebar]).encode("utf-8")
     main = "electron/main.mjs"
     planned[main] = cloud_switch(source(main)).encode("utf-8")
-    for layer in (*CORE_LAYERS, "ai-creative-stack"):
+    for layer in (*CORE_LAYERS, "ai-creative-stack", *POST_LAYERS):
         patches = json.loads((root / f"limix/patches/{layer}.json").read_text(encoding="utf-8"))
         for rel, edits in patches.items():
             planned[rel] = apply_layer(source(rel), edits, f"{layer}/{rel}").encode("utf-8")

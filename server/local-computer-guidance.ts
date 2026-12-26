@@ -43,7 +43,7 @@ function refusesUnboundClient(result: JsonObject): boolean {
 
 /** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */
 export function localComputerResultLine(line: string): string {
-  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable")) return line;
+  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable") && !line.includes("foreground activation failed")) return line;
   let frame: unknown;
   try {
     frame = JSON.parse(line);

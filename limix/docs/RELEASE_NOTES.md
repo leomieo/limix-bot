@@ -1,3 +1,15 @@
+Limix Bot 0.3.201
+
+## Tiếng Việt
+
+- **Chống thao tác lặp** — Không chạy lại công cụ đã chạm giới hạn lặp khi bot tiếp tục tác vụ.
+- **Điều khiển máy tính** — Ghi nhận lỗi kích hoạt cửa sổ ngay cả khi công cụ không trả mã lỗi bổ sung, giúp bot không tiếp tục nhập phím sai.
+
+## English
+
+- **Repeat protection** — A tool that has reached its repeat limit is not dispatched again during turn continuation.
+- **Computer control** — Report window activation failures even when the driver omits the supplemental error code, discouraging repeated input.
+
 Limix Bot 0.3.200
 
 ## Tiếng Việt

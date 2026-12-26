@@ -26,6 +26,7 @@ describe("localComputerResultLine", () => {
     "Background delivery is not available for target window class 'CASCADIA_HOSTING_WINDOW_CLASS' on this event kind (text_input).",
     "foreground_unavailable: Windows did not confirm exact target HWND",
     'bring_to_front: exact target hwnd 0x1 was raised, but foreground activation failed.\n{"code":"foreground_unavailable"}',
+    "bring_to_front: exact target hwnd 0x1 was raised, but foreground activation failed.",
   ])("preserves the refusal and warns against replaying input: %s", text => {
     const content = [{ type: "text", text }];
     const frame = (isError: boolean) => JSON.stringify({ id: 1, result: { isError, content } });

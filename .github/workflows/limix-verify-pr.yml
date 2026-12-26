@@ -59,6 +59,11 @@ jobs:
           server/limix-responsibility-ledger.test.ts server/limix-responsibility.e2e.test.ts
           server/runtime-coordinator.test.ts server/routines.test.ts server/bot-pause.e2e.test.ts
           server/composio-redirect.test.ts server/composio-auth-configs.test.ts
+      - name: Verify local-model repeat protection and window input failure handling
+        run: >-
+          pnpm exec vitest run
+          server/drivers/chat-repeat-guard.test.ts server/drivers/openai-chat-local-model.test.ts
+          server/local-computer-guidance.test.ts server/drivers/openai-chat-safety-floor.test.ts
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify managed Cloud backup, rollback, and progress
