@@ -187,8 +187,8 @@
   ],
   "src/components/PluginLibrary.tsx": [
     {
-      "before": "import { Plus, RefreshCw, Search } from \"lucide-react\";\nimport { useEffect, useRef, useState } from \"react\";\n",
-      "after": "import { lazy, Suspense } from \"react\";\nimport { Plus, RefreshCw, Search } from \"lucide-react\";\nimport { useEffect, useRef, useState } from \"react\";\n"
+      "before": "import { FileUp, Plus, RefreshCw, Search } from \"lucide-react\";\nimport { useEffect, useRef, useState } from \"react\";\n",
+      "after": "import { lazy, Suspense } from \"react\";\nimport { FileUp, Plus, RefreshCw, Search } from \"lucide-react\";\nimport { useEffect, useRef, useState } from \"react\";\n"
     },
     {
       "before": "const errorMessages: Record<string, string> = {\n  \"forbidden: this session lacks the admin scope\": \"Chỉ quản trị viên mới có thể quản lý kho plugin.\",\n  \"Could not sync the plugin catalog\": \"Chưa đồng bộ được kho plugin. Hãy kiểm tra kết nối và thử lại.\",\n  \"Plugin download or integrity check failed\": \"Tải gói hoặc kiểm tra tính toàn vẹn thất bại. Hãy đồng bộ kho rồi thử lại.\",\n",

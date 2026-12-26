@@ -100,6 +100,7 @@ export function authConfigRefusal(id: string): string | undefined {
 async function getProjectSession(apiKey: string, sessionId: string): Promise<SessionResponse | null> {
   const res = await fetch(`${apiBase()}/tool_router/session/${encodeURIComponent(sessionId)}`, {
     headers: projectHeaders(apiKey),
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   if (res.status === 404) return null;
@@ -137,6 +138,7 @@ async function createProjectSession(apiKey: string, userId: string, authConfigs:
       method: "POST",
       headers: projectHeaders(apiKey, true),
       body: JSON.stringify(sessionRequest),
+      redirect: "error",
       signal: AbortSignal.timeout(30_000),
     });
   };
@@ -245,6 +247,7 @@ async function nameAuthConfigsInPlace(apiKey: string, session: SessionResponse, 
     method: "PATCH",
     headers: projectHeaders(apiKey, true),
     body: JSON.stringify({ auth_configs: configs }),
+    redirect: "error",
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {

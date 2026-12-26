@@ -26,6 +26,7 @@ describe("personal responsibility ledger", () => {
     const row = restarted.list("main")[0]!;
     expect(row.steps.map(s => !!s.evidence)).toEqual([true, false, false]);
     expect(responsibilityContext([row])).toContain('"verification":"pending"');
+    expect(responsibilityContext([row])).toContain('check the durable job or artifact after a restart');
     const stale = () => restarted.update("main", ID, { revision: 1, action: "verify", stepId: "2", note: "Unrelated stale event" }, allowed);
     expect(stale).toThrow("changed");
     expect(restarted.update("main", ID, { revision: row.revision, action: "verify", stepId: "2", note: "Synthetic valid account obtained session" }, allowed).status).toBe("active");

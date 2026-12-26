@@ -81,6 +81,7 @@ export interface Routine extends RoutineTroubleCode {
   resultsThreadId?: string;
   installedPackage?: RoutinePackageStamp;
   nextRunAt: number | null;
+  heldOnceAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -360,7 +361,10 @@ export class RoutineManager {
       }
     }
     const cut: RoutineRun[] = [];
+    const parked = this.runs.filter(run => run.status === "waiting" && run.target === "room-goal" && (run.goalStatus === "needs-input" || run.goalStatus === "paused"));
+    for (const run of parked) if (run.waitingSince === undefined) this.wait(run, run.attention);
     for (const run of this.runs.filter((candidate) => candidate.status === "running" || candidate.status === "waiting")) {
+      if (parked.includes(run)) continue;
       settleAsk(run, undefined, this.now());
       if (run.threadId && run.target === "bot" && this.options.hasPendingDelegations?.(run.threadId) === true) {
         this.wait(run, ROUTINE_HANDOFF_WAIT);
@@ -372,7 +376,7 @@ export class RoutineManager {
       }
       cut.push(cloneRun(run));
     }
-    if (cut.length > 0) this.saveLater();
+    if (cut.length > 0 || parked.length > 0) this.saveLater();
     for (const run of cut) {
       if (run.threadId) this.options.onRunCut?.(run);
       this.notifyRunChanged(run);
@@ -427,7 +431,7 @@ export class RoutineManager {
     return true;
   }
 
-  wakeHold(horizonMs = WAKE_HORIZON_MS) { return wakeHoldOf(this.routines, this.runs, this.now(), horizonMs); }
+  wakeHold(horizonMs = WAKE_HORIZON_MS) { return wakeHoldOf(this.routines.filter(routine => !this.oneTimeHeld(routine)), this.runs, this.now(), horizonMs); }
   /** A Cloud home's sleep check (server/routine-due.ts). */
   hasActiveRuns(): boolean { return activeRunsOf(this.runs, this.now()); }
   nextDueAt(): number | null { return nextDueOf(this.routines.filter((routine) => routine.target === "room-goal" || !this.options.pausedText?.(routine.botId)), this.runs, this.now()); }
@@ -621,6 +625,7 @@ export class RoutineManager {
         updatedAt: Math.max(now, routine.updatedAt + 1),
       });
       if (patch.enabled !== undefined) delete routine.heldFor;
+      if (scheduleChanged || enabledChanged || !clean.enabled || patch.target !== undefined || patch.botId !== undefined || patch.checks !== undefined) delete routine.heldOnceAt;
       for (const key of ["continuity", "modelSelection", "overlap", "runOnStartup", "access", "deliver"] as const) if (!clean[key]) delete routine[key];
       if (!clean.checks) for (const key of ["checks", "checkedAt", "checkTrouble", "checkTroubleCode", "wakeAt"] as const) delete routine[key];
       if (Object.hasOwn(patch, "timeoutMinutes") && patch.timeoutMinutes == null) {
@@ -941,6 +946,12 @@ export class RoutineManager {
     return { ...schedule, at: limitResetOccurrence(this.options.limitResetAt?.(schedule.engine) ?? null, last) };
   }
 
+  private oneTimeHeld(routine: Routine): boolean {
+    return routine.target === "bot" && routine.schedule.type === "once" && !routine.checks && this.options.held?.(routine.botId) === true;
+  }
+
+  holdChanged(): void { this.timer?.poke(); }
+
   get isTicking(): boolean { return this.ticking; }
   private tickInBackground(): void { this.tick().catch((error) => console.error("routines: a scheduler pass failed", error)); }
 
@@ -948,7 +959,7 @@ export class RoutineManager {
     if (this.closing || this.timer) return;
     if (!this.startupRunsQueued) this.startupRunsQueued = this.queueStartupRuns();
     this.timer = startDueTimer({ run: () => this.tick(), now: this.now, onError: (error) => console.error("routines: a scheduler pass failed", error),
-      next: () => schedulerDueOf(this.routines, this.runs, this.now(), this.bootedAt + CHECK_BOOT_HOLD_MS, (routine) => this.targetState(routine) === "missing") });
+      next: () => schedulerDueOf(this.routines, this.runs, this.now(), this.bootedAt + CHECK_BOOT_HOLD_MS, (routine) => this.targetState(routine) === "missing" || (this.oneTimeHeld(routine) && routine.heldOnceAt === routine.nextRunAt)) });
   }
 
   stop() {
@@ -1009,7 +1020,7 @@ export class RoutineManager {
           activeMs(run, now) < run.timeoutMinutes * 60_000) continue;
         await this.stopRun(run, `Stopped after reaching the ${run.timeoutMinutes}-minute run limit`, "limit-reached");
       }
-      const isDue = (routine: Routine) => !this.closing && routine.enabled && this.targetState(routine) !== "missing" && (!routine.checks
+      const isDue = (routine: Routine) => !this.closing && routine.enabled && !(this.oneTimeHeld(routine) && routine.heldOnceAt === routine.nextRunAt) && this.targetState(routine) !== "missing" && (!routine.checks
         ? routine.nextRunAt != null && routine.nextRunAt <= now
         : now >= this.bootedAt + CHECK_BOOT_HOLD_MS && [routine.nextRunAt, routine.wakeAt].some((at) => at != null && at <= now));
       // An unanswered wait gives way to its routine's next occurrence, which would otherwise be skipped behind it.
@@ -1033,6 +1044,7 @@ export class RoutineManager {
               continue;
             }
             const pendingAt = routine.nextRunAt!;
+            if (this.oneTimeHeld(routine)) { routine.heldOnceAt = pendingAt; continue; }
             const late = now - pendingAt;
             const scheduledFor = routine.schedule.type === "interval" && late <= CATCH_UP_MS
               ? latestIntervalOccurrence(routine.schedule, now) ?? pendingAt
@@ -1045,7 +1057,7 @@ export class RoutineManager {
             if (!overlapping || (routine.overlap === "queue" && !scheduledQueued)) {
               const run = this.newRun(routine, scheduledFor, false, allocations);
               // A reset is a state, not a moment: it still holds however late the computer wakes.
-              if (late > CATCH_UP_MS && routine.schedule.type !== "limit_reset") {
+              if (late > CATCH_UP_MS && routine.schedule.type !== "limit_reset" && routine.heldOnceAt !== pendingAt) {
                 run.status = "missed";
                 run.finishedAt = now;
                 run.error = "This computer was offline for more than 12 hours after the scheduled time";
@@ -1377,6 +1389,7 @@ export class RoutineManager {
   }
 
   private advancePastOccurrence(routine: Routine, now: number, occurrence: number) {
+    delete routine.heldOnceAt;
     if (routine.schedule.type === "limit_reset" && routine.schedule.repeat === "every_reset") routine.schedule = this.timedSchedule(routine.schedule, routine.id, occurrence);
     routine.nextRunAt =
       runsOnce(routine.schedule) ? null : nextOccurrence(routine.schedule, Math.max(now, occurrence));

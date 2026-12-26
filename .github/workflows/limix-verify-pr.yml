@@ -52,6 +52,13 @@ jobs:
           src/lib/live-call-media.test.ts src/components/CallView.voiceSetup.test.ts
           server/routes/tts.test.ts server/routes/tts-local-call.test.ts server/tts/tts.test.ts server/tts/vieneu-auth.test.ts server/request-auth.test.ts
           server/live-call.test.ts server/live-call-controller.test.ts server/tts/phowhisper.test.ts src/lib/offline-speech.test.ts src/components/OfflineCall.dom.test.ts server/offline-call.e2e.test.ts
+      - name: Verify main bot coordination, recovery and connection security
+        run: >-
+          pnpm exec vitest run
+          server/chief-of-staff.test.ts server/routes/internal-chief-team.test.ts
+          server/limix-responsibility-ledger.test.ts server/limix-responsibility.e2e.test.ts
+          server/runtime-coordinator.test.ts server/routines.test.ts server/bot-pause.e2e.test.ts
+          server/composio-redirect.test.ts server/composio-auth-configs.test.ts
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify managed Cloud backup, rollback, and progress
