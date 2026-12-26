@@ -249,7 +249,7 @@ describe("OpenAICompatDriver", () => {
       expect(request.mock.calls.some(call => String(call[0]).includes("chat/completions"))).toBe(false);
     } finally { await inst.dispose(); }
   });
-  it("smoke: offers ask_user and returns the person's reply verbatim", async () => {
+  it.each(["normal", "reconnect", "duplicate", "partial", "exhausted"])("keeps the tool result across a stream interruption: %s", async mode => {
     const askBody = 'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask1","type":"function","function":{"name":"ask_user","arguments":'
       + JSON.stringify(JSON.stringify({ questions: [{ question: "Ship the fixture?", options: [{ label: "Yes" }, { label: "No" }] }] }))
       + '}}]}}]}\n\n'
@@ -260,6 +260,18 @@ describe("OpenAICompatDriver", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       if (String(input).endsWith("/models")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       bodies.push(String(init?.body));
+      if ((mode !== "normal" && bodies.length === 2) || (mode === "exhausted" && bodies.length > 2)) {
+        const delta = mode === "partial" ? { content: "partial" } : { reasoning_content: "thinking" };
+        let sent = false;
+        return new Response(new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (sent) return controller.error(new TypeError("terminated"));
+            sent = true;
+            controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify({ choices: [{ index: 0, delta }] }) + "\n\n"));
+          },
+        }), { headers: { "content-type": "text/event-stream" } });
+      }
+      if (mode === "duplicate" && bodies.length === 3) return new Response(askBody.replace("ask1", "ask2"), { headers: { "content-type": "text/event-stream" } });
       return new Response(bodies.length === 1 ? askBody : finalBody, { status: 200, headers: { "content-type": "text/event-stream" } });
     }));
     const inst = await OpenAICompatDriver.create({
@@ -274,7 +286,10 @@ describe("OpenAICompatDriver", () => {
     const reply = "The user answered your questions.\n\nQ: Ship the fixture?\nA: Yes";
     expect(await inst.adapter.respondToRequest("thread", opened.requestId!, { behavior: "answer", message: reply })).toBe("answered");
     const completed = await recorder.until((event) => event.type === "turn.completed");
-    expect(completed).toMatchObject({ ok: true });
+    expect(completed).toMatchObject(mode === "normal" || mode === "reconnect" ? { ok: true } : { ok: false, stopReason: "stream_disconnected" });
+    expect(recorder.events.filter(e => e.type === "request.opened")).toHaveLength(1);
+    expect(bodies).toHaveLength(mode === "normal" || mode === "partial" ? 2 : mode === "exhausted" ? 4 : 3);
+    for (const body of bodies.slice(2)) expect(JSON.parse(body).messages).toEqual(JSON.parse(bodies[1]!).messages);
     expect(bodies[0]).toContain('"ask_user"');
     expect(JSON.parse(JSON.parse(bodies[1]!).messages.at(-1).content).result).toBe(reply);
     recorder.stop();

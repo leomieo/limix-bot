@@ -75,6 +75,7 @@ import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, directoryCallTarget } from "../m
 export { decodeCodexSelection, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
 
 const DRIVER_KIND = "codex";
+const WRITER_RETRY_MS = [1000, 2000, 4000, 8000, 10000, 10000, 10000];
 
 export interface CodexConfig {
   cli: string;
@@ -513,6 +514,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       // Interrupt state belongs to this turn so activity on other threads cannot cancel or revive its retry.
       let stopRequested = false;
       let promptSubmitted = false;
+      let writerRetries = 0;
       let recoveredMissingSession = false;
       let loginRaceRetried = false;
       const stopSignal = new AbortController();
@@ -823,10 +825,14 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       };
 
       // Retires this process before anything async, so a late rpc timer rejection cannot relaunch again.
-      const relaunch = async (reason: string, failure: string, failedStop: string) => {
-        const delayMs = computeBackoff(attempt);
-        attempt++;
-        emit({ ...base(threadId, turnId), type: "turn.retrying", attempt, delayMs, reason });
+      const relaunch = async (reason: string, failure: string, failedStop: string, writerDelay?: number) => {
+        const delayMs = writerDelay ?? computeBackoff(attempt);
+        if (writerDelay === undefined) {
+          attempt++;
+          emit({ ...base(threadId, turnId), type: "turn.retrying", attempt, delayMs, reason });
+        } else if (writerRetries === 1) {
+          emit({ ...base(threadId, turnId), type: "runtime.notice", message: "Phiên chat đang bận. Limix Bot sẽ chờ và tự thử lại khi phiên được giải phóng." });
+        }
         abandoned = true;
         releaseSlot();
         const exited = child.exitCode !== null || child.signalCode !== null;
@@ -1444,6 +1450,17 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             rolloutAt = rolloutMark(resumed?.thread?.path);
             resumedNativeThread = true;
           } catch (error) {
+            if (error instanceof CodexRpcError && error.message === `thread ${cursor} already has an active writer` &&
+                !promptSubmitted && !codexTurnId && !state.sawStreamDelta && !earlyNotifications.length &&
+                !stopRequested && !state.settled && !abandoned) {
+              const delay = WRITER_RETRY_MS[writerRetries];
+              if (delay !== undefined) {
+                writerRetries++;
+                return relaunch("active_writer", error.message, "rpc_error", delay);
+              }
+              emit({ ...base(threadId, turnId), type: "runtime.error", message: "Phiên chat vẫn đang bận sau nhiều lần thử. Tin nhắn chưa được gửi cho AI. Hãy thử lại khi phiên được giải phóng." });
+              return settle(false, "writer_busy");
+            }
             const failure = classifyResumeFailure({
               attempted: true,
               rejected: error instanceof CodexRpcError,

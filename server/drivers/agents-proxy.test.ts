@@ -933,6 +933,7 @@ describe("agents-proxy MCP surface", () => {
     const none = await callTool("vm_exec", { command: "ls" });
     expect(none.result.isError).toBe(true);
     expect(none.result.content[0].text).toContain("no Local VM desktop");
+    expect(none.result.content[0].text).toContain("Do not retry vm_exec");
     execStatus = 200;
     execResponse = { exitCode: 0, stdout: "PDF_OK\n", stderr: "", timedOut: false };
   });

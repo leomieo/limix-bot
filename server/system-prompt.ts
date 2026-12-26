@@ -164,9 +164,11 @@ export function savedSecretsPrompt(secrets: ReadonlyArray<{ name: string; refOnl
   return ` Secrets in the Vault you may use: ${shown.join(", ")}${more}. To use one, call request_credential with its name as the label: Limix Bot hands it over at once with no card, and you never see the value.`;
 }
 
-export function computerPrompt(kind: ComputerPromptKind | null): string {
-  if (!kind) return "";
-  return COMPUTER_PARAGRAPH[kind] + SIGN_IN_PROMPT;
+export function computerPrompt(kind: ComputerPromptKind | null, workspaceShell = true): string {
+  const host = kind === "local" || (kind === null && !workspaceShell);
+  const local = host ? " Do not use vm_exec for host paths. It only works inside an assigned Local VM. Use only available, authorized workspace tools. If no shell is available, report that limitation. Never substitute keystrokes in an existing terminal for missing shell access. If input delivery is uncertain, inspect the target and do not resend text or Enter." : "";
+  const limited = host && !workspaceShell ? " This engine has no built-in workspace shell. Check optional files for existence before reading. Check a reader's supported formats before use. Skip incompatible tools." : "";
+  return kind ? COMPUTER_PARAGRAPH[kind] + local + limited + SIGN_IN_PROMPT : local + limited;
 }
 
 export const CLOUD_HOME_PLACE = "the user's My Cloud, their always-on Limix Bot in the cloud, not on their own computer";
@@ -273,7 +275,9 @@ const LONG_COMMANDS_TEXT =
 const VM_LONG_COMMANDS_TEXT =
   " In your Local VM, vm_exec takes `timeout_seconds` instead (default 60, at most 300). The VM keeps running between calls, so a job longer than that may start detached inside it (`nohup <command> > /tmp/<job>.log 2>&1 &`); check its log with later vm_exec calls.";
 const POWERSHELL_COMMANDS_TEXT =
-  " In PowerShell, run optional checks separately from edits, builds and tests. For optional paths use Test-Path -LiteralPath $path -ErrorAction Stop. To check whether a TCP port has a listener use [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port. False is a valid answer only for discovery. If required, fail explicitly on absence. Use $ErrorActionPreference = 'Stop' for required cmdlets and check $LASTEXITCODE immediately after each native command. Never mask errors with SilentlyContinue or unconditional exit 0.";
+  " In PowerShell, run optional checks separately from edits, builds and tests. For each optional file (including package.json) use this guard: `if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Content -LiteralPath $path -Raw -ErrorAction Stop } else { Write-Output \"Optional file absent: $path\" }`. Never use this guard to skip required inputs." +
+  " Run a tool's version check separately before using it. Compare the detected input format version with the tool's supported range, not its own version. For Inno Setup, skip innoextract --list when out of range and use a verified compatible reader or report the limitation. Never launch the installer for static inspection." +
+  " To check whether a TCP port has a listener use [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port. False is a valid answer only for discovery. If required, fail explicitly on absence. Use $ErrorActionPreference = 'Stop' for required cmdlets and check $LASTEXITCODE immediately after each native command. Never mask errors with SilentlyContinue or unconditional exit 0.";
 export function longCommandsPrompt(computer: ComputerPromptKind | null, platform: NodeJS.Platform = process.platform): string {
   if (platform === "win32" && (computer === null || computer === "local")) return LONG_COMMANDS_TEXT + POWERSHELL_COMMANDS_TEXT;
   return LONG_COMMANDS_TEXT + (computer === "vm-private" || computer === "vm-shared" ? VM_LONG_COMMANDS_TEXT : "");

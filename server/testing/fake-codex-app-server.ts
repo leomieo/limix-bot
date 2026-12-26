@@ -588,7 +588,9 @@ process.stdin.on("data", (chunk) => {
         dump();
         developerInstructions = msg.params?.developerInstructions ?? "";
         resumedThread = msg.params?.threadId ?? null;
-        if (process.env.FAKE_CODEX_RESUME_ERROR) {
+        if (process.env.FAKE_CODEX_WRITER_LOCK && existsSync(process.env.FAKE_CODEX_WRITER_LOCK)) {
+          out({ jsonrpc: "2.0", id: msg.id, error: { code: -32600, message: `thread ${resumedThread} already has an active writer` } });
+        } else if (process.env.FAKE_CODEX_RESUME_ERROR) {
           out({ jsonrpc: "2.0", id: msg.id, error: JSON.parse(process.env.FAKE_CODEX_RESUME_ERROR) });
         } else if (process.env.FAKE_CODEX_ARCHIVED && !unarchived) {
           const id = msg.params?.threadId;

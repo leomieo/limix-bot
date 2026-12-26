@@ -41,10 +41,9 @@ function refusesUnboundClient(result: JsonObject): boolean {
   return isObject(structured) && structured.reason === NOT_BOUND;
 }
 
-/** One MCP stdio frame from the local driver; only an existing-profile refusal and an unbound-client refusal (a
- * browser window on Omarchy) are parsed and changed. */
+/** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */
 export function localComputerResultLine(line: string): string {
-  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND)) return line;
+  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable")) return line;
   let frame: unknown;
   try {
     frame = JSON.parse(line);
@@ -52,6 +51,11 @@ export function localComputerResultLine(line: string): string {
     return line;
   }
   if (!isObject(frame) || !isObject(frame.result) || !Array.isArray(frame.result.content)) return line;
+  if (frame.result.isError === true && frame.result.content.some(part => isObject(part) && part.type === "text" &&
+      typeof part.text === "string" && /^(?:Background delivery is not available for target window class 'CASCADIA_HOSTING_WINDOW_CLASS'|foreground_unavailable:|bring_to_front: exact target hwnd .*foreground activation failed)/.test(part.text))) {
+    const warning = { type: "text", text: "Input or focus failed. Stop this route. Do not force focus or retry text, clicks or Enter. Verify window state first. A foreground suggestion from the driver is not user consent." };
+    return JSON.stringify({ ...frame, result: { ...frame.result, content: [warning, ...frame.result.content] } });
+  }
   const guidance = refusesOwnProfile(frame.result)
     ? OWN_PROFILE_UNAVAILABLE
     : refusesUnboundClient(frame.result)

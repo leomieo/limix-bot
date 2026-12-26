@@ -1,3 +1,17 @@
+Limix Bot 0.3.199
+
+## Tiếng Việt
+
+- **Phiên chat đang bận** — Khi phiên bị khóa ghi, Limix Bot chờ và thử mở lại đúng phiên trước khi gửi tin nhắn. Bạn có thể bấm Dừng trong lúc chờ.
+- **Kết nối AI** — Khi luồng phản hồi bị ngắt trước khi có câu trả lời, bot có thể thử lại bước nhận phản hồi và giữ kết quả công cụ đã chạy. Bot dừng nếu phát hiện yêu cầu lặp thao tác sau khi kết nối lại.
+- **Máy tính và PowerShell** — Hướng dẫn bot phân biệt máy thật với máy ảo, kiểm tra tệp tùy chọn và định dạng bộ cài, tránh gửi phím lặp khi Windows từ chối nhận dữ liệu.
+
+## English
+
+- **Busy conversations** — Limix Bot waits and retries opening the same conversation when another writer holds the lock. You can stop the wait before your message is submitted.
+- **AI connections** — When a response stream disconnects before an answer appears, the bot can retry the current request with previous tool results. It stops if it detects a repeated operation on reconnect.
+- **Computer control and PowerShell** — Updated guidance distinguishes the host from a virtual machine, checks optional files and installer formats, and discourages repeated keystrokes after Windows rejects input.
+
 Limix Bot 0.3.198
 
 ## Tiếng Việt

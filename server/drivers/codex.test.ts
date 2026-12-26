@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
@@ -2431,6 +2431,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     { ...PROVIDER_MISMATCH, data: undefined },
     { ...PROVIDER_MISMATCH, code: -32603 },
     { ...PROVIDER_MISMATCH, data: { type: "somethingElse" } },
+    { code: -32600, message: "thread other-thread already has an active writer" },
   ])("does not rebuild on a resume rejection that is not a provider mismatch: %j", async (error) => {
     await create({ mode: "resume" });
     const dump = join(scratch, "not-provider-mismatch.json");
@@ -2441,7 +2442,37 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await expect(recorder.until((e) => e.type === "turn.completed")).resolves.toMatchObject({ ok: false });
     const calls = JSON.parse(readFileSync(dump, "utf8")).calls;
     expect(calls.some((call: { method: string }) => ["thread/start", "turn/start"].includes(call.method))).toBe(false);
+    expect(recorder.events.some(e => e.type === "runtime.notice" && e.message.includes("Phiên chat"))).toBe(false);
   });
+
+  it.each(["release", "interrupt", "timeout"])("handles an active writer on resume: %s", async (outcome) => {
+    await create({ mode: "resume" });
+    const lock = join(scratch, "writer.lock");
+    const dump = join(scratch, "writer.json");
+    const log = join(scratch, "writer-launches.jsonl");
+    vi.stubEnv("FAKE_CODEX_STARTUP_LOG", log);
+    writeFileSync(lock, "");
+    vi.stubEnv("FAKE_CODEX_WRITER_LOCK", lock);
+    vi.stubEnv("FAKE_CODEX_DUMP", dump);
+    vi.stubEnv("FAKE_CODEX_RETRY_SCALE", outcome === "interrupt" ? "10" : "0.01");
+    await instance.adapter.sendTurn({ threadId: "busy", text: "continue", resumeCursor: "same-thread", recoveryText: "do not rebuild" });
+    await recorder.until(e => e.type === "runtime.notice" && e.message.includes("Phiên chat"));
+    if (outcome === "release") unlinkSync(lock);
+    if (outcome === "interrupt") await instance.adapter.interruptTurn("busy");
+    const result = await recorder.until(e => e.type === "turn.completed", 15000);
+    expect(result).toMatchObject(outcome === "release" ? { ok: true } :
+      { ok: false, stopReason: outcome === "interrupt" ? "interrupted" : "writer_busy" });
+    const calls: Array<{ method: string; params: { threadId?: string } }> = JSON.parse(readFileSync(dump, "utf8")).calls;
+    expect(calls.find(c => c.method === "thread/resume")?.params.threadId).toBe("same-thread");
+    expect(calls.some(c => c.method === "thread/start")).toBe(false);
+    expect(calls.filter(c => c.method === "turn/start")).toHaveLength(outcome === "release" ? 1 : 0);
+    const launches = readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line).event);
+    expect(launches.filter(event => event === "initialize")).toHaveLength(outcome === "timeout" ? 8 : outcome === "release" ? 2 : 1);
+    expect(launches.filter(event => event === "turn/start")).toHaveLength(outcome === "release" ? 1 : 0);
+    expect(recorder.events.filter(e => e.type === "runtime.error")).toHaveLength(outcome === "timeout" ? 1 : 0);
+    expect(recorder.events.filter(e => e.type === "turn.started")).toHaveLength(1);
+    expect(recorder.events.filter(e => e.type === "turn.completed")).toHaveLength(1);
+  }, 20000);
 
   it.each([
     ["custom::m1", "custom"],
@@ -2770,7 +2801,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       if (index > 0) expect(threadCalls[0].method).toBe("thread/resume");
       const updates = calls.filter((call) => call.method === "thread/inject_items");
       expect(updates).toHaveLength(index === 2 || index === 3 ? 1 : 0);
-      if (updates.length) expect(JSON.stringify(updates[0].params)).toContain(system || "No OpenMausBot bot-specific instructions remain.");
+      if (updates.length) expect(JSON.stringify(updates[0].params)).toContain(system || "No Limix Bot bot-specific instructions remain.");
       for (const call of calls.filter((call) => call.method === "turn/start")) {
         expect(call.params.input).toEqual([{ type: "text", text: `message-${index}` }]);
       }
@@ -2792,7 +2823,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await expect(recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).resolves.toMatchObject({ ok: true });
       const calls = JSON.parse(readFileSync(dump, "utf8")).calls;
       const threadCall = calls.find((call: { method: string }) => call.method === (index ? "thread/resume" : "thread/start"));
-      expect(threadCall.params.developerInstructions).toBe(`${system || "No OpenMausBot bot-specific instructions remain."}\n\nPrivate native rules.`);
+      expect(threadCall.params.developerInstructions).toBe(`${system || "No Limix Bot bot-specific instructions remain."}\n\nPrivate native rules.`);
       expect(calls.filter((call: { method: string }) => call.method === "thread/inject_items")).toHaveLength(index === 1 ? 1 : 0);
       expect(calls.find((call: { method: string }) => call.method === "turn/start").params.input).toEqual([{ type: "text", text: `message-${index}` }]);
     }

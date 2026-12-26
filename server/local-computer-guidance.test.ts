@@ -22,6 +22,19 @@ const EXISTING_PROFILE_REFUSAL = JSON.stringify({
 });
 
 describe("localComputerResultLine", () => {
+  it.each([
+    "Background delivery is not available for target window class 'CASCADIA_HOSTING_WINDOW_CLASS' on this event kind (text_input).",
+    "foreground_unavailable: Windows did not confirm exact target HWND",
+    'bring_to_front: exact target hwnd 0x1 was raised, but foreground activation failed.\n{"code":"foreground_unavailable"}',
+  ])("preserves the refusal and warns against replaying input: %s", text => {
+    const content = [{ type: "text", text }];
+    const frame = (isError: boolean) => JSON.stringify({ id: 1, result: { isError, content } });
+    const result = JSON.parse(localComputerResultLine(frame(true))).result;
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("Do not force focus");
+    expect(result.content[1]).toEqual(content[0]);
+    expect(localComputerResultLine(frame(false))).toBe(frame(false));
+  });
   // cua-driver 0.41.3 on Hyprland, background input to a Chromium window (platform-linux isolated_hyprland_result).
   const UNBOUND = (reason: string) => JSON.stringify({
     jsonrpc: "2.0",

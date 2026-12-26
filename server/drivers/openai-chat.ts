@@ -1,5 +1,6 @@
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type {
   DriverCreateInput,
   ModelCatalog,
@@ -144,6 +145,17 @@ const completionUsage = (json: CompletionJson) => json.usage ?? json.x_groq?.usa
 
 const asError = (value: unknown): Error =>
   value instanceof Error ? value : new Error(String(value));
+
+class ChatStreamDisconnected extends Error {}
+
+function sameOperation(a: ChatToolCall, b: ChatToolCall): boolean {
+  if (a.function.name !== b.function.name) return false;
+  try {
+    return isDeepStrictEqual(JSON.parse(a.function.arguments || "{}"), JSON.parse(b.function.arguments || "{}"));
+  } catch {
+    return true;
+  }
+}
 
 const MAX_CHAT_ROUNDS = 64;
 const MAX_TURN_TOOL_CALLS = 200;
@@ -420,7 +432,12 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       };
       try {
         readLoop: for (;;) {
-          const { done, value } = await reader.read();
+          const { done, value } = await reader.read().catch(error => {
+            if (!activeSignal.aborted && error instanceof TypeError && error.message === "terminated") {
+              throw new ChatStreamDisconnected("Kết nối với máy chủ AI bị ngắt khi đang nhận phản hồi.");
+            }
+            throw error;
+          });
           if (done) {
             buffer += decoder.decode();
             const line = buffer.trim();
@@ -610,6 +627,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       let correctiveRounds = 0;
       const denials: string[] = [], failedCalls: string[] = [];
       const seenCalls = new Set<string>();
+      let streamReconnects = 0;
       let nudges = 0;
       let unread: string[] = [];
       const deliveredAsides: string[] = [];
@@ -642,6 +660,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           turnEntry.ending = round === MAX_CHAT_ROUNDS - 1;
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
           let attempt = 0;
+          let reconnected = false;
           let resized = false;
           let completion: Completion;
           for (;;) {
@@ -689,6 +708,19 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               break;
             } catch (value) {
               const error = asError(value);
+              if (error instanceof ChatStreamDisconnected && !abort.signal.aborted) {
+                if (answerStreamed || options.retryScale === undefined || streamReconnects >= 2 || attempt >= RETRY_MAX_ATTEMPTS - 1) {
+                  stopReason = "stream_disconnected";
+                  throw error;
+                }
+                reconnected = true;
+                streamReconnects++;
+                const delayMs = computeBackoff(attempt++);
+                emit({ ...base(turn.threadId, turnId), type: "turn.retrying", attempt, delayMs, reason: "network" });
+                await interruptibleDelay(delayMs * options.retryScale, abort.signal).promise;
+                abort.signal.throwIfAborted();
+                continue;
+              }
               const verdict = classifyError(error);
               // A provider refuses a request with too many tools before running anything: learn its limit and list fewer.
               const refit = streamed || seenCalls.size || abort.signal.aborted ? undefined : await refitChatTools(tools, error, chatToolLimitKey(options.apiUrl, model), [ASK_USER_TOOL_DEFINITION]);
@@ -797,6 +829,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             break;
           }
           if (!tools.definitions.length) throw new ChatProtocolError("provider returned tool calls, but no tools are available for this turn");
+          if (reconnected && seenCalls.size && completion.toolCalls.some(call =>
+            messages.some(message => message.tool_calls?.some(previous => seenCalls.has(previous.id) && sameOperation(previous, call))))) {
+            stopReason = "stream_disconnected";
+            throw new ChatProtocolError("Sau khi kết nối lại, AI yêu cầu lặp thao tác đã gửi. Limix Bot đã dừng để tránh thực hiện hai lần.");
+          }
           // Validate IDs for the entire batch before executing any of its calls.
           for (const call of completion.toolCalls) {
             if (seenCalls.has(call.id)) throw new ChatProtocolError("provider reused a tool-call ID; refusing to repeat an operation");

@@ -63,6 +63,9 @@ describe("resolveComputerPromptKind", () => {
 describe("computerPrompt", () => {
   it("gives every kind its own paragraph plus the sign-in policy, and silence to none", () => {
     expect(computerPrompt(null)).toBe("");
+    expect(computerPrompt(null, false)).toContain("no built-in workspace shell");
+    expect(computerPrompt("local", false)).toContain("Skip incompatible tools");
+    expect(computerPrompt("vm-shared", false)).not.toContain("no built-in workspace shell");
     const paragraphs: Record<string, string> = {
       "vm-private": "your own isolated Cua sandbox",
       "vm-shared": "shared, isolated Cua sandbox",
@@ -194,6 +197,9 @@ describe("buildSystemPrompt", () => {
 describe("computerPrompt", () => {
   it("distinguishes background window control from foreground desktop input", () => {
     const prompt = computerPrompt("local");
+    expect(prompt).toContain("Do not use vm_exec for host paths");
+    expect(prompt).toContain("do not resend text or Enter");
+    expect(computerPrompt("vm-private")).not.toContain("Do not use vm_exec for host paths");
     expect(prompt).toContain("background delivery");
     expect(prompt).toContain("do not bring Limix Bot");
     expect(prompt).toContain("dedicated browser tools");
@@ -477,6 +483,10 @@ describe("longCommandsPrompt", () => {
     for (const kind of [null, "local"] as const) {
       const text = longCommandsPrompt(kind, "win32");
       expect(text).toContain("Test-Path -LiteralPath $path -ErrorAction Stop");
+      expect(text).toContain("Get-Content -LiteralPath $path -Raw -ErrorAction Stop");
+      expect(text).toContain("Optional file absent: $path");
+      expect(text).toContain("skip innoextract --list when out of range");
+      expect(text).toContain("Never launch the installer for static inspection");
       expect(text).toContain("GetActiveTcpListeners().Port -contains $port");
       expect(text).toContain("fail explicitly on absence");
       expect(text).toContain("check $LASTEXITCODE immediately");

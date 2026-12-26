@@ -227,7 +227,13 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
       method: "POST",
       body: JSON.stringify({ command: args.command, ...(typeof args.timeout_seconds === "number" ? { timeout_seconds: args.timeout_seconds } : {}) }),
     });
-    if (!ok) return { text: String(body.error ?? "Could not run that command."), isError: true };
+    if (!ok) {
+      const reason = String(body.error ?? "Could not run that command.");
+      const guidance = reason.startsWith("You have no Local VM desktop")
+        ? " Do not retry vm_exec on this computer or type commands into a terminal window. Use authorized workspace tools if available, otherwise report the missing shell."
+        : "";
+      return { text: reason + guidance, isError: true };
+    }
     const exitCode = Number(body.exitCode ?? 0);
     const stdout = String(body.stdout ?? "");
     const stderr = String(body.stderr ?? "");
