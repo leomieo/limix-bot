@@ -65,6 +65,23 @@ describe("ChatRepeatGuard", () => {
     expect(guard.stopped).toContain("status");
   });
 
+  it("does not dispatch an exhausted call again after a continuation", () => {
+    const guard = new ChatRepeatGuard();
+    const action = "computer_press_key";
+    const args = '{"key":"Enter","window_id":123}';
+    for (let i = 0; i < 10; i++) {
+      expect(guard.refuses(action, args)).toBeNull();
+      guard.noteAfter(action, args, { ok: true, text: "Input acknowledged" });
+    }
+    expect(guard.stopped).toContain(action);
+    // Even inside another batch, before continuation, the same action cannot run.
+    expect(guard.refuses(action, args)).toContain("was not run");
+    guard.resume();
+    expect(guard.stopped).toBeNull();
+    expect(guard.refuses(action, '{"window_id":123,"key":"Enter"}')).toContain("was not run");
+    expect(guard.stopped).toContain(action);
+  });
+
   it("does not compare screenshots without image data", () => {
     const guard = new ChatRepeatGuard();
     for (let i = 0; i < 20; i++) expect(guard.noteAfter("shot", "{}", { ok: true, text: "ok", images: [{}] })).toBeUndefined();

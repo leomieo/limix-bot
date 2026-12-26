@@ -52,7 +52,14 @@ export class ChatRepeatGuard {
   /** Why this call must not run again, or null. Asked before it runs. */
   refuses(name: string, args: string): string | null {
     const seen = this.seen.get(callKey(name, args));
-    if (!seen || seen.ok || seen.streak < REFUSE_AFTER_FAILURES) return null;
+    if (!seen) return null;
+    // A continuation may clear the stop notice, but must not dispatch a
+    // call whose unchanged-result budget has already been exhausted.
+    if (seen.ok && seen.streak >= SAME_ANSWER_STOP_AT) {
+      this.stuck = `The model repeatedly called ${name} and received the same result ${seen.streak} times. The turn was stopped without running the call again.`;
+      return `[Limix Bot: this exact call was not run. Its result was unchanged for ${seen.streak} calls. The repeat limit remains in effect for this turn. Report the blocker.]`;
+    }
+    if (seen.ok || seen.streak < REFUSE_AFTER_FAILURES) return null;
     if (++this.refusals >= REFUSALS_BEFORE_STOP) {
       this.stuck = `The model kept repeating a call to ${name} that had already failed ${seen.streak} times the same way, so the turn was stopped. Try again with a clearer request, or choose a stronger model.`;
     }
