@@ -61,3 +61,15 @@ it("pausing a department pauses its bots, keeps the pause through a rename, and 
   expect((await send(bo, "Back to work.")).status).toBeLessThan(300);
   expect((await call("POST", "/api/paused", { kind: "department", id: "Nowhere", paused: true })).status).toBe(404);
 }, 120_000);
+
+it("keeps a one-time schedule due during a pause, then starts it once when the bot resumes", async () => {
+  const bot = await newBot("One-time scheduled");
+  await ok("POST", "/api/paused", { kind: "bot", id: bot.id, paused: true });
+  const due = Date.now() + 2_000;
+  const routine = (await ok("POST", "/api/routines", { name: "Deliver once", prompt: "Prepare synthetic report", botId: bot.id, schedule: { type: "once", at: due } })).routine;
+  const runs = async () => ((await ok("GET", "/api/routines")).runs as Array<{ routineId: string; status: string }>).filter(run => run.routineId === routine.id);
+  await expect.poll(async () => ((await ok("GET", "/api/routines")).routines as Array<{ id: string; heldOnceAt?: number }>).find(row => row.id === routine.id)?.heldOnceAt, { timeout: 20_000 }).toBe(due);
+  expect(await runs()).toEqual([]);
+  await ok("POST", "/api/paused", { kind: "bot", id: bot.id, paused: false });
+  await expect.poll(async () => (await runs()).map(run => run.status), { timeout: 80_000 }).toEqual(["running"]);
+}, 120_000);

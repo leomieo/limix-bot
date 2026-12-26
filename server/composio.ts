@@ -177,6 +177,7 @@ async function brokerRequest(path: string, init?: RequestInit, broker = brokerAc
   return fetch(`${broker.url}${path}`, {
     ...init,
     headers,
+    redirect: "error",
     signal: init?.signal ?? AbortSignal.timeout(30_000),
   });
 }
@@ -296,6 +297,7 @@ export async function relayMcp(
     method: "POST",
     headers,
     body: JSON.stringify(payload),
+    redirect: "error",
     signal: signal ?? AbortSignal.timeout(10 * 60_000),
   }));
   const declared = Number(response.headers.get("content-length") ?? "0");
@@ -328,7 +330,7 @@ async function listSessionToolkits(
     if (cursor) params.set("cursor", cursor);
     const response = await fetch(
       `${apiBase()}/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${params}`,
-      { headers: projectHeaders(apiKey), signal: AbortSignal.timeout(15_000) },
+      { headers: projectHeaders(apiKey), redirect: "error", signal: AbortSignal.timeout(15_000) },
     );
     if (!response.ok) throw new Error(await responseError(response, `Composio toolkits: HTTP ${response.status}`));
     const raw: unknown = await response.json();
@@ -672,6 +674,7 @@ export async function connectionStatus(cfg: AppConfig, slugs: string[]) {
   const [res, accounts] = await Promise.all([
     fetch(`${apiBase()}/tool_router/session/${encodeURIComponent(session.session_id)}/toolkits?${params}`, {
       headers: projectHeaders(apiKey),
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
     }),
     // Session toolkits list an account only once it is usable, so read the account lifecycle too (scoped keys may be denied it).
@@ -720,7 +723,7 @@ export async function removeService(cfg: AppConfig, slug: string, as?: BrokerAcc
   const params = new URLSearchParams({ limit: "50", toolkits: toolkit });
   const list = await fetch(
     `${apiBase()}/tool_router/session/${encodeURIComponent(session.session_id)}/toolkits?${params}`,
-    { headers: projectHeaders(apiKey), signal: AbortSignal.timeout(15_000) },
+    { headers: projectHeaders(apiKey), redirect: "error", signal: AbortSignal.timeout(15_000) },
   );
   if (!list.ok) throw new Error(await responseError(list, `Composio toolkits: HTTP ${list.status}`));
   const body = toolkitPageSchema.parse(await list.json());
@@ -814,6 +817,7 @@ export async function authorizeService(cfg: AppConfig, slug: string, requestedAl
       method: "POST",
       headers: projectHeaders(apiKey, true),
       body: JSON.stringify(linkRequest),
+      redirect: "error",
       signal: AbortSignal.timeout(30_000),
     });
   let res = await link(session.session_id);
@@ -934,6 +938,7 @@ export async function listToolkits(cfg: AppConfig): Promise<{ cards: ToolkitCard
         const res = backendKey
           ? await fetch(`${toolkitBase()}/toolkits?${params}`, {
               headers: { "x-api-key": backendKey },
+              redirect: "error",
               signal: AbortSignal.timeout(15_000),
             })
           : await brokerRequest(cursor ? `/v1/catalog?cursor=${encodeURIComponent(cursor)}` : "/v1/catalog", {

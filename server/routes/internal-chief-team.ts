@@ -83,7 +83,7 @@ export function createInternalChiefTeamRoutes(deps: {
       deps.requireActive();
       const current = chief();
       if (!current) return json(res, 403, { error: NOT_CHIEF });
-      return json(res, 200, { ...found, existingBots: existingMatches(current, query), note: found.unavailable.length
+      return json(res, 200, { ...found, existingBots: existingMatches(current, query), configuredBots: configured(current).filter(bot => bot.id !== current.id), note: found.unavailable.length
         ? `The GitHub ${found.unavailable.join(" and ")} library can't be reached right now. ${TEMPLATE_DATA}`
         : TEMPLATE_DATA });
     }

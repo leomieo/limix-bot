@@ -1526,7 +1526,7 @@ describe("RoutineManager", () => {
     // A second restart while that second start runs fails it.
     const again = new RoutineManager(h.options);
     expect(again.listRuns()).toMatchObject([
-      { routineId: routine.id, status: "failed", retried: "restarted", threadId: "thread-1", error: "OpenMausBot restarted while this routine was running" },
+      { routineId: routine.id, status: "failed", retried: "restarted", threadId: "thread-1", error: "Limix Bot restarted while this routine was running" },
     ]);
     expect(failureWasPersistedBeforeCallback).toBe(true);
     expect(cut).toHaveLength(2);
@@ -1536,7 +1536,7 @@ describe("RoutineManager", () => {
         routineName: "Morning brief",
         status: "failed",
         threadId: "thread-1",
-        error: "OpenMausBot restarted while this routine was running",
+        error: "Limix Bot restarted while this routine was running",
       },
     ]);
     expect(new RoutineManager(h.options).listRuns()).toHaveLength(1);
@@ -2982,6 +2982,24 @@ describe("RoutineManager", () => {
     },
   );
 
+  it.each(["needs-input", "paused"] as const)("preserves a room goal %s across restart without rerunning work", async status => {
+    const h = harness();
+    const waiting = h.manager.create({ name: "Waiting goal", prompt: "Await input", target: "room-goal", groupId: "room-1", botId: "chief-1", schedule: { type: "once", at: new Date(2026, 7, 17, 8, 1).getTime() } });
+    const working = h.manager.create({ name: "Working goal", prompt: "Work", target: "room-goal", groupId: "room-2", botId: "chief-1", schedule: waiting.schedule });
+    h.setNow(waiting.nextRunAt!);
+    await h.manager.tick();
+    const waitingRun = h.manager.listRuns().find(run => run.routineId === waiting.id)!;
+    const workingRun = h.manager.listRuns().find(run => run.routineId === working.id)!;
+    const parked = h.manager.finishGoalRun(waitingRun.id, status, "Which date?")!;
+    h.manager.close();
+    const restarted = new RoutineManager(h.options);
+    expect(restarted.listRuns().find(run => run.id === waitingRun.id)).toMatchObject({ status: "waiting", goalStatus: status, attention: "Which date?", waitingSince: parked.waitingSince });
+    expect(restarted.listRuns().find(run => run.id === workingRun.id)).toMatchObject({ status: "failed", goalStatus: "failed" });
+    await restarted.tick();
+    expect(h.startedGoals).toHaveLength(2);
+    expect(restarted.finishGoalRun(waitingRun.id, "completed", "Owner's decision accepted")).toMatchObject({ status: "completed", output: "Owner's decision accepted" });
+  });
+
   it("still resumes an in-flight room goal after a provider approval is answered", async () => {
     const h = harness();
     const routine = h.manager.create({
@@ -3965,7 +3983,7 @@ describe("routine paths that cannot exist where the routine runs", () => {
     h.manager.update(routine.id, { prompt: routine.prompt });
     h.manager.runNow(routine.id);
     await h.manager.tick();
-    expect(h.started[0]!.prompt).toContain("[OpenMausBot: this run is on a Linux computer, where C:\\Users\\Ada\\Reports\\weekly.xlsx cannot exist.");
+    expect(h.started[0]!.prompt).toContain("[Limix Bot: this run is on a Linux computer, where C:\\Users\\Ada\\Reports\\weekly.xlsx cannot exist.");
     expect(JSON.parse(readFileSync(h.options.file!, "utf8")).routines[0]).not.toHaveProperty("warning");
   });
 });
@@ -4049,7 +4067,31 @@ describe("turning a schedule back on, and a deleted bot's schedules", () => {
     expect(h.manager.nextDueAt()).toBe(start + 120_000);
   });
 
-  it("lets a bot the person paused skip its scheduled and webhook runs quietly, and fails only a run they started by hand", async () => {
+  it("runs an automation due during an explicit pause once after resuming, even across a long restart", async () => {
+    const h = harness(start);
+    let held = true;
+    h.options.held = () => held;
+    h.options.pausedText = () => held ? "Paused by owner" : null;
+    const routine = h.manager.create(once(start + 60_000));
+    h.setNow(start + 60_000);
+    await h.manager.tick();
+    expect(h.manager.listRuns()).toEqual([]);
+    expect(h.manager.listRoutines()[0]).toMatchObject({ id: routine.id, enabled: true, heldOnceAt: start + 60_000 });
+    h.manager.close();
+    h.setNow(start + 24 * 60 * 60_000);
+    const restarted = new RoutineManager(h.options);
+    await restarted.tick();
+    expect(restarted.listRuns()).toEqual([]);
+    held = false;
+    await restarted.tick();
+    await restarted.tick();
+    expect(restarted.listRuns()).toEqual([expect.objectContaining({ routineId: routine.id, scheduledFor: start + 60_000, status: "running" })]);
+    expect(h.started).toHaveLength(1);
+    expect(restarted.listRoutines()[0]).toMatchObject({ enabled: false, nextRunAt: null });
+    expect(restarted.listRoutines()[0]?.heldOnceAt).toBeUndefined();
+  });
+
+  it("retains held one-time work while cancelling webhook runs quietly, and fails only a manual run", async () => {
     const h = harness(start);
     const paused = "Ada is paused, so it takes no new work.";
     h.options.pausedText = (botId) => (botId === "maus-1" ? paused : null);
@@ -4059,7 +4101,8 @@ describe("turning a schedule back on, and a deleted bot's schedules", () => {
     await h.manager.tick();
     h.manager.enqueueWebhook({ webhookId: "hook", webhookName: "New lead", prompt: "Handle it", botId: "maus-1", runOn: "maus", deliveryId: "d1", receivedAt: start });
     await h.manager.tick();
-    expect(h.manager.listRuns().map((run) => [run.status, run.error])).toEqual([["cancelled", paused], ["cancelled", paused]]);
+    expect(h.manager.listRuns().map((run) => [run.status, run.error])).toEqual([["cancelled", paused]]);
+    expect(h.manager.listRoutines()[0]).toMatchObject({ enabled: true, heldOnceAt: start + 60_000 });
     expect([h.taskTitles, h.started, h.failed]).toEqual([[], [], []]);
 
     h.manager.runNow(routine.id);

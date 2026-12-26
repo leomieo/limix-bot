@@ -126,6 +126,8 @@ describe("what a Chief of Staff reads about its team", () => {
     const result = await get("/api/internal/team-library?q=" + encodeURIComponent("tạo nhóm bot bản quyền"));
     expect(result.status).toBe(200);
     expect(result.body.existingBots).toEqual([expect.objectContaining({ id: "rights", kind: "existing-bot", name: "Limix Copyright Guardian" })]);
+    const paraphrase = await get("/api/internal/team-library?q=" + encodeURIComponent("soạn phản đối Content ID"));
+    expect(paraphrase.body.configuredBots).toEqual([expect.objectContaining({ id: "rights", name: "Limix Copyright Guardian" })]);
     const catalog = await get("/api/internal/team-setup-catalog");
     expect(catalog.body.bots).toEqual([expect.objectContaining({ id: "chief" }), expect.objectContaining({ id: "rights", description: "Xử lý tranh chấp bản quyền" })]);
   });

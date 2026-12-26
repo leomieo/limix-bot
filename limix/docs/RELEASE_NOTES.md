@@ -1,3 +1,19 @@
+Limix Bot 0.3.197
+
+## Tiếng Việt
+
+- **Bot chính:** Ưu tiên bot chuyên môn đã cấu hình ngay cả khi tìm kiếm theo cách gọi khác; theo dõi kết quả đã xác minh và việc còn chờ thay vì giao lại việc trùng.
+- **Mục tiêu nhóm:** Giữ trạng thái chờ người dùng hoặc đang tạm dừng khi khởi động lại.
+- **Lịch tự động:** Lịch chạy một lần đến hạn khi bot bị tạm dừng được giữ lại và chạy khi tiếp tục.
+- **Kết nối ứng dụng:** Tăng bảo vệ khóa API và thông tin phiên kết nối khi gặp chuyển hướng.
+
+## English
+
+- **Main bot:** Prefer configured specialists even when a request is phrased differently; track verified and pending outcomes instead of duplicating work.
+- **Team goals:** Preserve waiting-for-input and paused states across restarts.
+- **Automations:** Keep one-time schedules due during a bot pause and run them when resumed.
+- **App connections:** Strengthen protection of API keys and session credentials when redirected.
+
 Limix Bot 0.3.196
 
 ## Tiếng Việt
