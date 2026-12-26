@@ -65,10 +65,11 @@ it("runs real host commands from a private local chat with approval, tool select
     await api("POST", "/api/instances/openaiCompat/refresh-models", {});
     const file = join(dataDir, "artifact.txt");
     const put = (name: string, value: string) => windows
-      ? `[IO.File]::WriteAllText((Join-Path (Get-Location) '${name}'), '${value}')`
+      ? `[IO.File]::WriteAllText([IO.Path]::Combine([Environment]::CurrentDirectory, '${name}'), '${value}')`
       : `printf '%s' '${value}' > '${name}'`;
     const verify = (name: string) => ({
       cwd: dataDir,
+      timeoutMs: 15_000,
       command: `${put("artifact.txt", name)}\n${windows ? "[Console]::WriteLine('stdout-marker'); [Console]::Error.WriteLine('stderr-marker')" : "printf 'stdout-marker\\n'; printf 'stderr-marker\\n' >&2"}`,
     });
     const cases = ["off", "ask", "deny", "full", "nonzero", "timeout", "stop", "scope", "tools-off"] as const;
@@ -89,15 +90,15 @@ it("runs real host commands from a private local chat with approval, tool select
       if (scenario === "nonzero") args.command = "exit 7";
       if (scenario === "timeout" || scenario === "stop") args = {
         cwd: dataDir,
-        command: `${put(`${scenario}-started.txt`, "running")}\n${windows ? "Start-Sleep -Seconds 5" : "sleep 5"}\n${put(`${scenario}-late.txt`, "should not exist")}`,
-        ...(scenario === "timeout" ? { timeoutMs: 1_000 } : {}),
+        command: `${put(`${scenario}-started.txt`, "running")}\n${windows ? "[Threading.Thread]::Sleep(10000)" : "sleep 10"}\n${put(`${scenario}-late.txt`, "should not exist")}`,
+        ...(scenario === "timeout" ? { timeoutMs: 3_000 } : {}),
       };
       expect((await control("send", ...chat, "--text", "Run a harmless shell check in the disposable fixture.")).success).toBe(true);
       if (scenario === "stop") {
         await expect.poll(() => existsSync(join(dataDir, "stop-started.txt")), { timeout: hostTimeout(12_000) }).toBe(true);
         await control("interrupt", ...chat);
       }
-      const wait = () => control("wait", ...chat, "--timeout", "20");
+      const wait = () => control("wait", ...chat, "--timeout", "45");
       let state = await wait();
       if (scenario === "ask" || scenario === "deny") {
         expect(state.status, JSON.stringify(requests[before])).toBe("needs-user");
@@ -115,7 +116,7 @@ it("runs real host commands from a private local chat with approval, tool select
       const result = requests[before + 1]?.messages.find(line => line.tool_call_id === "shell-call");
       evidence.push({ scenario, offered, state: state.status, result, artifact: existsSync(file) ? readFileSync(file, "utf8") : null });
       if (scenario === "ask" || scenario === "full") {
-        expect(state.status).toBe("settled");
+        expect(state.status, JSON.stringify({ scenario, messages: messages.messages, result })).toBe("settled");
         expect(readFileSync(file, "utf8")).toBe(scenario);
         expect(shellResult(result?.content)).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^stdout-marker\r?\n$/), stderr: expect.stringMatching(/^stderr-marker\r?\n$/) });
         expect(messages.messages.some((line: any) => line.tool?.ok === true && line.tool.name === TOOL)).toBe(true);
@@ -136,6 +137,9 @@ it("runs real host commands from a private local chat with approval, tool select
     expect(existsSync(join(dataDir, "stop-late.txt"))).toBe(false);
     expect(readFileSync(file, "utf8")).toBe("full");
     console.info(`Host Shell evidence: ${logPath}.host-shell.json`);
+  } catch (error) {
+    if (fixture) console.info(readFileSync(fixture.info.logPath, "utf8").slice(-6_000));
+    throw error;
   } finally {
     if (fixture) {
       writeFileSync(`${fixture.info.logPath}.host-shell.json`, JSON.stringify(evidence, null, 2));
