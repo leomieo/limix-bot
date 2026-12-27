@@ -1,8 +1,7 @@
 import { INDUSTRY_PROFILES } from "../shared/industry-profiles.ts";
-// Limix Bot: skills are chosen per bot. A new bot starts with only Limix's core skills (learning new skills, reading
-// links with Agent Reach, operating Windows, the phone helpers) plus the skills it learns itself; everything else waits
-// in the store ("Kho Kĩ Năng (Skills)") until a person adds it to one bot. Settings → Kĩ Năng (Skills) only downloads and
-// installs skills into the store; it never turns a skill on for every bot.
+// Limix Bot keeps the upstream native skills as defaults. Extra skills come from explicit user/plugin assignment.
+// Older bundled sources remain for existing explicit picks and tool/template compatibility; they are not advertised
+// in the default store and are never enabled just because a bot is the main bot.
 //
 // Three kinds of skill can be added to a bot from the store:
 //   bundled  — shipped in skills/<id> (ui-ux-pro-max, data-dashboards…): the bot's picks live in
@@ -24,9 +23,12 @@ import {
 } from "./skill-library.ts";
 import { lxs } from "./limix-lang.ts";
 
-/** Always on for every bot. "Learning new skills" itself is the skill-authoring feature, on for every bot already. */
+/** Only upstream OpenMausBot skills already shipped here are default for every bot.
+ * Limix-specific skill sources are retained for explicitly configured legacy bots, not advertised as defaults.
+ * Their current replacements should be installed and assigned as plugins or user skills.
+ */
 export const LIMIX_CORE_SKILLS: ReadonlySet<string> = new Set([
-  "create-verification-skill", "agent-reach", "windows-computer-automation", "phone-connection", "phone-harness", "reverse-engineer-anything",
+  "create-verification-skill", "data-dashboards", "phone-connection", "phone-harness", "social-posts",
 ]);
 
 /** What a shipped skill does, in the app's language (the manifest has one language; the skill itself is unchanged). */
@@ -88,7 +90,10 @@ function setBundledPick(botId: string, id: string, on: boolean): void {
 /** The shipped skills one bot has: the core ones and the ones a person added to it. */
 export function limixBundledFor(botId: string, skills: readonly BundledSkill[], helperFactory = false): BundledSkill[] {
   const picks = bundledPicks(botId);
-  return skills.filter(({ manifest }) => manifest.id === "limix-bot-factory" ? helperFactory : LIMIX_CORE_SKILLS.has(manifest.id) || picks.has(manifest.id));
+  // The main/default bot no longer receives Limix Bot Factory implicitly.
+  // The legacy argument remains for existing callers; only deliberate picks survive.
+  void helperFactory;
+  return skills.filter(({ manifest }) => LIMIX_CORE_SKILLS.has(manifest.id) || picks.has(manifest.id));
 }
 
 const slashCalled = (text: string, id: string) => new RegExp(`(^|\\s)/${id.replace(/[-]/g, "\\-")}(?=$|[\\s.,:;!?])`, "m").test(text);
@@ -148,8 +153,8 @@ function storeItems(bots: StoreBots, botId: string): StoreItem[] {
   const picks = bundledPicks(botId);
   const items = new Map<string, StoreItem>();
   for (const { manifest } of loadBundledSkills()) {
-    if (manifest.id === "limix-bot-factory" && !bot.defaultBot) continue;
-    const core = LIMIX_CORE_SKILLS.has(manifest.id) || manifest.id === "limix-bot-factory";
+    const core = LIMIX_CORE_SKILLS.has(manifest.id);
+    if (!core && !picks.has(manifest.id)) continue;
     items.set(manifest.id, { name: manifest.id, description: limixSkillText(manifest.id, manifest.description), kind: "bundled", added: core || picks.has(manifest.id), core, ready: true, warnings: 0, source: lxs("Có sẵn trong Limix Bot", "Built into Limix Bot") });
   }
   for (const skill of listLibrarySkills()) {

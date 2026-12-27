@@ -73,6 +73,9 @@ jobs:
           src/components/TeamSettingsDialog.dom.test.ts
           src/components/PluginsPanel.navigation.test.ts
           src/components/industry-gallery.test.ts
+          server/limix-skill-defaults.test.ts server/skill-library.test.ts server/skill-social-posts.test.ts server/routes/bot-skills.test.ts
+          src/components/PluginLibrary.dom.test.ts src/components/PluginLibrary.file-import.dom.test.ts
+          src/components/SidebarFooterNav.test.ts src/components/Sidebar.header.test.ts
           src/components/SettingsModal.simple.test.ts
       - name: Verify phone suggestion acceptance and composition safety
         run: >-

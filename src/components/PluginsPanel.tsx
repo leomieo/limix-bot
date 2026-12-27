@@ -479,13 +479,13 @@ export function PluginsPanel() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-xl bg-control"><PluginIcon size={24} aria-hidden="true" /></span>
-              <h2 id="plugins-title" className="text-xl font-semibold text-ink">Plugin</h2>
+              <h2 id="plugins-title" className="text-xl font-semibold text-ink">Plugins</h2>
             </div>
             <button type="button" data-tour="apps-close" onClick={close} aria-label={t("connectors.closeAria")} className="rounded-lg p-2 text-ink-secondary hover:bg-raised">
               <X size={18} />
             </button>
           </div>
-          <nav aria-label="Plugin" className="mt-4 flex flex-wrap gap-1">
+          <nav aria-label="Plugins" className="mt-4 flex flex-wrap gap-1">
             {([
               ["library", pluginText("Kho plugin", "Library")],
               ["apps", pluginText("Kết nối ứng dụng", "Connected apps")],

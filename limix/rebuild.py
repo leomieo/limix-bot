@@ -120,6 +120,13 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         for rel, edits in patches.items():
             planned[rel] = apply_layer(source(rel), edits, f"{layer}/{rel}").encode("utf-8")
 
+    # Keep only upstream defaults in the public bundled skill catalog after all layers.
+    rel = "server/routes/bot-skills.ts"
+    planned[rel] = source(rel).replace(
+        "const skills = loadBundledSkills().map(({ manifest }) =>",
+        "const skills = loadBundledSkills().filter(({ manifest }) => LIMIX_CORE_SKILLS.has(manifest.id)).map(({ manifest }) =>",
+    ).encode("utf-8")
+
     changed = []
     for rel, contents in sorted(planned.items()):
         target = root / rel

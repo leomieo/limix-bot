@@ -23,6 +23,12 @@ it("shows permissions before download and writes scope changes for the chosen te
     expect(dispatch).toHaveBeenLastCalledWith({ type: "togglePlugins", open: true, surface: "library" });
     await act(async () => root.render(createElement(PluginLibrary)));
     expect(host.querySelector('a[href*="limix-plugin-hub"]')).toBeNull();
+    const sectionNames = [...host.querySelectorAll("nav button")].map(button => button.textContent);
+    expect(sectionNames).toEqual(["Danh sách", "Kiểm duyệt", "Khám phá MCP"]);
+    expect(button("Plugin Studio")).toBeUndefined();
+    expect(button("CLI-Anything")).toBeUndefined();
+    expect(button("Thêm plugin")).toBeUndefined();
+    expect(button("Nhập plugin từ file")).toBeDefined();
     expect(button("Đồng bộ kho")).toBeDefined();
     expect(host.textContent).toContain("Kết nối MCP cần có · github");
     expect(host.querySelector("[data-plugin-icon=github] img")?.getAttribute("src")).toContain("domain=github.com");
