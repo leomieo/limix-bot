@@ -1,7 +1,8 @@
 import type { ServerText } from "../../shared/server-text.ts";
 import { fittedLine } from "../routine-lines.ts";
 // The goal run card: one receipt per run in the conversation it runs in, a room's or a one-on-one chat's.
-import type { GroupGoalRunCardData, GroupGoalRunStatus } from "../../shared/group-goal-run.ts";
+import type { GoalPlan, GroupGoalRunCardData, GroupGoalRunStatus } from "../../shared/group-goal-run.ts";
+import { resumeGoalPlan } from "../goal-plan.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
 import { GROUP_GOAL_MAX_TURNS } from "../group-goal-run.ts";
 import { buildNotification, type Notification } from "../notify.ts";
@@ -19,10 +20,12 @@ export interface LiveGoalRun {
   maxTurns: number;
   startedAt: number;
   finished: boolean;
+  plan?: GoalPlan;
+  planCanResume?: true;
 }
 
 export interface GoalCardDeps {
-  store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "patchMessage">;
+  store: Pick<Store, "appendMessage" | "bot" | "activePath" | "messagesFor" | "patchMessage">;
   routines(): Pick<RoutineManager, "finishGoalRun"> | null;
   notify(notification: Notification | null): void;
   routineSourceOwner(run: RoutineRun): { bot: BotRecord } | null;
@@ -49,8 +52,12 @@ const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
 export function createGoalCards(deps: GoalCardDeps) {
   const { store } = deps;
 
-  function start(threadId: string, coordinator: Pick<BotRecord, "id" | "name" | "color">, goal: string, runId: string): LiveGoalRun {
+  function start(threadId: string, coordinator: Pick<BotRecord, "id" | "name" | "color">, goal: string, runId: string, options: { resumePlan?: boolean } = {}): LiveGoalRun {
     const startedAt = Date.now(), language = conversationLanguage(threadId);
+    const previous = options.resumePlan ? store.activePath(threadId).findLast(message => message.kind === "goal.run" && Boolean(message.goalRun))?.goalRun : undefined;
+    const plan = options.resumePlan && previous?.planCanResume && previous.plan
+      && previous.status !== "completed" && previous.status !== "working" && previous.goal === goal ? resumeGoalPlan(previous.plan) : undefined;
+    const resumable = options.resumePlan ? { planCanResume: true as const } : {};
     const detail = serverLine(language, "server.teammates.goalCoordinating", { bot: coordinator.name });
     const card = store.appendMessage(threadId, {
       role: "bot",
@@ -67,6 +74,8 @@ export function createGoalCards(deps: GoalCardDeps) {
         maxTurns: GROUP_GOAL_MAX_TURNS,
         detail,
         startedAt,
+        ...(plan ? { plan } : {}),
+        ...resumable,
       },
     });
     return {
@@ -79,6 +88,8 @@ export function createGoalCards(deps: GoalCardDeps) {
       maxTurns: GROUP_GOAL_MAX_TURNS,
       startedAt,
       finished: false,
+      ...(plan ? { plan } : {}),
+      ...resumable,
     };
   }
 
@@ -106,6 +117,8 @@ export function createGoalCards(deps: GoalCardDeps) {
       ...detailFields(safeDetail, text),
       startedAt: run.startedAt,
       finishedAt,
+      ...(run.plan ? { plan: run.plan } : {}),
+      ...(run.planCanResume ? { planCanResume: true } : {}),
     };
     const routineRun = deps.routines()?.finishGoalRun(run.runId, status, safeDetail);
     // A scheduled team goal that stops to ask must never be filed as a quiet completion.
@@ -148,6 +161,7 @@ export function createGoalCards(deps: GoalCardDeps) {
     const current = store.messagesFor(threadId).find((message: Message) => message.id === run.cardMessageId);
     const fields = detailFields(safeDetail, text);
     if (current?.goalRun?.status === "working" && current.goalRun.detail === safeDetail && current.goalRun.detailCode === fields.detailCode
+      && current.goalRun.turnCount === run.turnCount && current.goalRun.plan?.revision === run.plan?.revision
       && JSON.stringify(current.goalRun.detailParams) === JSON.stringify(fields.detailParams)) return;
     store.patchMessage(threadId, run.cardMessageId, {
       text: serverLine(conversationLanguage(threadId), "server.teammates.goal.working", { detail: safeDetail || redactSecretsInText(run.goal) }),
@@ -161,6 +175,8 @@ export function createGoalCards(deps: GoalCardDeps) {
         maxTurns: run.maxTurns,
         ...fields,
         startedAt: run.startedAt,
+        ...(run.plan ? { plan: run.plan } : {}),
+        ...(run.planCanResume ? { planCanResume: true } : {}),
       },
     });
   }

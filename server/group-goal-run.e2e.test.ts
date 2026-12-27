@@ -28,10 +28,19 @@ let stderr = "";
 const completeReplies = [
   [
     "Scout should verify the draft.\n<openmaus-goal>{\"status\":\"continue\",",
-    "\"next\":\"Scout\",\"instruction\":\"Verify the draft and report evidence\",\"detail\":\"Draft prepared\"}</openmaus-goal>",
+    "\"next\":\"Scout\",\"instruction\":\"Verify the draft and report evidence\",\"detail\":\"Draft prepared\",\"plan\":"
+      + JSON.stringify([
+        { id: "t1", title: "Prepare draft", owner: "Lead", status: "completed", dependsOn: [], evidence: "Draft produced" },
+        { id: "t2", title: "Verify draft", owner: "Scout", status: "in_progress", dependsOn: ["t1"] },
+      ]) + "}</openmaus-goal>",
   ],
   "The draft is accurate and the cited evidence checks out.",
-  "The verified draft is ready to ship.\n<openmaus-goal>{\"status\":\"completed\",\"detail\":\"Draft produced and independently verified.\"}</openmaus-goal>",
+  "The verified draft is ready to ship.\n<openmaus-goal>" + JSON.stringify({
+    status: "completed", detail: "Draft produced and independently verified.", plan: [
+      { id: "t1", title: "Prepare draft", owner: "Lead", status: "completed", dependsOn: [], evidence: "Draft produced" },
+      { id: "t2", title: "Verify draft", owner: "Scout", status: "completed", dependsOn: ["t1"], evidence: "Scout checked the evidence" },
+    ],
+  }) + "</openmaus-goal>",
 ];
 
 const loopReplies = Array.from({ length: 13 }, (_, index) =>
@@ -205,6 +214,7 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
+      OMB_DATA_DIR: data, // isolate fixture data regardless of product branding
       OMB_PORT: String(port),
       OMB_WEBHOOK_PORT: String(port + 1),
       OMB_STATIC_DIR: staticDir,
@@ -265,6 +275,10 @@ describe("goal-driven channel runs", () => {
       coordinatorBotId: lead.id,
       turnCount: 3,
       detail: "Draft produced and independently verified.",
+      plan: { revision: 2, items: [
+        { id: "t1", ownerBotId: lead.id, status: "completed" },
+        { id: "t2", ownerBotId: scout.id, status: "completed", dependsOn: ["t1"], evidence: "Scout checked the evidence" },
+      ] },
     });
 
     const state = (await api("GET", "/api/bots?messages=30")).body;

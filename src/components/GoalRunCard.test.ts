@@ -63,6 +63,27 @@ describe("GoalRunCard", () => {
     expect(renderToStaticMarkup(createElement(GoalRunCard, { message: message("working") }))).not.toContain("<button");
   });
 
+  it("shows task counts, owner and dependencies in the existing goal card", () => {
+    const planned = message("working");
+    planned.goalRun!.plan = { revision: 2, items: [
+      { id: "t1", title: "Write draft", status: "completed", ownerBotId: "a", ownerName: "Writer", dependsOn: [], evidence: "Draft saved" },
+      { id: "t2", title: "Review draft", status: "in_progress", ownerBotId: "b", ownerName: "Reviewer", dependsOn: ["t1"] },
+      { id: "t3", title: "Deliver", status: "pending", ownerBotId: "a", ownerName: "Writer", dependsOn: ["t2"] },
+    ] };
+    const markup = renderToStaticMarkup(createElement(GoalRunCard, { message: planned }));
+    expect(markup).toContain("Project plan");
+    expect(markup).toContain("1 completed");
+    expect(markup).toContain("1 in progress");
+    expect(markup).toContain("1 pending");
+    expect(markup).toContain("Reviewer");
+    expect(markup).toContain("Depends on");
+    expect(markup).toContain("Draft saved");
+    expect(markup).toContain("Agent-reported");
+    expect(markup).toContain('data-plan-status="completed"');
+    const stopped = { ...planned, goalRun: { ...planned.goalRun!, status: "stopped" as const } };
+    expect(renderToStaticMarkup(createElement(GoalRunCard, { message: stopped }))).toContain("In progress when stopped");
+  });
+
   it("keeps an incomplete payload readable", () => {
     const legacy: Message = {
       id: "goal-run-fallback",

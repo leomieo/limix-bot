@@ -10,7 +10,7 @@ Bản 0.3.137 dùng câu người dùng vừa gửi và câu bot vừa trả l�
 
 Ở chế độ tự động, Limix kiểm tra quyền đọc, trạng thái lượt và mô hình của luồng. Nếu bộ xử lý nhận ra cuộc trò chuyện đã kết thúc, một câu hỏi về sở thích còn bỏ ngỏ, một lựa chọn người dùng đã nêu rõ, hoặc một giải pháp tạm thời trái với yêu cầu trước đó, nó có thể quyết định ngay. Với các trường hợp khác, bộ xử lý yêu cầu mô hình đưa ra một câu từ góc nhìn người dùng. Lượt dự đoán chỉ tạo văn bản và có giới hạn thời gian 12 giây. Yêu cầu trùng được gộp và kết quả được giữ trong bộ nhớ tối đa năm phút. Một mô hình trả về null sẽ để trống ô nhập.
 
-Nhóm chat và nhà cung cấp thiếu phương thức tạo văn bản tương thích dùng quy tắc cục bộ. Người dùng có thể chọn **Tự động**, **Chỉ dùng quy tắc cục bộ** hoặc **Tắt** trong phần cài đặt giao diện trên thiết bị. Khi gợi ý hiện, Tab chèn câu và Escape bỏ qua.
+Nhóm chat và nhà cung cấp thiếu phương thức tạo văn bản tương thích dùng quy tắc cục bộ. Người dùng có thể chọn **Tự động**, **Chỉ dùng quy tắc cục bộ** hoặc **Tắt** trong phần cài đặt giao diện trên thiết bị. Khi gợi ý hiện, Tab chèn câu và Escape bỏ qua. Trên điện thoại, nhấn dấu cách khi ô nhập còn trống và đang có gợi ý, hoặc chạm nút gợi ý, để điền bản nháp; thao tác này không gửi tin nhắn. Phím dấu cách vẫn nhập bình thường nếu không có gợi ý.
 
 ## Kiểm tra chất lượng trên hội thoại giả lập
 

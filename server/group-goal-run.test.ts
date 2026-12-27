@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GoalPlan } from "../shared/group-goal-run.ts";
 import {
   GROUP_GOAL_CONTROL_CLOSE,
   GROUP_GOAL_CONTROL_OPEN,
@@ -116,14 +117,14 @@ describe("groupGoalCoordinatorInstructions harness note", () => {
   });
 });
 
-const envelope = (decision: Record<string, string>) =>
+const envelope = (decision: Record<string, unknown>) =>
   `Update.\n${GROUP_GOAL_CONTROL_OPEN}${JSON.stringify(decision)}${GROUP_GOAL_CONTROL_CLOSE}`;
 const settled = (replyText: string): GoalStepResult => ({ ran: true, replyText, outcome: "settled" });
 
 /** Drives the real loop with scripted steps; a step that runs counts one turn, as a claimed member turn does. */
 function goalRun(options: { solo?: boolean; members?: Array<{ id: string; name: string }>; steps: Array<GoalStepResult | ((call: number) => GoalStepResult)>; cancelAfter?: number }) {
   const members = options.members ?? [{ id: "solo-id", name: "Solo" }];
-  const run = { goal: "Get every test passing", turnCount: 0, maxTurns: GROUP_GOAL_MAX_TURNS, finished: false };
+  const run: { goal: string; turnCount: number; maxTurns: number; finished: boolean; plan?: GoalPlan } = { goal: "Get every test passing", turnCount: 0, maxTurns: GROUP_GOAL_MAX_TURNS, finished: false };
   const calls: Array<{ bot: string; coordinator: boolean; instructions: string }> = [];
   const finished: Array<{ status: GoalRunEnd; detail: string }> = [];
   const progress: string[] = [];
@@ -241,5 +242,77 @@ describe("one goal-run loop for a room and a one-on-one chat", () => {
     expect(goal.calls.map((call) => [call.bot, call.coordinator])).toEqual([["lead-id", true], ["scout-id", false], ["lead-id", true]]);
     expect(goal.calls[0]!.instructions).toContain("Available room members: Lead (lead-id), Scout (scout-id).");
     expect(goal.finished).toEqual([{ status: "completed", detail: "Draft verified." }]);
+  });
+});
+
+describe("project plan orchestration", () => {
+  const item = (id: string, status: string, owner: string, dependsOn: string[] = [], evidence?: string) =>
+    ({ id, title: "Task " + id, status, owner, dependsOn, ...(evidence ? { evidence } : {}) });
+
+  it("asks for multi-step planning first and passes the durable plan into the next solo turn", async () => {
+    const active = [item("t1", "in_progress", "solo-id"), item("t2", "pending", "solo-id", ["t1"])];
+    const final = [item("t1", "completed", "solo-id", [], "Built"), item("t2", "completed", "solo-id", ["t1"], "Tests passed")];
+    const goal = goalRun({
+      solo: true,
+      steps: [
+        settled(envelope({ status: "continue", next: "solo-id", instruction: "Build", detail: "Plan ready", plan: active })),
+        settled(envelope({ status: "completed", detail: "All done", plan: final })),
+      ],
+    });
+    await goal.done;
+    expect(goal.calls[0]?.instructions).toContain("make a short concrete checklist first");
+    expect(goal.calls[1]?.instructions).toContain("Current durable plan");
+    expect(goal.calls[1]?.instructions).toContain('"id":"t2"');
+    expect(goal.run.plan?.items.map(task => task.status)).toEqual(["completed", "completed"]);
+    expect(goal.run.plan?.revision).toBe(2);
+    expect(goal.finished).toEqual([{ status: "completed", detail: "All done" }]);
+    expect(goal.progress).toContain("Plan ready");
+  });
+
+  it("never accepts worker-authored plan mutations, and retains coordinator ownership", async () => {
+    const active = [item("t1", "in_progress", "worker-id")];
+    const final = [item("t1", "completed", "worker-id", [], "Worker returned checked result")];
+    const goal = goalRun({
+      members: [{ id: "lead-id", name: "Lead" }, { id: "worker-id", name: "Worker" }],
+      steps: [
+        settled(envelope({ status: "continue", next: "worker-id", instruction: "Check", plan: active })),
+        settled(envelope({ status: "completed", detail: "Claimed", plan: [item("evil", "completed", "lead-id", [], "Fake")] })),
+        settled(envelope({ status: "completed", detail: "Reviewed", plan: final })),
+      ],
+    });
+    await goal.done;
+    expect(goal.calls.map(call => call.bot)).toEqual(["lead-id", "worker-id", "lead-id"]);
+    expect(goal.calls[1]?.instructions).toContain("Active plan task: t1 - Task t1");
+    expect(goal.calls[2]?.instructions).toContain('"id":"t1"');
+    expect(goal.calls[2]?.instructions).not.toContain('"id":"evil"');
+    expect(goal.run.plan?.items[0]?.ownerBotId).toBe("worker-id");
+    expect(goal.run.plan?.items[0]?.status).toBe("completed");
+  });
+
+  it("rejects an assignment that conflicts with the active plan owner before a worker runs", async () => {
+    const goal = goalRun({
+      members: [{ id: "lead-id", name: "Lead" }, { id: "worker-id", name: "Worker" }],
+      steps: [
+        settled(envelope({ status: "continue", next: "worker-id", instruction: "Check", plan: [item("t1", "in_progress", "lead-id")] })),
+        settled(envelope({ status: "blocked", detail: "Cannot assign" })),
+      ],
+    });
+    await goal.done;
+    expect(goal.calls.map(call => call.bot)).toEqual(["lead-id", "lead-id"]);
+    expect(goal.calls[1]?.instructions).toContain("plan needs one ready in_progress task");
+    expect(goal.run.plan).toBeUndefined();
+  });
+
+  it("never completes a goal while its plan is unfinished and bounds correction turns", async () => {
+    const plan = [item("t1", "pending", "solo-id")];
+    const goal = goalRun({
+      solo: true,
+      steps: [settled(envelope({ status: "completed", detail: "Claimed done", plan }))],
+    });
+    await goal.done;
+    expect(goal.calls).toHaveLength(3);
+    expect(goal.finished[0]?.status).toBe("blocked");
+    expect(goal.finished[0]?.detail).toContain("unfinished");
+    expect(goal.run.plan?.items[0]?.status).toBe("pending");
   });
 });

@@ -1,3 +1,17 @@
+Limix Bot 0.3.205
+
+## Tiếng Việt
+
+- **Kế hoạch dự án** - Chế độ Mục tiêu hiển thị danh sách công việc, số việc hoàn thành/đang làm/đang chờ, bot phụ trách, phụ thuộc và kết quả do bot báo cáo.
+- **Tiếp tục công việc** - Khi chạy lại cùng mục tiêu chưa hoàn thành, giữ kế hoạch của đúng cuộc trò chuyện và kiểm tra lại các kết quả cũ.
+- **Gợi ý trên điện thoại** - Nhấn dấu cách hoặc chạm để điền gợi ý vào bản nháp, không tự gửi. Máy tính vẫn dùng Tab.
+
+## English
+
+- **Project plan** - Goal Mode shows a durable checklist with counts, owners, dependencies and agent-reported results.
+- **Resume work** - An explicit rerun of the same unfinished goal can retain its conversation's plan and revisit prior results.
+- **Phone suggestions** - Press Space or tap to insert a suggestion into the draft without sending. Desktop retains Tab.
+
 Limix Bot 0.3.204
 
 ## Tiếng Việt

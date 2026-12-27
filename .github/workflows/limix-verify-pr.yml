@@ -74,6 +74,21 @@ jobs:
           src/components/PluginsPanel.navigation.test.ts
           src/components/industry-gallery.test.ts
           src/components/SettingsModal.simple.test.ts
+      - name: Verify phone suggestion acceptance and composition safety
+        run: >-
+          pnpm exec vitest run
+          src/components/Composer.phone.test.ts src/components/Composer.simple.test.ts
+          src/components/Composer.ime.test.ts src/lib/use-chat-prediction.test.ts
+          server/next-message-suggestion.test.ts
+      - name: Verify durable project plans and progress
+        run: >-
+          pnpm exec vitest run
+          server/goal-plan.test.ts server/group-goal-run.test.ts server/group-tasks.test.ts
+          server/host/one-on-one-goals.test.ts src/components/GoalRunCard.test.ts
+      - name: Verify project plan in solo and group goals
+        run: >-
+          pnpm exec vitest run
+          server/group-goal-run-one-on-one.e2e.test.ts server/group-goal-run.e2e.test.ts
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify managed Cloud backup, rollback, and progress

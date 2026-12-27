@@ -744,6 +744,19 @@ export function Composer({
     !group && provider?.capabilities?.backgroundText && mayStop ? bot?.id : undefined,
     threadId, latest?.id, JSON.stringify(bot?.modelSelection), locale, Boolean(canSuggest && request), localSuggestion,
   );
+  // Mobile virtual keyboards may emit input without a keydown. Both paths insert a draft, never send it.
+  const acceptSuggestion = (input: HTMLTextAreaElement, expectedValue = "") => {
+    if (!suggestion || text || input.value !== expectedValue) return false;
+    const accepted = suggestion;
+    editText(accepted);
+    setCaret(accepted.length);
+    requestAnimationFrame(() => {
+      if (!input.isConnected || input.value !== accepted) return;
+      input.focus();
+      input.setSelectionRange(accepted.length, accepted.length);
+    });
+    return true;
+  };
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return (
@@ -805,6 +818,11 @@ export function Composer({
           }}
           onEdit={locked ? undefined : editQueued}
         /><TeamAudienceLabel bot={bot} group={group} />
+        {singleRow && suggestion && <button type="button" data-accept-chat-suggestion
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => { const input = inputRef.current; if (input && acceptSuggestion(input)) input.focus(); }}
+          className="mb-1 ml-auto block rounded-md px-2 py-1 text-[11px] text-ink-secondary hover:bg-raised"
+        >{lx("Nhấn dấu cách hoặc chạm để dùng gợi ý", "Press Space or tap to use suggestion")}</button>}
         <div className="relative">
           {/* Plain canvas behind the composer and the strip below it, so the transcript ends at the composer
               with no fade. Simple mode starts it at the composer's top edge, Advanced at its middle. */}
@@ -882,6 +900,10 @@ export function Composer({
           rows={1}
           value={text}
           onChange={(e) => {
+            // iOS/Android can deliver the space bar as an insertText input event, with no keydown.
+            const inputEvent = e.nativeEvent as InputEvent;
+            if (singleRow && inputEvent.inputType === "insertText" && inputEvent.data === " " && !inputEvent.isComposing
+              && e.currentTarget.value === " " && acceptSuggestion(e.currentTarget, " ")) return;
             if (recording) stopDictation();
             editText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
@@ -937,16 +959,10 @@ export function Composer({
               dismissSuggestion();
               return;
             }
-            if (suggestion && e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            if (suggestion && (e.key === "Tab" || (singleRow && e.key === " "))
+              && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey
+              && !e.repeat && acceptSuggestion(e.currentTarget)) {
               e.preventDefault();
-              const input = e.currentTarget;
-              editText(suggestion);
-              setCaret(suggestion.length);
-              requestAnimationFrame(() => {
-                if (!input.isConnected || input.value !== suggestion) return;
-                input.focus();
-                input.setSelectionRange(suggestion.length, suggestion.length);
-              });
               return;
             }
             if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
@@ -977,8 +993,10 @@ export function Composer({
           // is pending.
           disabled={blocking || locked}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
-          aria-keyshortcuts={suggestion ? "Tab" : undefined}
-          aria-description={suggestion ? lx("Nhấn Tab để dùng gợi ý.", "Press Tab to use the suggestion.") : undefined}
+          aria-keyshortcuts={suggestion ? (singleRow ? "Space Tab" : "Tab") : undefined}
+          aria-description={suggestion ? (singleRow
+            ? lx("Nhấn dấu cách để dùng gợi ý.", "Press Space to use the suggestion.")
+            : lx("Nhấn Tab để dùng gợi ý.", "Press Tab to use the suggestion.")) : undefined}
           placeholder={suggestion ?? composerPlaceholder({
             simple: !advanced, locked: setupLocked, approval: blocking, attaching: attachmentPending, listening: recording,
             replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],

@@ -14,7 +14,7 @@ import { freePortBlock } from "./testing/ports.ts";
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
-const envelope = (decision: Record<string, string>) => `<openmaus-goal>${JSON.stringify(decision)}</openmaus-goal>`;
+const envelope = (decision: Record<string, unknown>) => `<openmaus-goal>${JSON.stringify(decision)}</openmaus-goal>`;
 
 let child: ChildProcess;
 let home = "";
@@ -75,8 +75,14 @@ beforeAll(async () => {
       done: fixture("done", {
         FAKE_CLAUDE_MODE: "happy",
         FAKE_CLAUDE_REPLIES: JSON.stringify([
-          `I fixed the parser test.\n${envelope({ status: "continue", next: "Solo", instruction: "Fix the last failing test", detail: "One test left" })}`,
-          `Every test passes now.\n${envelope({ status: "completed", detail: "All tests pass." })}`,
+          `I fixed the parser test.\n${envelope({ status: "continue", next: "Solo", instruction: "Fix the last failing test", detail: "One test left", plan: [
+            { id: "t1", title: "Repair parser", owner: "Solo", status: "completed", dependsOn: [], evidence: "Parser test passes" },
+            { id: "t2", title: "Repair final test", owner: "Solo", status: "in_progress", dependsOn: ["t1"] },
+          ] })}`,
+          `Every test passes now.\n${envelope({ status: "completed", detail: "All tests pass.", plan: [
+            { id: "t1", title: "Repair parser", owner: "Solo", status: "completed", dependsOn: [], evidence: "Parser test passes" },
+            { id: "t2", title: "Repair final test", owner: "Solo", status: "completed", dependsOn: ["t1"], evidence: "Final test passes" },
+          ] })}`,
         ]),
       }),
       loop: fixture("loop", {
@@ -113,6 +119,7 @@ ${envelope({ status: "completed", detail: "Done." })}`]),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
+      OMB_DATA_DIR: data, // isolate fixture data regardless of product branding
       OMB_PORT: String(port),
       OMB_WEBHOOK_PORT: String(port + 1),
     },
@@ -149,6 +156,10 @@ describe("one-on-one goal runs (a room of one)", () => {
       turnCount: 2,
       maxTurns: 13,
       detail: "All tests pass.",
+      plan: { revision: 2, items: [
+        { id: "t1", status: "completed", ownerBotId: bot.id, evidence: "Parser test passes" },
+        { id: "t2", status: "completed", ownerBotId: bot.id, dependsOn: ["t1"], evidence: "Final test passes" },
+      ] },
     });
     await expect.poll(() => busy(bot.id)).toBe(false);
 
@@ -157,6 +168,7 @@ describe("one-on-one goal runs (a room of one)", () => {
     expect(sentPrompts[0]).toContain("You are working alone toward a bounded goal.");
     expect(sentPrompts[0]).toContain("Get every test passing");
     expect(sentPrompts[1]).toContain("Your next step: Fix the last failing test");
+    expect(sentPrompts[1]).toContain("Current durable plan");
 
     const messages = await messagesIn(bot.threadId);
     const afterGoal = messages.slice(messages.findIndex((message) => message.id === sent.body.message.id) + 1);

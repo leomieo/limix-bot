@@ -161,6 +161,68 @@ describe("channel tasks", () => {
       .toBe("completed");
   });
 
+  it("persists goal plan updates and resumes only a manually repeated same goal on its active branch", async () => {
+    const { store, Store } = await freshStore();
+    await import("./server-line-packs.ts");
+    const { createGoalCards } = await import("./host/goal-cards.ts");
+    const bot = store.createBot();
+    const channel = store.createGroup("Product", [bot.id]);
+    const thread = channel.threadId;
+    const request = store.appendMessage(thread, { role: "user", kind: "text", text: "Prepare report" });
+    const cards = createGoalCards({ store, routines: () => null, notify: () => {}, routineSourceOwner: () => null, routineSourceThread: () => null });
+    const run = cards.start(thread, bot, request.text!, "run-first", { resumePlan: true });
+    run.plan = { revision: 1, items: [
+      { id: "t1", title: "Extract data", status: "completed", ownerBotId: bot.id, ownerName: bot.name, dependsOn: [], evidence: "CSV saved" },
+      { id: "t2", title: "Review report", status: "in_progress", ownerBotId: bot.id, ownerName: bot.name, dependsOn: ["t1"] },
+    ] };
+    // Same detail and same turn count must still persist a changed plan.
+    const detail = store.messagesFor(thread).find(message => message.id === run.cardMessageId)?.goalRun?.detail;
+    cards.progress(thread, run, detail!);
+    expect(store.messagesFor(thread).find(message => message.id === run.cardMessageId)?.goalRun?.plan).toEqual(run.plan);
+    expect(store.reconcileInterruptedGroupGoals()).toBe(1);
+    const reloaded = new Store(() => ({ instanceId: "claude", model: "m" }));
+    expect(reloaded.messagesFor(thread).find(message => message.id === run.cardMessageId)?.goalRun).toMatchObject({
+      status: "failed", plan: run.plan, planCanResume: true,
+    });
+    const afterRestart = createGoalCards({ store: reloaded, routines: () => null, notify: () => {}, routineSourceOwner: () => null, routineSourceThread: () => null });
+    const anotherThread = reloaded.createGroupTask(channel.id)!.threadId;
+    expect(afterRestart.start(anotherThread, bot, "Prepare report", "run-unrelated", { resumePlan: true }).plan).toBeUndefined();
+    // Scheduled runs never inherit a manually stopped plan.
+    const scheduled = afterRestart.start(thread, bot, "Prepare report", "run-scheduled");
+    expect(scheduled.plan).toBeUndefined();
+    afterRestart.finish(thread, scheduled, "stopped", "Wait", () => true);
+    expect(afterRestart.start(thread, bot, "Prepare report", "run-manual-after-schedule", { resumePlan: true }).plan).toBeUndefined();
+
+    // The actual manual rerun on the active first-goal branch restores only outstanding work.
+    const originalLeaf = reloaded.setActiveLeaf(thread, run.cardMessageId);
+    expect(originalLeaf).toBeTruthy();
+    // Forking after the original request hides the old plan in the abandoned branch.
+    const forked = reloaded.branchMessage(thread, request.id, "Prepare report")!;
+    const fresh = afterRestart.start(thread, bot, "Prepare report", "run-fork", { resumePlan: true });
+    expect(fresh.plan).toBeUndefined();
+    expect(reloaded.activePath(thread).map(message => message.id)).toContain(forked.id);
+  });
+
+  it("resumes only the unfinished manual checklist when the exact goal is repeated", async () => {
+    const { store } = await freshStore();
+    await import("./server-line-packs.ts");
+    const { createGoalCards } = await import("./host/goal-cards.ts");
+    const bot = store.createBot();
+    const cards = createGoalCards({ store, routines: () => null, notify: () => {}, routineSourceOwner: () => null, routineSourceThread: () => null });
+    const run = cards.start(bot.threadId, bot, "Same goal", "run-first", { resumePlan: true });
+    run.plan = { revision: 3, items: [
+      { id: "t1", title: "Done", status: "completed", ownerBotId: bot.id, ownerName: bot.name, dependsOn: [], evidence: "Artifact exists" },
+      { id: "t2", title: "Continue", status: "in_progress", ownerBotId: bot.id, ownerName: bot.name, dependsOn: ["t1"] },
+    ] };
+    cards.finish(bot.threadId, run, "stopped", "Paused by user", () => true);
+    const retry = cards.start(bot.threadId, bot, "Same goal", "run-retry", { resumePlan: true });
+    expect(retry.plan?.revision).toBe(4);
+    expect(retry.plan?.items.map(item => item.status)).toEqual(["completed", "pending"]);
+    expect(run.plan?.items[1]?.status).toBe("in_progress");
+    cards.finish(bot.threadId, retry, "completed", "Finished", () => true);
+    expect(cards.start(bot.threadId, bot, "Same goal", "run-new", { resumePlan: true }).plan).toBeUndefined();
+  });
+
   it("keeps a longer turn limit on one conversation and reloads it", async () => {
     const { store, Store } = await freshStore();
     const bot = store.createBot();
