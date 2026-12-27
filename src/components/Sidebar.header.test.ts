@@ -236,7 +236,7 @@ describe("sidebar top row", () => {
       at("data-sidebar-account"),
     ];
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="plugins"[^>]*aria-label="Plugin"[^>]*class="[^"]*\bsize-9\b/);
+    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="plugins"[^>]*aria-label="Plugins"[^>]*class="[^"]*\bsize-9\b/);
     expect(foot).not.toContain("data-workspace-switcher");
     expect(foot).not.toContain('data-sidebar-nav="automations"');
     expect(foot).not.toContain('data-sidebar-nav="team-map"');
@@ -362,7 +362,7 @@ describe("sidebar foot in Simple mode", () => {
     expect(html.match(/data-sidebar-nav="plugins"/g)).toHaveLength(1);
     expect(foot.indexOf("data-sidebar-account")).toBeGreaterThan(-1);
     expect(foot.indexOf("data-sidebar-account")).toBeLessThan(foot.indexOf('data-sidebar-nav="plugins"'));
-    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="plugins"[^>]*aria-label="Plugin"/);
+    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="plugins"[^>]*aria-label="Plugins"/);
     expect(foot).toContain("lucide-limix-plugin");
   });
 

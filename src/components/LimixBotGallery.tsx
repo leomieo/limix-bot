@@ -63,7 +63,7 @@ export function templateCards(bots: Omit<Card, "builtIn">[]): Card[] {
     : READY_BOTS.map(builtInCard);
   // Same catalog ID must never render twice. Keep the authoritative local template first.
   const unique = new Map<string, Card>();
-  for (const card of [...INDUSTRY_BOTS.map(builtInCard), ...general]) {
+  for (const card of [...INDUSTRY_BOTS.filter(bot => bot.id === INDUSTRY_CARE_SKILL).map(builtInCard), ...general]) {
     if (!unique.has(card.id)) unique.set(card.id, card);
   }
   return [...unique.values()];
@@ -93,7 +93,6 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
   const { state, dispatch } = useStore();
   const [category, setCategory] = useState<ReadyBotCategory | null>(null);
   const [industry, setIndustry] = useState("");
-  const [showAll, setShowAll] = useState(false);
   const [cards, setCards] = useState<Card[]>(() => remembered ?? templateCards([]));
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -160,15 +159,14 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
     }
   };
 
-  // Keep specialist variants discoverable without flooding the first page.
-  // This only changes the gallery projection, never the template IDs or bot records.
-  const compact = !suggestion && !industry && !search.trim() && !showAll;
-  const isSpecialist = (card: Card) => card.builtIn && card.id !== INDUSTRY_CARE_SKILL && Boolean(industryTemplate(card.id));
-  const specialistCount = cards.filter(card => isSpecialist(card) && (!category || card.category === category)).length;
-  const visible = cards.filter(card => {
+  // The public store no longer contains the 30 overlapping industry variants.
+  // An explicit department workflow may still construct a specialty role for that request.
+  const availableCards = suggestion === "department"
+    ? INDUSTRY_BOTS.filter(bot => bot.id !== INDUSTRY_CARE_SKILL).map(builtInCard)
+    : cards;
+  const visible = availableCards.filter(card => {
     if (suggestion === "support") return card.builtIn && card.id === INDUSTRY_CARE_SKILL && matches(card, search);
     if (suggestion === "department" && (!card.builtIn || card.id === INDUSTRY_CARE_SKILL || !industryTemplate(card.id))) return false;
-    if (compact && isSpecialist(card)) return false;
     return (!category || card.category === category) && matches(card, search)
       && (!industry || (card.builtIn && (card.id === INDUSTRY_CARE_SKILL || card.id.startsWith(`industry-${industry}-`))));
   });
@@ -187,18 +185,12 @@ export function LimixBotGallery({ search, onDialog, onAdded, revision = 0, sugge
           category === value ? "bg-ink text-panel" : "bg-raised/70 text-ink-secondary hover:text-ink")}>
         {value ? t(CATEGORY_KEYS[value]) : t("readyBots.all")}
       </button>)}
-      {suggestion !== "support" && <select value={industry} aria-label={lx("Lọc mẫu bot theo ngành", "Filter bot templates by industry")}
+      {suggestion === "department" && <select value={industry} aria-label={lx("Lọc mẫu bot theo ngành", "Filter bot templates by industry")}
         className="rounded-full border border-hairline bg-panel px-3 py-1 text-[13px] text-ink"
         onChange={(event) => { setIndustry(event.target.value); setCategory(null); }}>
         <option value="">{lx("Chọn ngành", "Choose an industry")}</option>
         {INDUSTRY_PROFILES.map((profile) => <option key={profile.slug} value={profile.slug}>{profile.name}</option>)}
       </select>}
-      {!suggestion && !industry && !search.trim() && specialistCount > 0 && <button
-        type="button" data-ready-bot-show-all aria-pressed={showAll}
-        onClick={() => setShowAll(value => !value)}
-        className="rounded-full border border-hairline px-3 py-1 text-[13px] font-medium text-accent-text hover:bg-raised">
-        {showAll ? lx("Thu gọn mẫu", "Show essentials") : lx(`Xem thêm ${specialistCount} mẫu chuyên ngành`, `Show ${specialistCount} more specialist templates`)}
-      </button>}
     </div>
     {error && <p role="alert" className="mb-3 rounded-xl bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</p>}
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">

@@ -1,3 +1,17 @@
+Limix Bot 0.3.206
+
+## Tiếng Việt
+
+- **Plugins** - Đổi tên mục, giảm các tab trùng; giữ nhập plugin từ file, kiểm duyệt và khám phá MCP.
+- **Skill mặc định** - Chỉ giữ năm skill gốc của OpenMausBot đang có. Skill chuyên môn được gắn theo plugin hoặc do người dùng chọn, không gắn tự động cho bot chính.
+- **Bot mẫu và kho skill** - Danh sách gọn hơn, giảm mẫu trùng và skill cũ; không làm thay đổi bot và plugin đã cấu hình.
+
+## English
+
+- **Plugins** - Simplified navigation; file import, review and MCP discovery remain available.
+- **Default skills** - Keep five existing OpenMausBot native skills. Optional skills come from explicit assignments or plugins, not automatic main-bot enrollment.
+- **Template and skill libraries** - Curated smaller catalogs; existing configured bots and plugins are preserved.
+
 Limix Bot 0.3.205
 
 ## Tiếng Việt

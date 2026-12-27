@@ -66,7 +66,7 @@ function NavRow({
 
 export function SidebarAppsButton() {
   const { state, dispatch } = useStore();
-  const label = "Plugin";
+  const label = "Plugins";
   return (
     <button
       type="button"
@@ -148,7 +148,7 @@ export function SidebarFooterNav({
   if (!advanced && !iconsOnly) return null;
   const appsRow = iconsOnly && <NavRow
     id="apps"
-    label="Plugin"
+    label="Plugins"
     tourId="nav-apps"
     iconsOnly={iconsOnly}
     rail={rail}

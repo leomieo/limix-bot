@@ -1,5 +1,4 @@
-import { lazy, Suspense } from "react";
-import { FileUp, Plus, RefreshCw, Search } from "lucide-react";
+import { FileUp, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -16,7 +15,6 @@ import { PluginApproval, PluginExecutionConsent } from "./PluginExecutionConsent
 import { HurdleReview } from "./HurdleReview";
 import { PluginHistory } from "./PluginHistory";
 import { FactoryPluginPins } from "./FactoryPluginPins";
-import { HybridPluginStudio } from "./HybridPluginStudio";
 import { inferPluginServiceIcon, pluginContentKinds, pluginEnabled, type HybridPluginManifest, type InstalledPlugin, type PluginIndexEntry, type PluginLibrary as Library } from "../../shared/plugin-hub";
 
 type View = Library & { bots: { id: string; name: string; section?: string }[]; teams: string[] };
@@ -33,7 +31,7 @@ const errorMessages: Record<string, string> = {
   "Review the installed version first": "Hãy mở lại kho để xem phiên bản đã cài.",
   "The saved plugin library could not be read": "Không đọc được dữ liệu kho plugin đã lưu.",
 };
-export const pluginLabel = () => "Plugin";
+export const pluginLabel = () => "Plugins";
 
 export function SidebarPluginButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const { state, dispatch } = useStore();
@@ -53,8 +51,7 @@ export function SidebarPluginButton({ iconOnly = false }: { iconOnly?: boolean }
   );
 }
 
-const CliTools = lazy(() => import("./CliTools"));
-type Surface = "catalog" | "review" | "mcp" | "studio" | "cli";
+type Surface = "catalog" | "review" | "mcp";
 type Row = { info: PluginIndexEntry; installed?: InstalledPlugin; catalog?: PluginIndexEntry };
 
 function rowsOf(view: View): Row[] {
@@ -165,7 +162,7 @@ export function PluginLibrary() {
   const pendingRows = focusedPending ? [focusedPending,...pending.filter(p=>p.sha256!==focusedPending.sha256)] : pending;
   const sections: [Surface,string][] = [
     ["catalog",line("Danh sách","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
-    ["mcp",line("Khám phá MCP","Discover MCP")],["studio","Plugin Studio"], ["cli", line("CLI-Anything / Công cụ dòng lệnh", "CLI-Anything / Command-line tools")]
+    ["mcp",line("Khám phá MCP","Discover MCP")]
   ];
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
@@ -182,13 +179,10 @@ export function PluginLibrary() {
       <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy || importingFile} onClick={() => fileInput.current?.click()}>
         <FileUp size={15} aria-hidden="true"/>{line("Nhập plugin từ file", "Import plugin from file")}
       </button>
-      <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-ink px-3 py-1.5 text-sm text-app" onClick={() => setSurface("studio")}><Plus size={15}/>{line("Thêm plugin", "Add plugin")}</button>
     </div>
     </div>
     {error && <p role="alert" className="text-danger">{lang === "vi" ? errorMessages[error] ?? pluginError(error) : error}</p>}
     {busy && <p role="status">{line("Đang xử lý…", "Working…")}</p>}
-    {surface === "cli" && <Suspense fallback={<p>{line("Đang tải…", "Loading…")}</p>}><CliTools bots={view?.bots ?? []} installed={view?.installed ?? []} busy={busy} build={async contract => { if (await act({action:"build-cli",contract})) setSurface("review"); }}/></Suspense>}
-    {surface === "studio" && <HybridPluginStudio bots={view?.bots ?? []} busy={busy} stage={async manifest => { if (await act({action:"import",manifest})) setSurface("review"); }} />}
     {surface === "mcp" && <HybridMcpSkills stage={async (server,skill) => {
       if (await act({ action:"stage",server,uri:skill.uri,revision:skill.revision }, endpoint + "/mcp")) setSurface("review");
     }} />}

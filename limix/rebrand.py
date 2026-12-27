@@ -2371,3 +2371,9 @@ for path in ("scripts/control-omb.ts", "server/testing/restartable-server.ts",
                           .replace("openmausbot-verify-data-", "limixbot-verify-data-"))
 
 edit("server/index.ts", lambda s: s.replace("import { createImageToolRoutes }", "import { createImageToolRoutes, IMAGE_MESSAGES }"))
+
+# Keep only the native upstream defaults in the public bundled skill catalog.
+edit("server/routes/bot-skills.ts", lambda s: s.replace(
+    "const skills = loadBundledSkills().map(({ manifest }) =>",
+    "const skills = loadBundledSkills().filter(({ manifest }) => LIMIX_CORE_SKILLS.has(manifest.id)).map(({ manifest }) =>",
+))
