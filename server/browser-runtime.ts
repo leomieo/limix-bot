@@ -1,6 +1,6 @@
 import { killCliTree, spawnCli } from "./procs.ts";
 import { scrubHeldSecrets } from "../shared/redact.ts";
-import { DEFAULT_BROWSER_RESULT_BUDGET, describePageChange, OBSERVE_PAGE_SCRIPT, parsePageState, READ_OPEN_PAGE_ONLY, readsAroundBrowser, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, verifiedBrowserNavigation, type PageState } from "./browser-tool-shape.ts";
+import { daemonSocketTimeout, pageAddress, DEFAULT_BROWSER_RESULT_BUDGET, describePageChange, OBSERVE_PAGE_SCRIPT, parsePageState, READ_OPEN_PAGE_ONLY, readsAroundBrowser, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, verifiedBrowserNavigation, type PageState } from "./browser-tool-shape.ts";
 import { BrowserLanes } from "./browser-lane.ts";
 import { PageSizes, type PageSize } from "./browser-page-size.ts";
 import { SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
@@ -201,6 +201,7 @@ class BrowserClient {
       this.pending.delete(message.id!);
       clearTimeout(pending.timer);
       if (message.error) pending.reject(new Error(message.error.message || "Browser request failed."));
+      else if (daemonSocketTimeout(message.result)) pending.reject(new TransportError("Browser daemon connection timed out."));
       else if (Object.hasOwn(message, "result")) pending.resolve(message.result);
       else pending.reject(new TransportError("Browser response has no result."));
       this.armIdle();
@@ -530,7 +531,7 @@ export class BrowserRuntime {
       phases.launchMs = performance.now() - launchStarted;
       try {
         const pageUrl = () => entry.client.rpc("tools/call", { name: "agent_browser_get_url", arguments: {} }, Math.max(1, Math.min(followUpMs(), 5_000)))
-          .then((result) => firstText(result).trim(), (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
+          .then(pageAddress, (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: SECRET_ON_PAGE }] };
         // Launch and session parameters OMB owns never reach the engine from a call.
         const request = method === "tools/call" ? this.pageSizes.callArguments(session, stripHarnessOwnedArguments(params)) : params;
@@ -707,9 +708,11 @@ export class BrowserRuntime {
       await client.ready;
       const result = await client.rpc("tools/call", { name: "agent_browser_get_url", arguments: {} }, this.options.recoveryCheckMs);
       if (gate.closing || !gate.uncertain || gate.lostCall === null) return null;
+      const url = pageAddress(result);
+      if (!url) return null;
       gate.uncertain = false;
       gate.lostCall = null;
-      return firstText(result).trim().slice(0, 500);
+      return url.slice(0, 500);
     } catch {
       return null;
     } finally {
@@ -971,12 +974,6 @@ function recoveredResult(call: string, url: string): { content: Array<{ type: "t
 function toolNameOf(params: unknown): string | undefined {
   const name = (params as { name?: unknown } | null)?.name;
   return typeof name === "string" ? name : undefined;
-}
-
-function firstText(result: unknown): string {
-  const content = (result as { content?: unknown } | null)?.content;
-  const part = Array.isArray(content) ? content.find((item) => typeof (item as { text?: unknown } | null)?.text === "string") : undefined;
-  return part ? (part as { text: string }).text : "";
 }
 
 function withOmbTools(result: unknown): unknown {

@@ -1,4 +1,3 @@
-import { isCodingTemplate } from "../shared/coding-templates.ts";
 // Limix bot templates: the "Bot dựng sẵn" list in Templates comes from github.com/leomieo/limix-bot-templates.
 // GET /api/limix/bots reads only the light list in catalog.json (cached ten minutes); GET /api/limix/bots/<id> fetches
 // that one bot's file when the person presses "Dùng mẫu". Everything is checked here before it reaches the page, and a
@@ -118,7 +117,7 @@ export function parseBotListing(value: unknown): LibraryBotListing[] {
 export function parseLibraryBot(value: unknown, expectedId?: string): LibraryBot {
   if (!isRecord(value) || value.format !== "limix.bot" || value.version !== 1) throw new Error(lxs("Tệp bot mẫu không đúng định dạng", "The template bot file has the wrong format"));
   const id = text(value.id, "id", 64);
-  if (!ID.test(id) || (expectedId !== undefined && id !== expectedId)) throw new Error(lxs("ID bot mẫu không hợp lệ", "Invalid template bot ID"));
+  if (!ID.test(id) || (expectedId !== undefined && id !== expectedId)) throw new Error(lxs("Mã bot mẫu không hợp lệ hoặc không khớp với danh sách", "The template bot ID is invalid or does not match the list"));
   if (!Array.isArray(value.tryAsking) || value.tryAsking.length === 0 || value.tryAsking.length > 6) throw new Error("tryAsking is invalid");
   const bot: LibraryBot = {
     id, category: category(value.category, "category"), name: text(value.name, "name", 40), title: text(value.title, "title", 80),
@@ -155,7 +154,6 @@ export function parseLibraryBot(value: unknown, expectedId?: string): LibraryBot
     }
     bot.skills = [...new Set(value.skills as string[])];
   }
-  if (isCodingTemplate(id)) bot.skills = [...new Set([...(bot.skills ?? []), "superpowers"])];
   return bot;
 }
 

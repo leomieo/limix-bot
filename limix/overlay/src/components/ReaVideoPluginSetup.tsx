@@ -18,6 +18,8 @@ export function ReaVideoPluginSetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [verified, setVerified] = useState(false);
+  const [folders, setFolders] = useState<string[]>([]);
+  const [editing, setEditing] = useState(false);
   const item = state?.items.find(x => x.id === "rea-video-full");
   const ready = state?.reaVideoSetup?.ready === true ? state.reaVideoSetup : undefined;
   const working = item?.job?.status === "working";
@@ -48,24 +50,36 @@ export function ReaVideoPluginSetup() {
     if (!test.ok || !requiredTools.every(n => test.tools?.some(t=>t.name===n))) throw new Error(test.error || "REA Video MCP full tool inventory is incomplete.");
     setVerified(true);
   }
+  async function addFolder() {
+    if (!ready || !desktop?.pickFolder || busy || folders.length >= 16) return;
+    setBusy(true);setError("");
+    try {
+      const folder=await desktop.pickFolder();
+      if (!folder) return;
+      if (/^(?:[A-Za-z]:[\\/]?|[\\/]{1,2})$/.test(folder) || /^[\\/]{2}/.test(folder)) throw new Error(lx("Chọn thư mục riêng, không chọn cả ổ đĩa hoặc UNC.","Choose a local folder, not a drive root or UNC path."));
+      if(folders.some(f=>f.toLowerCase()===folder.toLowerCase())) throw new Error(lx("Thư mục đã có.","Folder already selected."));
+      setFolders(old=>[...old,folder]);setVerified(false);
+    } catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function configure() {
-    if (!ready || !desktop?.pickFolder || busy || server) return;
+    if (!ready || busy || !folders.length || (server && (!editing || server.enabled))) return;
     setBusy(true);setError("");setVerified(false);
     try {
-      // The operator selects an explicit source directory in the actual desktop.
-      const folder = await desktop.pickFolder();
-      if (!folder) return;
       const list = await api<{servers:Server[]}>("/api/mcp/servers");
-      if (list.servers?.some(s=>s.name===serverName)) throw new Error("A connection already exists; manage it rather than overwrite it.");
-      const config = {mcpServers:{[serverName]:{type:"stdio",command:ready.command,args:[
-        ready.serverScript,"--input-root",folder,"--report-root",ready.reportsDir,
+      const existing=list.servers?.find(s=>s.name===serverName);
+      if(existing && (!editing || existing.enabled)) throw new Error("Disable the existing connection and explicitly edit its folder list.");
+      const connection={type:"stdio",command:ready.command,args:[
+        ready.serverScript,...folders.flatMap((folder,i)=>["--input-folder",`root${i+1}`,folder]),"--report-root",ready.reportsDir,
         "--exe",ready.executable,"--ffmpeg-dir",ready.ffmpegDir,"--models-dir",ready.modelsDir,"--ready-marker",ready.readyMarker
-      ]}}};
-      await api("/api/mcp/servers/import",{method:"POST",body:JSON.stringify({json:JSON.stringify(config)})});
+      ]};
+      if(existing){await api(`/api/mcp/servers/${serverName}`,{method:"PUT",body:JSON.stringify(connection)});}
+      else{await api("/api/mcp/servers/import",{method:"POST",body:JSON.stringify({json:JSON.stringify({mcpServers:{[serverName]:connection}})})});}
       const now=await api<{servers:Server[]}>("/api/mcp/servers");
       const added=now.servers?.find(s=>s.name===serverName);
       if(!added) throw new Error("MCP import was not verified.");
-      setServer(added);
+      if(added.enabled) throw new Error("Expected disabled connection after setup.");
+      setServer(added);setEditing(false);setFolders([]);
       // Leave disabled; show separate enable action after successful tests.
       await checkConnection();
     } catch(e) {setError(e instanceof Error?e.message:String(e));}
@@ -94,10 +108,17 @@ export function ReaVideoPluginSetup() {
       <button disabled={busy || working || !state || !item} className={button} onClick={() => void install()}>{working ? lx("Đang cài / tải mô hình…","Installing / downloading models…") : lx("Cài phần còn thiếu","Install missing components")}</button>}
       {working && <p role="status">{item?.job?.step}{typeof item?.job?.progress==="number" ? ` ${Math.round(item.job.progress*100)}%` : ""}</p>}
       {item?.job?.status==="error" && <p role="alert">{item.job.message}</p>}
-      {ready && !server && <button className={button} disabled={busy || !desktop?.pickFolder} onClick={() => void configure()}>{lx("Chọn thư mục video và tạo kết nối MCP","Choose video folder and create MCP connection")}</button>}
+      {ready && (!server || editing) && <>
+        <ul className="text-xs space-y-1">{folders.map((f,i)=><li key={f}><span>root{i+1}: {f}</span> <button className={button} disabled={busy} onClick={()=>setFolders(old=>old.filter(x=>x!==f))}>{lx("Bỏ","Remove")}</button></li>)}</ul>
+        <button className={button} disabled={busy || !desktop?.pickFolder || folders.length>=16} onClick={()=>void addFolder()}>{lx("Thêm thư mục video","Add video folder")}</button>
+        <button className={button} disabled={busy || !folders.length} onClick={()=>void configure()}>{editing?lx("Lưu danh sách thay thế và kiểm tra","Save replacement folders and test"):lx("Tạo kết nối MCP","Create MCP connection")}</button>
+        {editing && <button className={button} disabled={busy} onClick={()=>{setEditing(false);setFolders([]);}}>{lx("Hủy","Cancel")}</button>}
+      </>}
+      {ready && server && !editing && <button className={button} disabled={busy || server.enabled} onClick={()=>{setEditing(true);setFolders([]);setVerified(false);}}>{lx("Chọn lại danh sách thư mục (khi MCP đã tắt)","Replace folder list (when MCP disabled)")}</button>}
       {server && <p className="text-xs">{server.enabled ? lx("MCP đang bật; gán riêng plugin và quyền công cụ cho bot cần dùng.","MCP enabled; assign the plugin and tool grants to the intended bot.") : lx("MCP đã tạo nhưng chưa bật.","MCP created but disabled.")}</p>}
-      {server && ready && !verified && <button className={button} disabled={busy} onClick={() => void verify()}>{lx("Kiểm tra kết nối","Test connection")}</button>}
-      {server && verified && !server.enabled && <button className={button} disabled={busy} onClick={() => void enable()}>{lx("Bật kết nối MCP đã kiểm tra","Enable verified MCP connection")}</button>}
+      {server?.enabled && <button className={button} disabled={busy} onClick={async()=>{setBusy(true);setError("");setVerified(false);try{const result=await api<{servers:Server[]}>(`/api/mcp/servers/${serverName}`,{method:"PATCH",body:JSON.stringify({enabled:false})});const changed=result.servers?.find(s=>s.name===serverName);if(!changed||changed.enabled)throw new Error("Disable not verified.");setServer(changed);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}}>{lx("Tắt kết nối MCP","Disable MCP connection")}</button>}
+      {server && ready && !editing && !verified && <button className={button} disabled={busy} onClick={() => void verify()}>{lx("Kiểm tra kết nối","Test connection")}</button>}
+      {server && !editing && verified && !server.enabled && <button className={button} disabled={busy} onClick={() => void enable()}>{lx("Bật kết nối MCP đã kiểm tra","Enable verified MCP connection")}</button>}
     </>}
     {error && <p role="alert" className="text-danger text-xs">{error}</p>}
   </section>;

@@ -12,7 +12,7 @@ it("prompts once for setup, never downloads on view, tests the selected scope be
  const missing={supported:true,items:[{id:"rea-video-full",installed:false}],reaVideoSetup:{ready:false}};
  const done={supported:true,items:[{id:"rea-video-full",installed:true}],reaVideoSetup:ready};
  const state=vi.fn().mockResolvedValue(missing),install=vi.fn().mockResolvedValue(done);
- const pickFolder=vi.fn().mockResolvedValue("D:/Approved videos");
+ const pickFolder=vi.fn().mockResolvedValueOnce("D:/Approved videos").mockResolvedValueOnce("F:/Other videos");
  Object.defineProperty(window,"ogb",{configurable:true,value:{limixTools:{state,install},pickFolder}});
  let servers:any[]=[];
  const toolNames=["rea_video_local_capabilities","rea_video_start_full","rea_video_probe","rea_video_status","rea_video_report","rea_video_frames","rea_video_frame"];
@@ -30,11 +30,13 @@ it("prompts once for setup, never downloads on view, tests the selected scope be
   await act(async()=>button("Install missing components").click());
   expect(install).toHaveBeenCalledWith(["rea-video-full"]);
   state.mockResolvedValue(done);
-  await act(async()=>button("Choose video folder").click());
-  expect(pickFolder).toHaveBeenCalledTimes(1);
+  await act(async()=>button("Add video folder").click());
+  await act(async()=>button("Add video folder").click());
+  expect(pickFolder).toHaveBeenCalledTimes(2);
+  await act(async()=>button("Create MCP connection").click());
   const imported=api.mock.calls.find(([url])=>url.endsWith("/import"));
   const config=JSON.parse(JSON.parse(imported![1].body).json);
-  expect(config.mcpServers["limix-rea-video"].args).toContain("D:/Approved videos");
+  expect(config.mcpServers["limix-rea-video"].args).toEqual(expect.arrayContaining(["--input-folder","root1","D:/Approved videos","root2","F:/Other videos"]));
   expect(api.mock.calls.some(([url,init])=>url.endsWith("/limix-rea-video")&&init?.method==="PATCH")).toBe(false);
   expect(host.textContent).toContain("MCP created but disabled");
   await act(async()=>button("Enable verified MCP").click());

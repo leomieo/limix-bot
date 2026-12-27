@@ -1,4 +1,3 @@
-import { CREATIVE_BOTS } from "../../shared/creative-templates";
 // @vitest-environment happy-dom
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -20,6 +19,13 @@ describe("industry bot gallery", () => {
     const root = createRoot(host);
     try {
       flushSync(() => root.render(createElement(LimixBotGallery, { search: "", onDialog: vi.fn(), onAdded: vi.fn() })));
+      expect(host.querySelectorAll("[data-ready-bot]")).toHaveLength(READY_BOTS.length + 1);
+      expect(host.querySelectorAll("[data-ready-bot-show-all]")).toHaveLength(1);
+      const toggle = host.querySelector<HTMLButtonElement>("[data-ready-bot-show-all]")!;
+      flushSync(() => toggle.click());
+      expect(host.querySelectorAll("[data-ready-bot]")).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length);
+      flushSync(() => toggle.click());
+      expect(host.querySelectorAll("[data-ready-bot]")).toHaveLength(READY_BOTS.length + 1);
       const select = host.querySelector("select")!;
       expect(select.options).toHaveLength(11);
       flushSync(() => {
@@ -37,19 +43,33 @@ describe("industry bot gallery", () => {
       host.remove();
     }
   });
+  it("finds specialists through search without enabling the expanded view", () => {
+    ui.request.mockRejectedValue(new Error("offline"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      const specialist = templateCards([]).find(card => card.id.startsWith("industry-food-beverage-"))!;
+      flushSync(() => root.render(createElement(LimixBotGallery, { search: specialist.name, onDialog: vi.fn(), onAdded: vi.fn() })));
+      expect(host.querySelectorAll("[data-ready-bot-show-all]")).toHaveLength(0);
+      expect(host.querySelector(`[data-ready-bot="${specialist.id}"]`)).not.toBeNull();
+    } finally {
+      flushSync(() => root.unmount());
+      host.remove();
+    }
+  });
   it("opens bundled templates offline and preserves the host copy if a remote id collides", () => {
     const offline = templateCards([]);
-    expect(offline).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length + CREATIVE_BOTS.length);
+    expect(offline).toHaveLength(READY_BOTS.length + INDUSTRY_BOTS.length);
     const local = offline.find((bot) => bot.id === "industry-customer-care")!;
     const remote = { ...local, id: "external", name: "External" };
-    const builder = offline.find(card=>card.id === "cli-tool-builder")!;
-    const online = templateCards([{ ...local, name: "Network copy" }, { ...builder,name:"External builder" }, remote]);
-    expect(online.filter(card=>card.id === builder.id)).toEqual([builder]);
+    const online = templateCards([{ ...local, name: "Network copy" }, remote, { ...remote, name: "Duplicated ID" }]);
+    expect(online.filter(card=>card.id === remote.id)).toEqual([{ ...remote, builtIn: false }]);
     expect(online.filter((card) => card.id === local.id)).toEqual([local]);
     expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });
     const sculta = offline.find(card => card.id === "limix-3d-sculta")!;
     expect(sculta).toMatchObject({ builtIn: true, category: "design" });
     expect(templateCards([{ ...sculta, name: "Network copy" }, remote]).filter(card => card.id === sculta.id)).toEqual([sculta]);
-    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + CREATIVE_BOTS.length + 3);
+    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 1);
   });
 });

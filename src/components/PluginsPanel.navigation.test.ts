@@ -121,6 +121,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Apps pop-up", () => {
+  it("keeps MCP navigation and removes the redundant Knowledge Vault tab", () => {
+    const {html}=render();
+    expect(html).toContain("MCP servers");
+    expect(html).not.toContain("Knowledge Vault");
+  });
   it("connects each hosted app inside the apps grid without a Composio key or MCP detour", () => {
     fixture.overrides.set(CONFIGURED, false);
     const { html, nodes: tree } = render();

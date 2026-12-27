@@ -16,9 +16,9 @@ export function readyBotCopy(bot: ReadyBot) {
   };
 }
 
-export function readyBot(id: string) {
+export function readyBot(id: string): ReadyBot | undefined {
   const bot = creativeTemplate(id, activeLocale()) ?? findBot(id);
-  if (bot !== VIDEO_WORKFLOW) return bot;
+  if (!bot || bot.id !== VIDEO_WORKFLOW.id) return bot;
   const copy = readyBotCopy(bot);
   return { ...bot, title: copy.title, description: copy.description,
     tryAsking: [copy.tryAsking, tFromServer("readyBots.bot.video-workflow.try2", bot.tryAsking[1]!)] };

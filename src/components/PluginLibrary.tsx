@@ -7,8 +7,10 @@ import { activeLocale } from "@/lib/i18n";
 import { pluginText as line, pluginError, pluginField, downloadPluginManifest } from "@/lib/hybrid-plugin-ui";
 import { HybridMcpSkills } from "./HybridMcpSkills";
 import { PluginBadge } from "./PluginBadge";
-import { KnowledgePluginSetup } from "./KnowledgePluginSetup";
+import { KnowledgePanel } from "./lazy-screens";
+import { PluginComponentMaintenance } from "./PluginComponentMaintenance";
 import { ReaVideoPluginSetup } from "./ReaVideoPluginSetup";
+import { ExplainerVideoPluginSetup } from "./ExplainerVideoPluginSetup";
 import { PluginIcon } from "./PluginIcon";
 import { PluginApproval, PluginExecutionConsent } from "./PluginExecutionConsent";
 import { HurdleReview } from "./HurdleReview";
@@ -110,6 +112,8 @@ export function PluginLibrary() {
   const fileInput = useRef<HTMLInputElement>(null);
   const readingFile = useRef(false);
   const [importingFile, setImportingFile] = useState(false);
+  const [focusedImport, setFocusedImport] = useState<{id:string; version:string; sha256?:string}>();
+  const [approvedImport, setApprovedImport] = useState<{id:string; sha256:string}>();
   async function importPluginFile(file?: File) {
     if (!file || busy || readingFile.current || inFlight.current) return;
     readingFile.current = true;
@@ -121,7 +125,12 @@ export function PluginLibrary() {
       if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
         throw Error(line("Tệp phải chứa một manifest plugin JSON.", "The file must contain a JSON plugin manifest."));
       }
-      if (await act({ action: "import", manifest })) setSurface("review");
+      if (await act({ action: "import", manifest })) {
+        const row = manifest as {id?:unknown; version?:unknown};
+        if (typeof row.id === "string" && typeof row.version === "string") setFocusedImport({id:row.id,version:row.version});
+        setApprovedImport(undefined);
+        setSurface("review");
+      }
     } catch (cause) {
       setError(cause instanceof SyntaxError ? line("JSON không hợp lệ.", "Invalid JSON.") : cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -152,6 +161,8 @@ export function PluginLibrary() {
   const key = scope.slice(scope.indexOf(":") + 1);
   const bot = view?.bots.find(b => b.id === key);
   const pending = view?.pending ?? [];
+  const focusedPending = focusedImport && pending.find(p=>p.id===focusedImport.id && p.version===focusedImport.version);
+  const pendingRows = focusedPending ? [focusedPending,...pending.filter(p=>p.sha256!==focusedPending.sha256)] : pending;
   const sections: [Surface,string][] = [
     ["catalog",line("Danh sách","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
     ["mcp",line("Khám phá MCP","Discover MCP")],["studio","Plugin Studio"], ["cli", line("CLI-Anything / Công cụ dòng lệnh", "CLI-Anything / Command-line tools")]
@@ -184,29 +195,40 @@ export function PluginLibrary() {
     {surface === "review" && <>
       <PluginHistory history={view?.history ?? []}/>
       {view && !pending.length && <p className="text-sm">{line("Chưa có plugin chờ duyệt.","No plugins await review.")}</p>}
-      {pending.map(p => <article key={p.sha256} className="space-y-2 border-b border-hairline pb-3">
+      {focusedPending && <p role="status" className="rounded-lg bg-control p-3 text-sm">{line("Đã nhập file. Kiểm tra thành phần và duyệt đúng phiên bản bên dưới; sau đó thiết lập công cụ và chọn bot.","File imported. Review this version below, then prepare any tools and choose a bot.")}</p>}
+      {pendingRows.map(p => <article key={p.sha256} className={cn("space-y-2 border-b border-hairline pb-3",focusedPending?.sha256===p.sha256 && "rounded-xl border border-hairline p-3")}>
         <div className="flex items-start gap-3">
-          <PluginBadge icon={p.manifest.icon ?? inferPluginServiceIcon(p.id, p.name.en, p.name.vi, ...p.requiresMcp)} />
+          <PluginBadge iconImage={p.manifest.iconImage} icon={p.id==="limix.rea-video" ? "rea-video" : p.id==="limix.rea" ? "rea" : p.manifest.icon ?? inferPluginServiceIcon(p.id, p.name.en, p.name.vi, ...p.requiresMcp)} />
           <div className="min-w-0"><h3 className="font-medium">{p.name[lang]} · v{p.version}</h3>
             <p className="break-words text-sm text-ink-secondary">{p.description[lang]}</p></div>
         </div>
         <p className="break-all text-xs text-ink-secondary">SHA-256 · {p.sha256}</p>
-        <details><summary>{line("Xem thành phần và xét duyệt","Inspect components and review")}</summary>
+        <p className="text-sm text-ink-secondary">{line("Kỹ năng","Skills")} · {p.manifest.components.skills.length} · {line("Công cụ","Tools")} · {p.manifest.components.tools.length} · MCP · {p.requiresMcp.join(", ") || line("Không có","None")}</p>
+        {p.warnings.map(warning => <p className="text-sm text-warning" key={warning}>{warning}</p>)}
+        <p className="text-sm">{line("Duyệt nội dung không tự cài phần mềm hoặc cấp quyền cho bot.","Approving the content does not install software or grant bot access.")}</p>
+        <details><summary>{line("Xem chi tiết thành phần và kiểm thử","Inspect components and evaluations")}</summary>
           <div className="mt-2 space-y-2">
             <ManifestDetails manifest={p.manifest}/>
             {p.cliQuality && <p>{line("Kiểm thử trong sandbox","Sandbox evaluation")} · {p.cliQuality.score}/100 · {p.cliQuality.passedCases} {line("ca đạt","passing cases")} · {p.cliQuality.elapsedMs} ms · {new Date(p.cliQuality.testedAt).toLocaleString()}</p>}
             <HurdleReview pending={p} busy={busy} attach={report=>act({action:"attach-evaluation",id:p.id,sha256:p.sha256,report})}/>
-            {p.warnings.map(warning => <p className="text-sm" key={warning}>{warning}</p>)}
-            <p className="text-sm">{line("Sau khi duyệt, chọn bot hoặc nhóm trong kho để bật phiên bản này.","After approval, enable this version for a bot or team in the catalog.")}</p>
-            <div className="flex gap-2">
-              <PluginApproval key={p.sha256} pending={p} busy={busy} approve={async allow=>{const ok=await act({action:"approve",id:p.id,sha256:p.sha256,allowHostExecution:allow});if(ok && p.id==="limix.rea-video"){setSurface("catalog");setQuery("REA Video");setType("");setOrigin("");}return ok;}}/>
-              <button type="button" className={button} disabled={busy} onClick={() => void act({action:"reject",id:p.id,sha256:p.sha256})}>{line("Từ chối","Reject")}</button>
-            </div>
           </div>
         </details>
+        <div className="flex flex-wrap items-end gap-2">
+          <PluginApproval key={p.sha256} pending={p} busy={busy} approve={async allow=>{
+            const ok=await act({action:"approve",id:p.id,sha256:p.sha256,allowHostExecution:allow});
+            if(ok){setApprovedImport({id:p.id,sha256:p.sha256});setFocusedImport(undefined);setSurface("catalog");setQuery(p.id);setType("");setOrigin("");}
+            return ok;
+          }}/>
+          <button type="button" className={button} disabled={busy} onClick={() => void act({action:"reject",id:p.id,sha256:p.sha256})}>{line("Từ chối","Reject")}</button>
+        </div>
       </article>)}
     </>}
     {surface === "catalog" && <>
+      {approvedImport && <div role="status" className="rounded-xl bg-control p-3 text-sm">
+        <p className="font-medium">{line("Đã duyệt plugin","Plugin approved")}</p>
+        <p>{line("Thiết lập công cụ còn thiếu nếu có; chọn bot hoặc nhóm rồi bật plugin. Quyền MCP được cấp riêng.","Prepare missing tools if needed, choose a bot or team, then enable the plugin. MCP grants remain separate.")}</p>
+        <button type="button" className={button} onClick={()=>{setApprovedImport(undefined);setQuery("");}}>{line("Xem toàn bộ kho","Show all plugins")}</button>
+      </div>}
       {view && <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         {[
           [line("Plugin trong kho","Plugins"),new Set(rows.map(r => r.info.id)).size],
@@ -242,16 +264,18 @@ export function PluginLibrary() {
         return <div key={id + "/" + info.sha256} className="space-y-2">
           {(index === 0 || Boolean(displayedRows[index - 1]?.installed) !== Boolean(local)) &&
             <h3 className="pt-1 text-sm font-semibold text-ink">{local ? line("Đã cài đặt", "Installed") : line("Có thể tải về", "Available to install")}</h3>}
-          <article className="space-y-2 rounded-xl border border-hairline/50 px-3 py-3 sm:px-4">
+          <article className={cn("space-y-2 rounded-xl border border-hairline/50 px-3 py-3 sm:px-4",approvedImport?.sha256===info.sha256 && "border-accent/60")}>
           <div className="flex items-start gap-3">
-            <PluginBadge icon={local?.manifest?.icon ?? inferPluginServiceIcon(info.id, info.name.en, info.name.vi, ...info.requiresMcp)} />
+            <PluginBadge iconImage={local?.manifest?.iconImage} icon={info.id==="limix.rea-video" ? "rea-video" : info.id==="limix.rea" ? "rea" : local?.manifest?.icon ?? inferPluginServiceIcon(info.id, info.name.en, info.name.vi, ...info.requiresMcp)} />
             <div className="min-w-0"><h4 className="break-words font-medium">{info.name[lang]} <small className="text-ink-tertiary">v{info.version} · {typeName(local?.manifest?.type ?? info.type ?? "local")}</small></h4>
               <p className="break-words text-sm text-ink-secondary">{info.description[lang]}</p></div>
           </div>
           <p className="text-sm">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
           {!!info.requiresMcp.length && <p className="text-xs text-ink-secondary">{line("Bot cần được cấp kết nối MCP riêng để sử dụng các công cụ.", "The bot needs its own MCP connection grants to use the tools.")}</p>}
           {local?.id === "limix.rea-video" && <ReaVideoPluginSetup /> }
-          {(local?.id === "limix.knowledge-vault" || local?.id === "limix-knowledge-engine") && <KnowledgePluginSetup cloud={cloudHome} />}
+          {local?.id === "limix.explainer-video" && <ExplainerVideoPluginSetup cloud={cloudHome} />}
+          {local?.manifest && <PluginComponentMaintenance manifest={local.manifest} sha256={local.sha256} onImportUpdate={()=>fileInput.current?.click()}/>}
+          {local && (local.id === "limix-knowledge-engine" || (local.id === "limix.knowledge-vault" && !view?.installed.some(p=>p.id==="limix-knowledge-engine"))) && <details><summary>{line("Quản lý tài liệu hiện có","Manage existing documents")}</summary><div className="mt-3"><KnowledgePanel/></div></details>}
           {local && <details><summary>{line("Xem nội dung đã cài", "Inspect installed package")} · v{local.version}</summary>
             <p className="break-all text-xs">SHA-256 · {local.sha256}</p>
             <PluginExecutionConsent key={local.sha256} plugin={local} busy={busy} save={enabled=>act({action:"set-host-execution",id:local.id,sha256:local.sha256,enabled})}/>

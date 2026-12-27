@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { activeLocale } from "@/lib/i18n";
 import { api } from "@/state/store";
 import { pluginButton, pluginError, pluginField, pluginText as l } from "@/lib/hybrid-plugin-ui";
-import { inferPluginIcon, inferPluginServiceIcon, isPluginServiceIcon, pluginServiceIcons, pluginIconKinds, type HybridPluginManifest } from "../../shared/plugin-hub";
+import { inferPluginIcon, inferPluginServiceIcon, isPluginServiceIcon, pluginServiceIcons, pluginIconKinds, pluginIconDataUri, PLUGIN_ICON_MAX_BYTES, type HybridPluginManifest } from "../../shared/plugin-hub";
 import { PluginBadge } from "./PluginBadge";
 import { useMcpServers } from "@/lib/mcp-servers";
 
@@ -102,6 +102,20 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
       setMode("json");
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }
+  async function pickIcon(file?: File) {
+    if (!file || !draft) return;
+    setError("");
+    try {
+      if (file.size > PLUGIN_ICON_MAX_BYTES) throw Error(l("Icon PNG tối đa 64 KiB.", "PNG icon must be at most 64 KiB."));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const iconImage = { mediaType: "image/png" as const, base64: btoa(String.fromCharCode(...bytes)) };
+      if (!pluginIconDataUri(iconImage)) throw Error(l("Icon phải là PNG hợp lệ, tối đa 256 × 256.", "Choose a valid PNG image up to 256 × 256."));
+      setRaw(current => {
+        const parsed = JSON.parse(current);
+        return JSON.stringify({ ...parsed, iconImage }, null, 2);
+      });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+  }
   const input = (name: string, label: string, initial?: string) => <label key={name} className="grid gap-1 text-sm">{label}<input required name={name} className={pluginField} defaultValue={initial} /></label>;
   return <section className="space-y-3">
     <div className="flex flex-wrap gap-2">
@@ -162,7 +176,7 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
     </form>
     {mode === "json" && <div className="grid gap-3">
       {draft && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginBadge icon={previewIcon} />
+        <PluginBadge iconImage={draft?.iconImage} icon={previewIcon} />
         <div className="min-w-0 flex-1">
           {typeof title === "string" && <h3 className="break-words font-semibold">{title}</h3>}
           {typeof summary === "string" && <p className="break-words text-sm text-ink-secondary">{summary}</p>}
@@ -182,6 +196,10 @@ export function HybridPluginStudio({ bots, busy, stage }: { bots:{id:string;name
             }[kind]}</option>)}
           </select>
         </label>
+      </div>}
+      {draft && <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm">{l("Icon riêng (PNG)", "Custom icon (PNG)")} <input type="file" accept="image/png,.png" onChange={event=>{void pickIcon(event.target.files?.[0]);event.target.value="";}} /></label>
+        {draft.iconImage && <button type="button" className={pluginButton} onClick={()=>{const {iconImage: _oldImage,...rest}=draft;setRaw(JSON.stringify(rest,null,2));}}>{l("Bỏ icon riêng","Remove custom icon")}</button>}
       </div>}
       <label className="text-sm">{l("Chọn tệp JSON", "Choose JSON file")} <input type="file" accept=".json,application/json" onChange={event => void importFile(event.target.files?.[0])}/></label>
       <label className="grid gap-1 text-sm">Manifest JSON<textarea rows={12} className={pluginField + " font-mono"} value={raw} onChange={e => setRaw(e.target.value)}/></label>

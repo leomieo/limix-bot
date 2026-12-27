@@ -31,7 +31,7 @@ async function request(body?: unknown) {
   return { code, data: data as PluginLibrary };
 }
 const assign = (id: string, sha256: string, target = "bot", key = "alpha") => request({ action: "assign", id, sha256, target, key, enabled: true });
-it("quarantines by digest, loads on demand only for enabled bots with grants, and keeps older pins on upgrade", async () => {
+it("quarantines by digest, lets assigned local text load without missing MCP, and keeps older pins on upgrade", async () => {
   const { id } = manifest;
   const staged = await request({ action: "import", manifest });
   expect(staged.code).toBe(200);
@@ -41,10 +41,12 @@ it("quarantines by digest, loads on demand only for enabled bots with grants, an
   await request({ action: "approve", id, sha256 });
   expect(hub.readComponent(bot, ["search"], id, sha256, "skills", "research")).toBeNull();
   await assign(id, sha256, "team", "team");
-  expect(hub.instructions(bot, [])).toBe("");
+  expect(hub.instructions(bot, [])).toContain(sha256);
+  expect(hub.instructions(bot, [])).toContain('"missingMcp":["search"]');
+  expect(hub.hasComponents(bot, [])).toBe(true);
   expect(hub.instructions(bot, ["search"])).toContain(sha256);
   expect(hub.instructions(bot, ["search"])).not.toContain(text);
-  expect(hub.readComponent(bot, [], id, sha256, "skills", "research")).toBeNull();
+  expect(hub.readComponent(bot, [], id, sha256, "skills", "research")).toBe(text);
   expect(hub.readComponent(bot, ["search"], id, sha256, "skills", "research")).toBe(text);
   const changed = await request({ action: "import", manifest: { ...manifest, version: "1.0.1" } });
   const update = changed.data.pending[0]!.sha256;
@@ -243,4 +245,31 @@ it("prevents a later catalog listing from replacing an imported manifest with th
   await request({ action: "sync" });
   expect((await request({ action: "install", id: manifest.id, sha256 })).code).toBe(422);
   expect((await request()).data.pending[0]?.catalogSha256).toBeUndefined();
+});
+
+it("checks only an installed reviewed component, using its pinned repository and version without installing", async () => {
+  const pack = {...manifest, maintenance:[{id:"search-src",name,version:"1.2.3",repository:"test/org",kind:"bundled"}]};
+  const staged = await request({action:"import",manifest:pack});
+  const {id,sha256}=staged.data.pending[0]!;
+  const check = async (extra={}) => {
+    let code=0, data:unknown;
+    await hub.route({path:"/api/limix/plugins/check-component",method:"POST",auth:{kind:"loopback"},readBody:async()=>({pluginId:id,sha256,componentId:"search-src",...extra}),json:(_:unknown,status:number,value:unknown)=>{code=status;data=value;}} as unknown as RouteContext);
+    return {code,data};
+  };
+  const originalFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=(async (url:unknown) => {calls++;expect(url).toBe("https://api.github.com/repos/test/org/releases/latest");return Response.json({tag_name:"v1.2.4"});}) as typeof fetch;
+  try{
+    expect((await check()).code).toBe(404);
+    expect(calls).toBe(0);
+    await request({action:"approve",id,sha256});
+    expect((await check({componentId:"unlisted"})).code).toBe(404);
+    expect((await check({sha256:"a".repeat(64)})).code).toBe(404);
+    expect((await check({repository:"attacker/repo"})).code).toBe(400);
+    expect(calls).toBe(0);
+    const before=readFileSync(join(dir,"plugin-library.json"),"utf8");
+    expect(await check()).toEqual({code:200,data:{version:"1.2.3",latest:"v1.2.4",updateAvailable:true,url:"https://github.com/test/org/releases/latest"}});
+    expect(calls).toBe(1);
+    expect(readFileSync(join(dir,"plugin-library.json"),"utf8")).toBe(before);
+  }finally{globalThis.fetch=originalFetch;}
 });
