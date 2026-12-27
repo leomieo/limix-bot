@@ -1,3 +1,21 @@
+Limix Bot 0.3.204
+
+## Tiếng Việt
+
+- **Plugin kết hợp** - Hỗ trợ biểu tượng PNG nhúng, quản lý thành phần, kiểm tra cập nhật và cài đặt công cụ được hỗ trợ.
+- **Gắn plugin theo nhóm hoặc từng bot** - Bot tự nhận danh mục skill của plugin đã được duyệt. Giữ nguyên quyền truy cập công cụ.
+- **Giao diện gọn hơn** - Bỏ mục Kho Tri Thức trùng lặp, giữ dữ liệu và Máy chủ MCP; mở mục Quyết định và trích xuất trong cài đặt đơn giản.
+- **Bot Mẫu** - Hiện các vai trò thiết yếu trước, vẫn tìm và mở các mẫu chuyên ngành.
+- **Trình duyệt** - Cải thiện khôi phục khi mất kết nối và tránh lặp thao tác.
+
+## English
+
+- **Hybrid Plugins** - Embedded PNG icons, component maintenance, update checks and installation of supported tools.
+- **Group and individual assignment** - Bots discover approved plugin skills automatically while preserving tool permissions.
+- **Simpler navigation** - Remove duplicate Knowledge tab without deleting documents or MCP servers; expose decision and extraction settings.
+- **Bot templates** - Show essential roles first while keeping specialist templates searchable.
+- **Browser** - Improve recovery after disconnects and avoid repeated actions.
+
 Limix Bot 0.3.203
 
 ## Tiếng Việt

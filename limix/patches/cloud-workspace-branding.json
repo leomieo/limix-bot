@@ -115,20 +115,6 @@
       "after": "  try {\n    const changed = repairWorkspacePaths(resolve(dataDir), String(receipt.id));\n    writeFileAtomic(receiptPath, JSON.stringify({ ...receipt, pathsRewritten: true }), { mode: 0o600 });\n"
     }
   ],
-  "src/components/TeamSettingsDialog.tsx": [
-    {
-      "before": "import { WorkingFolders } from \"./WorkingFolders\";\nimport type { WorkingFolder } from \"../../shared/working-folders\";\n",
-      "after": "import { WorkingFolders, workingFolderSourceName } from \"./WorkingFolders\";\nimport type { WorkingFolder } from \"../../shared/working-folders\";\n"
-    },
-    {
-      "before": "                        <span className=\"block break-all font-mono text-ink-secondary\">{bot.cwd || t(\"botPanel.folder.private\")}</span>\n                      </button>\n",
-      "after": "                        <span className=\"block break-all font-mono text-ink-secondary\">{bot.cwd || t(\"botPanel.folder.private\")}</span>\n                        {bot.workingFolders?.map(item => (\n                          <span key={JSON.stringify([item.source, item.account, item.path])} className=\"block break-all text-ink-secondary\">\n                            {workingFolderSourceName(item.source)} · <span className=\"font-mono\">{item.path}</span>\n                          </span>\n                        ))}\n                      </button>\n"
-    },
-    {
-      "before": "                  onChange={setWorkingFolders} appendOnly allowRemote />\n                <SharedFolderPicker key={\"shared:\" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={chooseWorkspaceFolder} />\n                {folderError && <p role=\"alert\" className=\"text-danger\">{folderError}</p>}\n",
-      "after": "                  onChange={setWorkingFolders} appendOnly allowRemote />\n                <SharedFolderPicker key={\"shared:\" + workspaceTarget} value={workspaceFolder} disabled={running || !targets.length} onChoose={path => {\n                    if (folderSelection.current !== selection) return;\n                    const source = state.config?.cloudHome ? \"cloud\" : \"local\";\n                    setWorkingFolders(previous => previous.some(item => !item.account && item.path === path)\n                      ? previous : [...previous, { source, path }]);\n                  }} />\n                {folderError && <p role=\"alert\" className=\"text-danger\">{folderError}</p>}\n"
-    }
-  ],
   "src/components/WorkingFolders.tsx": [
     {
       "before": "\nfunction sourceName(source: WorkingFolderSource): string {\n  switch (source) {\n",

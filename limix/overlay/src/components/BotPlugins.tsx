@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { pluginButton, pluginError, pluginText as text } from "@/lib/hybrid-plugin-ui";
 import { api, useStore, type Bot } from "@/state/store";
@@ -7,11 +7,35 @@ import { PluginBadge } from "./PluginBadge";
 
 const endpoint = "/api/limix/plugins";
 
+type Scope = { bot: Bot; team?: never } | { team: string; bot?: never };
 export function BotPlugins({ bot }: { bot: Bot }) {
+  return <PluginAssignments scope={{ bot }} />;
+}
+export function TeamPlugins({ team, bots, onOpenLibrary }: { team: string; bots: Bot[]; onOpenLibrary: () => void }) {
+  const [selected, setSelected] = useState("");
+  const [saving, setSaving] = useState(false);
+  const bot = bots.find(candidate => candidate.id === selected);
+  const scope = bot ? { bot } : { team };
+  return <section className="space-y-3">
+    <p className="text-sm text-ink-secondary">{text("Gắn cho nhóm áp dụng cả bot mới. Bot có lựa chọn riêng sẽ giữ lựa chọn đó.", "Group assignments apply to future bots too. Individual overrides are preserved.")}</p>
+    <label className="block text-sm">{text("Phạm vi áp dụng plugin", "Plugin assignment scope")}
+      <select className={pluginButton + " mt-1 w-full"} value={bot?.id ?? ""} disabled={saving} onChange={event => setSelected(event.target.value)}>
+        <option value="">{text("Tất cả bot theo nhóm", "All bots in the group")}</option>
+        {bots.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+      </select>
+    </label>
+    {!team && !bot ? <p className="text-sm text-ink-secondary">{text("Nhóm chưa có tên; hãy chọn bot cụ thể.", "This group is unnamed; choose an individual bot.")}</p>
+      : <PluginAssignments key={bot ? "bot:" + bot.id : "team:" + team} scope={scope} onOpenLibrary={onOpenLibrary} onSaving={setSaving} />}
+  </section>;
+}
+function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; onOpenLibrary?: () => void; onSaving?: (saving: boolean) => void }) {
+  const bot = scope.bot;
+  const team = scope.team;
   const { state, dispatch } = useStore();
   const [library, setLibrary] = useState<PluginLibrary>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const lang = activeLocale().startsWith("vi") ? "vi" : "en";
 
   useEffect(() => {
@@ -24,32 +48,37 @@ export function BotPlugins({ bot }: { bot: Bot }) {
   }, [state.pluginsOpen]);
 
   async function assign(id: string, sha256: string, enabled: boolean | null) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
+    onSaving?.(true);
     setError("");
     try {
       setLibrary(await api<PluginLibrary>(endpoint, {
         method: "POST",
-        body: JSON.stringify({ action: "assign", target: "bot", key: bot.id, id, sha256, enabled }),
+        body: JSON.stringify({ action: "assign", target: bot ? "bot" : "team", key: bot ? bot.id : team, id, sha256, enabled }),
       }));
     } catch (error) {
       setError(pluginError(error instanceof Error ? error.message : String(error)));
     } finally {
+      inFlight.current = false;
       setSaving(false);
+      onSaving?.(false);
     }
   }
 
   return <section className="space-y-3">
-    <button type="button" className={pluginButton} onClick={() => dispatch({type:"togglePlugins", open:true, surface:"library"})}>{t("plugins.openLibrary")}</button>
+    <button type="button" className={pluginButton} onClick={() => { onOpenLibrary?.(); dispatch({type:"togglePlugins", open:true, surface:"library"}); }}>{t("plugins.openLibrary")}</button>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {!library && !error && <p role="status" className="text-sm text-ink-secondary">{text("Đang tải plugin…", "Loading plugins…")}</p>}
     {library?.installed.length === 0 && <p className="text-sm text-ink-secondary">{text("Chưa có plugin sẵn sàng để gắn.", "No plugins are ready to attach.")}</p>}
     {library?.installed.map(plugin => {
-      const inherited = !Object.hasOwn(plugin.bots, bot.id);
-      const value = inherited ? "inherit" : String(plugin.bots[bot.id]);
-      const enabled = pluginEnabled(plugin, bot, library.installed);
+      const inherited = Boolean(bot && !Object.hasOwn(plugin.bots, bot.id));
+      const value = bot ? inherited ? "inherit" : String(plugin.bots[bot.id]) : String(plugin.teams.includes(team!));
+      const enabled = bot ? pluginEnabled(plugin, bot, library.installed) : plugin.teams.includes(team!);
       const needsConsent = plugin.manifest?.source && !plugin.allowHostExecution;
       return <article key={plugin.sha256} className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginBadge icon={plugin.manifest?.icon ?? inferPluginServiceIcon(plugin.id, plugin.name.en, plugin.name.vi, ...plugin.requiresMcp)} compact />
+        <PluginBadge iconImage={plugin.manifest?.iconImage} icon={plugin.id==="limix.rea-video" ? "rea-video" : plugin.id==="limix.rea" ? "rea" : plugin.manifest?.icon ?? inferPluginServiceIcon(plugin.id, plugin.name.en, plugin.name.vi, ...plugin.requiresMcp)} compact />
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-semibold">{plugin.name[lang]} <small className="text-ink-secondary">v{plugin.version}</small></h3>
           <p className="text-xs text-ink-secondary">{needsConsent
@@ -58,9 +87,9 @@ export function BotPlugins({ bot }: { bot: Bot }) {
         </div>
         <select className={pluginButton} value={value} disabled={saving} aria-label={plugin.name[lang] + " v" + plugin.version}
           onChange={event => void assign(plugin.id, plugin.sha256, event.target.value === "inherit" ? null : event.target.value === "true")}>
-          <option value="inherit">{text("Theo nhóm", "Inherit from team")}</option>
+          {bot && <option value="inherit">{text("Theo nhóm", "Inherit from team")}</option>}
           <option value="true" disabled={Boolean(needsConsent)}>{text("Gắn plugin", "Attach plugin")}</option>
-          <option value="false">{text("Tắt trên bot", "Disable for this bot")}</option>
+          <option value="false">{bot ? text("Tắt trên bot", "Disable for this bot") : text("Tắt trong nhóm", "Disable for this group")}</option>
         </select>
       </article>;
     })}

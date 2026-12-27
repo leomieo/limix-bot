@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { pluginContentKinds, pluginIconKinds, type HybridPluginManifest, type PendingPlugin } from "../shared/plugin-hub.ts";
+import { pluginContentKinds, pluginIconKinds, pluginIconDataUri, PLUGIN_ICON_MAX_BYTES, type HybridPluginManifest, type PendingPlugin } from "../shared/plugin-hub.ts";
 import { isSkillName, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import { holdsCredential } from "../shared/redact.ts";
 
@@ -14,8 +14,16 @@ const text = z.object({
 }).strict();
 const texts = z.array(text).max(32).refine(items => unique(items.map(item => item.name))).default([]);
 const source = z.object({ server: serverName, uri: z.string().min(1).max(2048), revision: z.string().min(1).max(512) }).strict();
+const hostToolIds = ["docker", "node", "ffmpeg", "agent-reach", "rea-video", "rea-video-full", "jdk", "jadx", "ghidra", "rea"] as const;
+const maintenanceItem = z.object({
+  id: pluginId, name: labels(96), version: z.string().min(1).max(128).regex(/^[a-zA-Z0-9._+-]+$/),
+  repository: z.string().max(201).regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/),
+  kind: z.enum(["bundled", "tool"]), toolId: z.enum(hostToolIds).optional(),
+}).strict().refine(item => (item.kind === "tool") === !!item.toolId, "Tool components require a registered host tool ID");
 export const manifestSchema = z.object({
   icon: z.enum(pluginIconKinds).optional(),
+  iconImage: z.object({ mediaType: z.literal("image/png"), base64: z.string().max(Math.ceil(PLUGIN_ICON_MAX_BYTES / 3) * 4) }).strict().refine(v => !!pluginIconDataUri(v), "Invalid embedded PNG icon").optional(),
+  maintenance: z.array(maintenanceItem).max(24).refine(items => unique(items.map(item => item.id))).optional(),
   schemaVersion: z.literal("1.0.0"), id: pluginId, version: pluginVersion, name: labels(96), description: labels(1024),
   license: z.string().trim().min(1).max(512), type: z.enum(["local", "remote-mcp", "hybrid"]),
   components: z.object({

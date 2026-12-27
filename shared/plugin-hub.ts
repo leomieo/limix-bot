@@ -19,6 +19,7 @@ export interface PluginContent {
 }
 export const pluginServiceIcons = {
   "rea-video": { label: "REA Video", domain: "reavideo.ai" },
+  "rea": { label: "REA", domain: "rea.tools" },
   youtube: { label: "YouTube", domain: "youtube.com" },
   github: { label: "GitHub", domain: "github.com" },
   notion: { label: "Notion", domain: "notion.so" },
@@ -45,6 +46,8 @@ export function isPluginServiceIcon(icon: string): icon is PluginServiceIcon {
 }
 
 export function inferPluginServiceIcon(...labels: string[]): PluginServiceIcon | undefined {
+  if (labels.includes("limix.rea-video")) return "rea-video";
+  if (labels.includes("limix.rea")) return "rea";
   const services = new Set<PluginServiceIcon>();
   for (const label of labels) {
     const words = " " + label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
@@ -53,6 +56,7 @@ export function inferPluginServiceIcon(...labels: string[]): PluginServiceIcon |
       if (words.includes(" " + service + " ") || words.includes(" " + name + " ")) services.add(service);
     }
   }
+  if (services.has("rea-video") && services.has("rea")) services.delete("rea");
   if (services.size === 1) return services.values().next().value;
 }
 export type PluginIconKind = typeof pluginIconKinds[number];
@@ -75,9 +79,62 @@ export function inferPluginIcon(...labels: string[]): PluginIconKind {
   return "plugin";
 }
 
+export const PLUGIN_ICON_MAX_BYTES = 64 * 1024;
+export const PLUGIN_ICON_MAX_EDGE = 256;
+export type PluginIconImage = { mediaType: "image/png"; base64: string };
+/** Only a small, self-contained PNG is allowed; no URL, SVG, or file access. */
+export function pluginIconDataUri(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") return;
+  const image = value as Partial<PluginIconImage>;
+  if (Object.keys(value).length !== 2 || image.mediaType !== "image/png" || typeof image.base64 !== "string") return;
+  const s = image.base64;
+  if (!s || s.length > Math.ceil(PLUGIN_ICON_MAX_BYTES / 3) * 4 || s.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return;
+  try {
+    const raw = atob(s);
+    if (btoa(raw) !== s || raw.length > PLUGIN_ICON_MAX_BYTES || raw.length < 45) return;
+    const b = Uint8Array.from(raw, c => c.charCodeAt(0));
+    if (![137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v)) return;
+    const view = new DataView(b.buffer);
+    let pos=8, seenHeader=false, seenData=false;
+    while (pos+12<=b.length) {
+      const len=view.getUint32(pos);
+      if (len>b.length-pos-12) return;
+      const type=String.fromCharCode(...b.subarray(pos+4,pos+8));
+      if (!/^[A-Za-z]{4}$/.test(type)) return;
+      if (!seenHeader) {
+        if(type!=="IHDR" || len!==13) return;
+        const width=view.getUint32(pos+8), height=view.getUint32(pos+12);
+        if(!width || !height || width>PLUGIN_ICON_MAX_EDGE || height>PLUGIN_ICON_MAX_EDGE) return;
+        if(b[pos+18]!==0 || b[pos+19]!==0 || b[pos+20]>1) return;
+        seenHeader=true;
+      } else if(type==="IHDR" || type==="acTL" || type==="fcTL" || type==="fdAT") return;
+      let crc=0xffffffff;
+      for(let i=pos+4;i<pos+8+len;i++){
+        crc^=b[i];
+        for(let j=0;j<8;j++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+      }
+      if(((crc^0xffffffff)>>>0)!==view.getUint32(pos+8+len)) return;
+      if(type==="IDAT" && len>0) seenData=true;
+      if(type==="IEND") return len===0 && seenData && pos+12===b.length ? "data:image/png;base64,"+s : undefined;
+      pos+=12+len;
+    }
+  } catch { /* Invalid or unsupported image. */ }
+}
+
+export interface PluginMaintenanceComponent {
+  id: string;
+  name: PluginMetadata["name"];
+  version: string;
+  repository: string;
+  kind: "bundled" | "tool";
+  toolId?: string;
+}
+
 export interface HybridPluginManifest {
   schemaVersion: "1.0.0";
   icon?: PluginIconKind;
+  iconImage?: PluginIconImage;
+  maintenance?: PluginMaintenanceComponent[];
   id: string;
   version: string;
   name: PluginMetadata["name"];

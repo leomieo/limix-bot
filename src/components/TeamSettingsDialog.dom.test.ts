@@ -107,3 +107,60 @@ it("adds an account drive to all selected bots without changing their command fo
     vi.unstubAllGlobals();
   }
 });
+
+
+it("sets a plugin default for the group and an independent override for one member", async () => {
+  fixture.bots = [
+    { id: "one", name: "Echo", section: "Delivery" } as Bot,
+    { id: "two", name: "Engineer", section: "Delivery" } as Bot,
+    { id: "outside", name: "Outside", section: "Other" } as Bot,
+  ];
+  const plugin = { id: "sample", sha256: "a".repeat(64), version: "1.0.0", name: { en: "Sample", vi: "Sample" },
+    description: { en: "Example", vi: "Example" }, requiresMcp: [], teams: [] as string[], bots: {} as Record<string, boolean>, instructions: "Example" };
+  const posts: unknown[] = [];
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+    if (init?.method === "POST" && init.body) {
+      const data = JSON.parse(String(init.body));
+      posts.push(data);
+      if (data.target === "team") plugin.teams = data.enabled ? [data.key] : [];
+      else if (data.enabled === null) delete plugin.bots[data.key];
+      else plugin.bots[data.key] = data.enabled;
+    }
+    return Response.json({ sources: { local: true }, installed: [plugin], catalog: [], pending: [] });
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const dialog = () => document.querySelector<HTMLElement>('[data-testid="team-settings-dialog"]')!;
+  const set = async (field: HTMLSelectElement, value: string) => act(async () => {
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const choice = () => dialog().querySelector<HTMLSelectElement>('select[aria-label="Sample v1.0.0"]')!;
+  const scope = () => [...dialog().querySelectorAll<HTMLSelectElement>("select")].find(field => field !== choice())!;
+  try {
+    await act(async () => root.render(createElement(TeamSettingsDialog, { team: "Delivery", onClose: vi.fn() })));
+    await act(async () => [...dialog().querySelectorAll("button")].find(button => button.textContent === "Plugin")!.click());
+    expect([...scope().options].map(option => option.value)).toEqual(["", "one", "two"]);
+    await set(choice(), "true");
+    expect(posts.at(-1)).toMatchObject({ action: "assign", target: "team", key: "Delivery", id: "sample", enabled: true });
+    await set(scope(), "one");
+    expect(choice().value).toBe("inherit");
+    await set(choice(), "false");
+    expect(posts.at(-1)).toMatchObject({ action: "assign", target: "bot", key: "one", enabled: false });
+    await set(scope(), "two");
+    expect(choice().value).toBe("inherit");
+    expect(dialog().textContent).toContain("Attached");
+    await set(scope(), "one");
+    expect(choice().value).toBe("false");
+    await set(choice(), "inherit");
+    expect(posts.at(-1)).toMatchObject({ target: "bot", key: "one", enabled: null });
+    expect(dialog().textContent).toContain("Attached");
+    expect(plugin.teams).toEqual(["Delivery"]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

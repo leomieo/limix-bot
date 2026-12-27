@@ -25,6 +25,15 @@ describe("ready-made bots", () => {
     for (const id of CLASSIC_ROLE_IDS) expect(readyBot(id)).toBeDefined();
   });
 
+  it("keeps archived IDs compatible without promoting their duplicate gallery entries", () => {
+    for (const id of ["video-workflow", "cli-tool-builder", "limix-video-creator"]) {
+      expect(readyBot(id)?.id).toBe(id);
+      expect(READY_BOTS.some(bot => bot.id === id)).toBe(false);
+    }
+    expect(readyBot("obsolete-unknown-id")).toBeUndefined();
+    expect(readyBotTemplate(defaults(), readyBot("cli-tool-builder")!).profile.approvalMode).toBe("ask");
+  });
+
   it("each has a look the app can draw, a category, and something to try", () => {
     for (const bot of READY_BOTS) {
       expect(Object.keys(MAUS_COLORS)).toContain(bot.look.color);

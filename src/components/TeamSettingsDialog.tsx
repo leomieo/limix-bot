@@ -30,8 +30,9 @@ import { approvalModeOptions } from "./ApprovalModeSelector";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { effortLabel } from "./ModelPicker";
 import { Select } from "./Select";
+import { TeamPlugins } from "./BotPlugins";
 
-type Tab = "workspace" | "approval" | "model" | "access";
+type Tab = "workspace" | "approval" | "model" | "access" | "plugins";
 const KEEP = "";
 const ENGINE_DEFAULT = "default";
 const ADD = "chat";
@@ -112,7 +113,7 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
     }
   };
   const nextPrimary = folder?.trim();
-  const change: TeamChange | null = tab === "workspace"
+  const change: TeamChange | null = tab === "plugins" ? null : tab === "workspace"
     ? nextPrimary || workingFolders.length ? { kind: "workspace", cwd: nextPrimary, folders: workingFolders } : null
     : tab === "approval"
     ? mode ? { kind: "approval", mode } : null
@@ -190,13 +191,14 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
         ) : (
           <>
             {tab !== "workspace" && <p className="mb-3 text-[13px] leading-relaxed text-ink-secondary">{t("teamSettings.intro", { count: bots.length })}</p>}
-            <div className="mb-3 flex gap-1 rounded-lg bg-inset p-0.5" role="tablist">
+            <div className="mb-3 flex flex-wrap gap-1 rounded-lg bg-inset p-0.5" role="tablist">
               <button type="button" role="tab" aria-selected={tab === "workspace"} disabled={running} className={tabClass(tab === "workspace")} onClick={() => setTab("workspace")}>{t("teamSettings.workspace")}</button>
               <button type="button" role="tab" aria-selected={tab === "approval"} disabled={running} className={tabClass(tab === "approval")} onClick={() => setTab("approval")}>{t("teamSettings.tab.approval")}</button>
               <button type="button" role="tab" aria-selected={tab === "model"} disabled={running} className={tabClass(tab === "model")} onClick={() => setTab("model")}>{t("teamSettings.tab.model")}</button>
+              <button type="button" role="tab" aria-selected={tab === "plugins"} disabled={running} className={tabClass(tab === "plugins")} onClick={() => setTab("plugins")}>Plugin</button>
               {teamName && <button type="button" role="tab" aria-selected={tab === "access"} disabled={running} className={tabClass(tab === "access")} onClick={() => setTab("access")}>{t("teamSettings.tab.access")}</button>}
             </div>
-            {tab === "workspace" ? (
+            {tab === "plugins" ? <TeamPlugins key={team} team={team} bots={bots} onOpenLibrary={onClose} /> : tab === "workspace" ? (
               <div className="space-y-3">
                 <p className="text-[13px] text-ink-secondary">{t("teamSettings.workspaceHint")}</p>
                 <div role="group" aria-label={t("teamSettings.workspaceTarget")} className="space-y-2">
@@ -314,10 +316,10 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
             <div className="mt-4 flex items-center justify-end gap-2">
               {running && <span role="status" className="mr-auto text-[12px] text-ink-secondary">{t("teamSettings.progress", { done: progress, count: plan.length })}</span>}
               <button type="button" disabled={running} onClick={close} className="rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised">{t("common.cancel")}</button>
-              <button type="button" disabled={running || !applying} onClick={apply}
+              {tab !== "plugins" && <button type="button" disabled={running || !applying} onClick={apply}
                 className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-40">
                 {t(applying === 1 ? "teamSettings.applyOne" : "teamSettings.applyMany", { count: applying })}
-              </button>
+              </button>}
             </div>
           </>
         )}

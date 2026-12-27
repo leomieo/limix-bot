@@ -53,6 +53,22 @@
     {
       "before": "        )}\n      </div>\n",
       "after": "        )}\n        </>}\n      </div>\n"
+    },
+    {
+      "before": "import { KnowledgePanel } from \"./lazy-screens\";\n",
+      "after": ""
+    },
+    {
+      "before": "              [\"knowledge\", pluginText(\"Kho Tri Thức\", \"Knowledge Vault\")],\n",
+      "after": ""
+    },
+    {
+      "before": "id === \"library\" || id === \"knowledge\" ?",
+      "after": "id === \"library\" ?"
+    },
+    {
+      "before": "surface === \"library\" || surface === \"knowledge\" ? <div className=\"min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7\">{surface === \"knowledge\" ? <KnowledgePanel /> : <PluginLibrary />}</div>",
+      "after": "surface === \"library\" ? <div className=\"min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7\"><PluginLibrary /></div>"
     }
   ],
   "src/components/Sidebar.header.test.ts": [
@@ -221,6 +237,14 @@
     {
       "before": "  | \"skills\"\n  | \"memory\"\n",
       "after": "  | \"skills\"\n  | \"plugins\"\n  | \"memory\"\n"
+    },
+    {
+      "before": "pluginsSurface: \"apps\" | \"mcp\" | \"library\" | \"knowledge\";",
+      "after": "pluginsSurface: \"apps\" | \"mcp\" | \"library\";"
+    },
+    {
+      "before": "(state.pluginsSurface === \"library\" || state.pluginsSurface === \"knowledge\")",
+      "after": "state.pluginsSurface === \"library\""
     }
   ]
 }

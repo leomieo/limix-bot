@@ -162,43 +162,5 @@
       "before": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };\n    attachCustomMcp(integrations, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n    Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n",
       "after": "  if (instance.adapter.capabilities.customMcp === true) {\n    const custom = { ...await mcpServersHost.prepare(bot).then(() => teamConnections.turnMcp(bot, threadId, internalGeneration)), ...lentMcp.mounts(bot, { botId: bot.id, threadId, generation: internalGeneration }) };\n    attachCustomMcp(integrations, withScultaMcp(bot, withIndustryCareMcp(bot, custom, servers => managedPolicy.filterMcp(servers), botBox.enabled()), servers => managedPolicy.filterMcp(servers), botBox.enabled()), cfg, { botId: bot.id, threadId });\n    Object.assign(integrations, chatAppsMcp.turnMounts(custom, bot.toolScope));\n  }\n"
     }
-  ],
-  "shared/ready-bots.ts": [
-    {
-      "before": "import type { BotRoutineTemplate, NewBotDefaults } from \"./new-bot-defaults.ts\";\nimport type { TemplateMascotLook } from \"./template-mascot.ts\";\nimport { industryBotSettings, industryTemplate } from \"./industry-templates.ts\";\n\n",
-      "after": "import type { BotRoutineTemplate, NewBotDefaults } from \"./new-bot-defaults.ts\";\nimport type { TemplateMascotLook } from \"./template-mascot.ts\";\nimport { SCULTA_BOT, scultaSettings } from \"./sculta-template.ts\";\nimport { industryBotSettings, industryTemplate } from \"./industry-templates.ts\";\n\n"
-    },
-    {
-      "before": "\nexport const READY_BOTS: ReadyBot[] = [\n  VIDEO_WORKFLOW,\n  {\n",
-      "after": "\nexport const READY_BOTS: ReadyBot[] = [\n  SCULTA_BOT,\n  VIDEO_WORKFLOW,\n  {\n"
-    },
-    {
-      "before": "export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot, locale = \"en\"): NewBotDefaults {\n  const industry = industryTemplate(bot.id, locale);\n  const template: NewBotDefaults = industry ? {\n    profile: { ...industryBotSettings(), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },\n    skills: [], routines: [], memory: {},\n  } : bot.id === VIDEO_WORKFLOW.id || bot.id === \"cli-tool-builder\" ? {\n",
-      "after": "export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot, locale = \"en\"): NewBotDefaults {\n  const industry = industryTemplate(bot.id, locale);\n  const template: NewBotDefaults = industry || bot.id === SCULTA_BOT.id ? {\n    profile: { ...(industry ? industryBotSettings() : scultaSettings()), ...(defaults.profile.modelSelection ? { modelSelection: structuredClone(defaults.profile.modelSelection) } : {}) },\n    skills: [], routines: [], memory: {},\n  } : bot.id === VIDEO_WORKFLOW.id || bot.id === \"cli-tool-builder\" ? {\n"
-    }
-  ],
-  "src/components/LimixBotGallery.tsx": [
-    {
-      "before": "import { READY_BOT_CATEGORIES, READY_BOTS, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from \"@/lib/ready-bots\";\nimport { INDUSTRY_BOTS, INDUSTRY_CARE_SKILL, industrySkillsForTemplate, industryTemplate } from \"../../shared/industry-templates\";\nimport { INDUSTRY_PROFILES } from \"../../shared/industry-profiles\";\nimport { cn } from \"@/lib/cn\";\n",
-      "after": "import { READY_BOT_CATEGORIES, READY_BOTS, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from \"@/lib/ready-bots\";\nimport { INDUSTRY_BOTS, INDUSTRY_CARE_SKILL, industrySkillsForTemplate, industryTemplate } from \"../../shared/industry-templates\";\nimport { SCULTA_BOT, SCULTA_SKILL } from \"../../shared/sculta-template\";\nimport { INDUSTRY_PROFILES } from \"../../shared/industry-profiles\";\nimport { cn } from \"@/lib/cn\";\n"
-    },
-    {
-      "before": "export function templateCards(bots: Omit<Card, \"builtIn\">[]): Card[] {\n  const general = bots.length\n    ? [builtInCard(readyBot(\"video-workflow\")!), builtInCard(readyBot(\"cli-tool-builder\")!), ...bots.filter((bot) => bot.id !== \"cli-tool-builder\" && bot.id !== \"video-workflow\" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]\n    : READY_BOTS.map(builtInCard);\n  return [...INDUSTRY_BOTS.map(builtInCard), ...general];\n",
-      "after": "export function templateCards(bots: Omit<Card, \"builtIn\">[]): Card[] {\n  const general = bots.length\n    ? [builtInCard(SCULTA_BOT), builtInCard(readyBot(\"video-workflow\")!), builtInCard(readyBot(\"cli-tool-builder\")!), ...bots.filter((bot) => bot.id !== SCULTA_BOT.id && bot.id !== \"cli-tool-builder\" && bot.id !== \"video-workflow\" && !industryTemplate(bot.id)).map((bot) => ({ ...bot, builtIn: false }))]\n    : READY_BOTS.map(builtInCard);\n  return [...INDUSTRY_BOTS.map(builtInCard), ...general];\n"
-    },
-    {
-      "before": "    // A paired device may not read the host's New bot defaults that the review is filled from.\n    if (window.ogb?.remoteClient?.active) {\n      if (industryTemplate(card.id)) {\n        onDialog(false);\n        setError(lx(\"Hãy mở mẫu này trên máy chủ Limix Bot để cài bộ công cụ CSKH.\", \"Open this template on the Limix Bot host to install its customer care tools.\"));\n",
-      "after": "    // A paired device may not read the host's New bot defaults that the review is filled from.\n    if (window.ogb?.remoteClient?.active) {\n      if (card.id === SCULTA_BOT.id) {\n        onDialog(false);\n        setError(lx(\"Mở bản mẫu trên máy chủ Limix Bot để chọn engine và workspace.\", \"Open this template on the Limix Bot host to choose its engine and workspace.\"));\n      } else if (industryTemplate(card.id)) {\n        onDialog(false);\n        setError(lx(\"Hãy mở mẫu này trên máy chủ Limix Bot để cài bộ công cụ CSKH.\", \"Open this template on the Limix Bot host to install its customer care tools.\"));\n"
-    },
-    {
-      "before": "        { label: lx(\"Cách bot làm việc\", \"How it works\"), body: details.bot?.soul ?? \"\" },\n        { label: lx(\"Bạn có thể hỏi\", \"Things to ask\"), body: details.bot?.tryAsking ?? [details.card.try] },\n        { label: lx(\"Kỹ năng đi kèm\", \"Skills included\"), body: industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },\n        { label: lx(\"Kênh chăm sóc khách hàng\", \"Customer service channels\"), body: industryTemplate(details.card.id)\n          ? lx(\"Sau khi tạo bot, mở Cài đặt của bot để kết nối Zalo, Facebook Page, Messenger hoặc Telegram.\", \"After creating the bot, open its settings to connect Zalo, a Facebook Page, Messenger or Telegram.\") : \"\" },\n",
-      "after": "        { label: lx(\"Cách bot làm việc\", \"How it works\"), body: details.bot?.soul ?? \"\" },\n        { label: lx(\"Bạn có thể hỏi\", \"Things to ask\"), body: details.bot?.tryAsking ?? [details.card.try] },\n        { label: lx(\"Kỹ năng đi kèm\", \"Skills included\"), body: details.card.id === SCULTA_BOT.id ? [SCULTA_SKILL] : industryTemplate(details.card.id) ? industrySkillsForTemplate(details.card.id).map(industrySkillLabel) : details.bot?.skills ?? [] },\n        { label: lx(\"Kênh chăm sóc khách hàng\", \"Customer service channels\"), body: industryTemplate(details.card.id)\n          ? lx(\"Sau khi tạo bot, mở Cài đặt của bot để kết nối Zalo, Facebook Page, Messenger hoặc Telegram.\", \"After creating the bot, open its settings to connect Zalo, a Facebook Page, Messenger or Telegram.\") : \"\" },\n"
-    }
-  ],
-  "src/components/industry-gallery.test.ts": [
-    {
-      "before": "    expect(online.filter((card) => card.id === local.id)).toEqual([local]);\n    expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });\n    expect(online.filter((card) => card.builtIn)).toHaveLength(INDUSTRY_BOTS.length + 2);\n  });\n});\n",
-      "after": "    expect(online.filter((card) => card.id === local.id)).toEqual([local]);\n    expect(online.find((card) => card.id === remote.id)).toMatchObject({ builtIn: false });\n    const sculta = offline.find(card => card.id === \"limix-3d-sculta\")!;\n    expect(sculta).toMatchObject({ builtIn: true, category: \"design\" });\n    expect(templateCards([{ ...sculta, name: \"Network copy\" }, remote]).filter(card => card.id === sculta.id)).toEqual([sculta]);\n  });\n});\n"
-    }
   ]
 }
