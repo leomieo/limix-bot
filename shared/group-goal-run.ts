@@ -11,6 +11,22 @@ export type GroupGoalRunStatus =
   | "stopped"
   | "failed";
 
+/** A coordinator-reported task plan, persisted on its existing goal-run card. */
+export type GoalPlanStatus = "pending" | "in_progress" | "completed";
+export interface GoalPlanItem {
+  id: string;
+  title: string;
+  status: GoalPlanStatus;
+  ownerBotId: string;
+  ownerName: string;
+  dependsOn: string[];
+  evidence?: string;
+}
+export interface GoalPlan {
+  revision: number;
+  items: GoalPlanItem[];
+}
+
 export interface GroupGoalRunCardData {
   runId: string;
   goal: string;
@@ -25,4 +41,7 @@ export interface GroupGoalRunCardData {
   detailParams?: ServerTextParams;
   startedAt: number;
   finishedAt?: number;
+  plan?: GoalPlan;
+  /** Explicit manual reruns may continue this unfinished plan. Scheduled goals never set this. */
+  planCanResume?: true;
 }

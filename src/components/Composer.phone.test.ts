@@ -120,3 +120,86 @@ describe("the phone composer", () => {
     expect(fixture.call?.inverse).toBe(false);
   });
 });
+
+describe("phone next-message suggestions", () => {
+  const withSuggestion: Bot = { ...bot, messages: [
+    { id: "request", role: "user", kind: "text", text: "Draft a proposal", at: 1 },
+    { id: "answer", role: "bot", kind: "text", text: "Proposal: update the notes.", at: 2 },
+  ] };
+  const expected = "Write a shorter version that keeps the main points.";
+  const field = () => container.querySelector("textarea")!;
+  const press = (key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    flushSync(() => field().dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  const insert = (value: string, inputType = "insertText", composing = false) => {
+    const input = field();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
+    flushSync(() => input.dispatchEvent(new InputEvent("input", { data: value, inputType, isComposing: composing, bubbles: true })));
+  };
+  it("accepts a physical space into the draft without sending, and leaves later spaces alone", () => {
+    render({ bot: withSuggestion });
+    expect(field().placeholder).toBe(expected);
+    expect(field().getAttribute("aria-keyshortcuts")).toContain("Space");
+    expect(press(" ")).toBe(true);
+    expect(field().value).toBe(expected);
+    expect(press(" ")).toBe(false);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+  it("accepts an ordinary virtual-keyboard space even without keydown", () => {
+    render({ bot: withSuggestion });
+    expect(field().placeholder).toBe(expected);
+    insert(" ");
+    expect(field().value).toBe(expected);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+  it.each([{ inputType: "insertFromPaste", composing: false }, { inputType: "insertCompositionText", composing: true }, { inputType: "insertReplacementText", composing: false }])
+    ("does not accept $inputType", ({ inputType, composing }) => {
+      render({ bot: withSuggestion });
+      insert(" ", inputType, composing);
+      expect(field().value).toBe(" ");
+      expect(fixture.dispatch).not.toHaveBeenCalled();
+    });
+  it("leaves IME and modified space keys alone, and offers a tap alternative", () => {
+    render({ bot: withSuggestion });
+    expect(press(" ", { isComposing: true })).toBe(false);
+    expect(press(" ", { shiftKey: true })).toBe(false);
+    expect(field().value).toBe("");
+    click(container.querySelector("[data-accept-chat-suggestion]"));
+    expect(field().value).toBe(expected);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+  it("does not intercept a space when suggestions are absent", () => {
+    render({ bot });
+    expect(press(" ")).toBe(false);
+    insert(" ");
+    expect(field().value).toBe(" ");
+  });
+  it("does not accept an old suggestion after the draft is changed", () => {
+    render({ bot: withSuggestion });
+    expect(field().placeholder).toBe(expected);
+    insert("Custom draft");
+    expect(press(" ")).toBe(false);
+    expect(container.querySelector("[data-accept-chat-suggestion]")).toBeNull();
+    insert("Custom draft ");
+    expect(field().value).toBe("Custom draft ");
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+  it("leaves a different thread untouched", () => {
+    render({ bot: withSuggestion });
+    expect(field().placeholder).toBe(expected);
+    render({ bot: { ...bot, threadId: "different-thread" } });
+    expect(press(" ")).toBe(false);
+    insert(" ");
+    expect(field().value).toBe(" ");
+  });
+  it("retains Tab-only acceptance on desktop", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: !query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
+    render({ bot: withSuggestion });
+    expect(field().placeholder).toBe(expected);
+    expect(press(" ")).toBe(false);
+    expect(press("Tab")).toBe(true);
+    expect(field().value).toBe(expected);
+  });
+});

@@ -34,6 +34,10 @@ export function redactBotAuthored<T extends Omit<WireMessage, "id" | "at"> & { a
       coordinatorName: redactSecretsInText(out.goalRun.coordinatorName),
       detail: out.goalRun.detail ? redactSecretsInText(out.goalRun.detail) : undefined,
       ...(out.goalRun.detailParams ? { detailParams: redactParams(out.goalRun.detailParams) } : {}),
+      ...(out.goalRun.plan ? { plan: { ...out.goalRun.plan, items: out.goalRun.plan.items.map(item => ({
+        ...item, title: redactSecretsInText(item.title), ownerName: redactSecretsInText(item.ownerName),
+        ...(item.evidence ? { evidence: redactSecretsInText(item.evidence) } : {}),
+      })) } } : {}),
     };
   }
   if (out.call?.title) out.call = { ...out.call, title: redactSecretsInText(out.call.title) };
