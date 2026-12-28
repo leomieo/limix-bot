@@ -22,6 +22,19 @@ const EXISTING_PROFILE_REFUSAL = JSON.stringify({
 });
 
 describe("localComputerResultLine", () => {
+  it("preserves a Windows minimized-launch refusal and gives bounded advice even without isError", () => {
+    const text = "Background minimized launch is unavailable because Windows did not grant the foreground lock required to prevent the new process from activating. No process was started. Launch without start_minimized only if visible launch is acceptable.";
+    const frame = { jsonrpc: "2.0", id: 5, result: { content: [{ type: "text", text }], structuredContent: { code: "background_unavailable", delivery_mode: "background", event_kind: "launch_app" } } };
+    const rewritten = JSON.parse(localComputerResultLine(JSON.stringify(frame)));
+    expect(rewritten.result.structuredContent).toEqual(frame.result.structuredContent);
+    expect(rewritten.result.content[0]).toEqual(frame.result.content[0]);
+    expect(rewritten.result.content[1].text).toContain("no process was started");
+    expect(rewritten.result.content[1].text).toContain("Do not retry in foreground");
+    expect(rewritten.result.content[1].text).toContain("explicit authorization");
+    const other = { ...frame, result: { ...frame.result, structuredContent: { code: "other" } } };
+    expect(localComputerResultLine(JSON.stringify(other))).toBe(JSON.stringify(other));
+  });
+
   it.each([
     "Background delivery is not available for target window class 'CASCADIA_HOSTING_WINDOW_CLASS' on this event kind (text_input).",
     "foreground_unavailable: Windows did not confirm exact target HWND",

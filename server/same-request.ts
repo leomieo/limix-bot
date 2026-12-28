@@ -7,10 +7,12 @@
 /** At least this many characters of words, once case, punctuation and spacing are set aside. */
 export const SAME_REQUEST_MIN_CHARS = 40;
 
-/** Punctuation becomes a space, so "5-6 days" never reads as "56 days". */
-const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
+/** Keep combining marks and meaningful symbols or punctuation next to numbers. */
+export const requestWords = (text: string) => text.normalize("NFC").toLowerCase()
+  .replace(/(?<![\p{N}\p{Sc}])[^\p{L}\p{M}\p{N}\p{S}\s%](?![\p{N}\p{Sc}])/gu, " ")
+  .replace(/\s+/g, " ").trim();
 
 export function sameRequest(a: string, b: string): boolean {
-  const left = words(a);
-  return left.length >= SAME_REQUEST_MIN_CHARS && left === words(b);
+  const left = requestWords(a);
+  return left.length >= SAME_REQUEST_MIN_CHARS && left === requestWords(b);
 }

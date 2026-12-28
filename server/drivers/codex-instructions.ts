@@ -34,14 +34,27 @@ function parseReceipt(raw: string | undefined): CodexInstructionReceipt | null {
   return null;
 }
 
+/** Windows command reliability guidance; it grants no tools or permissions. */
+export const WINDOWS_COMMAND_RECOVERY = [
+  "Windows command reliability (only for already-authorized work):",
+  "Use available structured file read/search tools for inspection; otherwise use the authorized native shell, not a terminal window operated by screen input. Prefer LiteralPath and simple, bounded commands.",
+  "PowerShell: Select-String may return no results; store its result in a fresh variable (e.g. $hits), test each hit for null before accessing .Matches, or use [regex]::Matches on text, and verify a match and capture count before indexing Groups. Validate an IndexOf result and string length before Substring; prefer a bounded slice or whole-line read. Never assume regex matches or fixed lengths.",
+  "Keep inspection, edits/builds and tests in separate calls. Check native executable exit codes; preserve actual stderr and failing status. On a failed read-only command use its diagnostic to make at most one materially different retry; if still failing, switch to an available structured inspection tool or report what is blocked. Do not replay a partially completed write, install, build or launch without verifying its effects and the applicable authorization.",
+  "Expected negative tests may fail intentionally; distinguish those from unexpected failures and verify the final positive test. Do not hide or relabel errors.",
+  "If Windows refuses a minimized launch because the foreground lock was unavailable, no process was started. Do not retry in foreground, force focus, or bypass the refusal. Verify with a read-only check if needed; use a normal visible launch only if the user specifically authorizes that interaction and applicable permissions allow it.",
+].join("\n");
+
 /** Preserve native configured rules when overriding Codex's developer slot. */
-export function codexDeveloperInstructions(config: unknown, botInstructions: string): string {
+export function codexDeveloperInstructions(config: unknown, botInstructions: string, platform?: NodeJS.Platform): string {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new Error("Codex returned no effective configuration; cannot safely update bot instructions.");
   }
   const configured = (config as Record<string, unknown>).developer_instructions;
   if (configured != null && typeof configured !== "string") {
     throw new Error("Codex returned invalid developer instructions; cannot safely update bot instructions.");
+  }
+  if (platform === "win32") {
+    botInstructions = [botInstructions, WINDOWS_COMMAND_RECOVERY].filter(Boolean).join("\n\n");
   }
   // Native rules go last, keeping their precedence over the bot's.
   return configured

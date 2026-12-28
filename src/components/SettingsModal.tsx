@@ -147,6 +147,7 @@ export const SIMPLE_HIDDEN_SECTIONS: readonly AppSettingsSection[] = ["experimen
 
 export const SIMPLE_FOLDED: Partial<Record<AppSettingsSection, SimpleDisclosureId>> = {
   connections: "ai-keys",
+  imageGeneration: "ai-image",
   remote: "computer-elsewhere",
   desktopWorkspaces: "computer-elsewhere",
 };
@@ -472,7 +473,7 @@ function SettingsDialog() {
         : subPage === "more"
           ? <SimpleMorePage sections={moreSections} onOpen={(id) => { setSubPage(null); openSection(id); }} onBack={() => { setSubPage(null); setReveal("more"); }} />
           : <SimpleGeneralPage has={has} peopleOpen={section === "people"} onLooks={() => setSubPage("looks")} onMore={has("general") ? () => setSubPage("more") : undefined} />;
-      case "ai": return <SimpleAiPage has={has} disclose={disclose} connections={renderSection("connections")} />;
+      case "ai": return <SimpleAiPage has={has} disclose={disclose} connections={renderSection("connections")} imageGeneration={renderSection("imageGeneration")} />;
       case "computer": return <SimpleComputerPage has={has} remoteAccess={remoteAccess} servers={<ConnectedWorkspacesSettings />} disclose={disclose} />;
       case "billing": return <SimpleBillingPage has={has} disclose={disclose} cloudAccount={renderSection("cloudAccount")} />;
       case "updates": return <SimpleUpdatesPage remoteActive={remoteActive} />;

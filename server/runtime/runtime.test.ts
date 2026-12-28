@@ -1520,3 +1520,70 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
     invariants(w);
   });
 });
+
+
+describe("Runtime: repeated default-only questions", () => {
+  it("stops only the child asking the same question three times", async () => {
+    const w = world((a) => a.assignee.botId === "builder"
+      ? { kind: "needs_input", question: "CSV or Excel?", decide: { default: "CSV" } } : undefined);
+    const root = w.runtime.begin(beginReq());
+    const builder = ok(w.runtime.enqueue(toBot("builder", root.id, "Build export", { levels: { own: "full" } })));
+    const tester = ok(w.runtime.enqueue(toBot("tester", root.id, "Test export")));
+    w.runtime.end(root.id, { ok: true, text: "Handed out" });
+    for (let i = 0; i < 12; i++) { w.runtime.tick(); await flush(); }
+    expect(w.store.get(builder.id)).toMatchObject({ status: "failed", outcome: "stalled" });
+    expect(w.store.get(builder.id)?.asks).toBeUndefined();
+    expect(w.runner.runs.filter(r => r.a.id === builder.id)).toHaveLength(3);
+    expect(w.store.get(tester.id)?.status).toBe("completed");
+    expect(w.store.events(builder.id).filter(e => e.kind === "stalled")).toHaveLength(1);
+    invariants(w);
+  });
+  it("resets on a changed question", async () => {
+    let run = 0;
+    const w = world((a) => a.assignee.botId === "builder"
+      ? (++run === 5 ? { kind: "completed", text: "done" }
+        : { kind: "needs_input", question: run <= 2 ? "CSV or Excel?" : "Which region?", decide: { default: "default" } })
+      : undefined);
+    const root = w.runtime.begin(beginReq());
+    const builder = ok(w.runtime.enqueue(toBot("builder", root.id, "Build export", { levels: { own: "full" } })));
+    w.runtime.end(root.id, { ok: true, text: "Handed out" });
+    for (let i = 0; i < 15; i++) { w.runtime.tick(); await flush(); }
+    expect(w.store.get(builder.id)).toMatchObject({ status: "completed" });
+    expect(run).toBe(5);
+    invariants(w);
+  });
+  it("never stops a question the person must answer", async () => {
+    const w = world((a) => a.assignee.botId === "builder"
+      ? { kind: "needs_input", question: "Which region?" } : undefined);
+    const root = w.runtime.begin(beginReq());
+    const builder = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.end(root.id, { ok: true, text: "Handed out" });
+    w.runtime.tick(); await flush();
+    expect(w.store.get(builder.id)).toMatchObject({ status: "needs_input" });
+    expect(w.store.get(builder.id)?.asks).toBeUndefined();
+    invariants(w);
+  });
+});
+
+
+it("an actual requester answer resets the persisted default-only question streak", async () => {
+  let run = 0;
+  const w = world((a, input) => {
+    if (a.assignee.botId === "chief" && input.asked?.length && run === 2) return "hold";
+    if (a.assignee.botId !== "builder") return undefined;
+    run++;
+    return run === 4 ? { kind: "completed", text: "done" }
+      : { kind: "needs_input", question: "CSV or Excel?", decide: { default: "CSV" } };
+  });
+  const root = w.runtime.begin(beginReq());
+  const builder = ok(w.runtime.enqueue(toBot("builder", root.id, "Build export", { levels: { own: "full" } })));
+  w.runtime.end(root.id, { ok: true, text: "Handed out" });
+  for (let i = 0; i < 8 && !w.runner.held.has(root.id); i++) { w.runtime.tick(); await flush(); }
+  expect(w.store.get(builder.id)?.asks).toMatchObject({ count: 2, fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  expect(w.runtime.answer(builder.id, "Excel", { kind: "bot", botId: "chief" })).toBe(true);
+  await w.runner.release(root.id, { kind: "completed", text: "Answered it" });
+  for (let i = 0; i < 12; i++) { w.runtime.tick(); await flush(); }
+  expect(run).toBe(4);
+  expect(w.store.get(builder.id)).toMatchObject({ status: "completed" });
+  invariants(w);
+});

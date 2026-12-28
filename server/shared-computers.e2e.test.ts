@@ -132,6 +132,11 @@ it("executes real read-only folder requests through the real agent MCP and conne
   expect(JSON.stringify(available)).not.toContain(folder.path);
   expect(data(await operation("list_files")).entries).toContainEqual({ name: "brief.txt", type: "file" });
   expect(data(await operation("read_file", { path: "brief.txt" })).content).toBe("A real local file. 🌱");
+  writeFileSync(join(folder.path, "range.txt"), "alpha\r\nbeta needle\r\ngamma");
+  expect(data(await operation("read_file", {path:"range.txt",start_line:2,end_line:2}))).toMatchObject({content:"L2: beta needle",total_lines:3});
+  expect(data(await operation("search_text",{path:"range.txt",pattern:"needle"})).matches).toEqual([{path:"range.txt",line:2,excerpt:"beta needle"}]);
+  expect(data(await operation("search_text",{pattern:"needle",search_scope:"folder"})).matches).toEqual([{path:"range.txt",line:2,excerpt:"beta needle"}]);
+  expect((await operation("search_text",{path:"../hidden.txt",pattern:"needle"})).isError).toBe(true);
   const refused = await operation("write_file", { path: "brief.txt", content: "not allowed" });
   expect(refused.isError).toBe(true); expect(refused.content[0].text).toContain("read-only");
   expect((await operation("run_command", { command: "echo no" })).isError).toBe(true);

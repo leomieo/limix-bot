@@ -67,6 +67,16 @@ function api(repo, path, optional404 = false) {
 function findRelease(repo, tag) {
   return api(repo, "releases/tags/" + tag, true) ?? api(repo, "releases?per_page=100").find(r => r.tag_name === tag) ?? null;
 }
+// GitHub may take a short time to expose a newly created draft through the
+// release lookup APIs. Never create a second draft as a retry.
+export function waitForRelease(lookup, pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)) {
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const release = lookup();
+    if (release) return release;
+    if (attempt < 6) pause(5000);
+  }
+  return null;
+}
 function tagCommit(repo, tag) {
   const ref = api(repo, "git/ref/tags/" + tag, true);
   if (!ref) return null;
@@ -99,8 +109,8 @@ export function publish(mode, dir, sha, repo = process.env.GITHUB_REPOSITORY) {
         const noteFile = join(scratch, "notes.md");
         writeFileSync(noteFile, notes + "\n\n" + PENDING + "\n");
         gh(["release", "create", tag, "--repo", repo, "--draft", "--title", "Limix Bot " + version, "--notes-file", noteFile, "--target", sha]);
-        release = findRelease(repo, tag);
-        if (!release) throw new Error("Release could not be found");
+        release = waitForRelease(() => findRelease(repo, tag));
+        if (!release) throw new Error("Release could not be found after draft creation; retry the publish job without creating another release");
       }
     } else if (!release || release.draft || release.prerelease) {
       throw new Error("The matching stable core release must exist first");

@@ -9,6 +9,7 @@ import { customImageUrl, imageProviderKey, imageSlots, type ImageCredentials } f
 import { checkProviderKey, type ProviderKeyKind } from "../provider-key-check.ts";
 import { imageGenPatchSchema } from "../image-generation-config.ts";
 import { savedImageConnections } from "../limix-image-connections.ts";
+import { loadCustomImageModels } from "../custom-image-models.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -44,6 +45,18 @@ export async function testImageProvider(cfg: ImageCredentials, provider: ImagePr
   if (!target) return { ok: false, reason: "no_url" };
   const key = imageProviderKey(cfg, provider);
   if (!key) return { ok: false, reason: "no_key" };
+  if (provider === "custom" && cfg.imageGen?.customApi !== "responses") {
+    const catalog = await loadCustomImageModels(cfg, fetchImpl);
+    if (catalog.source === "custom") {
+      const { primary, fallback } = imageSlots(cfg);
+      for (const slot of [primary, fallback]) {
+        if (slot?.provider === "custom" && slot.model && !catalog.models.some(model => model.id === slot.model)) return { ok:false, reason:"model_missing", model:slot.model };
+      }
+      return {ok:true, check:"models"};
+    }
+    if (catalog.reason === "rejected") return {ok:false,reason:"rejected"};
+    // Generic compatible servers often implement /models but not /models/image.
+  }
   const verdict = await checkProviderKey({ ...target, key }, fetchImpl);
   if (!verdict.ok) return verdict;
   if (provider === "openrouter") {
@@ -79,6 +92,7 @@ export function createImageSettingsRoutes(deps: { config: () => ImageCredentials
         customUrl: entry.url, customApiKey: entry.key,
         primary: { provider: "custom", model: sameEndpoint ? current?.customModel ?? "" : "" },
         customModel: sameEndpoint ? current?.customModel ?? "" : "",
+        customApi: sameEndpoint ? current?.customApi ?? "images" : "images",
         customLocalImageExtension: sameEndpoint && current?.customLocalImageExtension === true,
         fallback: null,
       });
@@ -95,6 +109,11 @@ export function createImageSettingsRoutes(deps: { config: () => ImageCredentials
         name: profile.patch.name ?? "", title: profile.patch.title ?? "", description: profile.patch.description ?? "",
       }, checked.data.prompt, deps.fetch);
       return json(res, 200, { dataUrl: `data:${generated.mime};base64,${generated.bytes.toString("base64")}` });
+    }
+    if (path === "/api/images/custom-models" && method === "GET") {
+      if (!auth.scopes.includes("admin")) return json(res, 403, { error:"Administrator access required" });
+      res.setHeader("cache-control", "no-store");
+      return json(res, 200, await loadCustomImageModels(deps.config(), deps.fetch));
     }
     if (path === "/api/images/openrouter-models" && method === "GET") {
       res.setHeader("cache-control", "no-store");

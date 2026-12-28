@@ -1403,6 +1403,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const developerInstructions = codexDeveloperInstructions(
           effectiveConfig,
           stableInstructions ?? turn.system ?? "",
+          turn.guestConfined ? undefined : process.platform,
         );
         let approvalParams: CodexApprovalParams;
         if (approvalMode === "custom") {

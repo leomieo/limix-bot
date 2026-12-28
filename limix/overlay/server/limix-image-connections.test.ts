@@ -18,3 +18,14 @@ describe("saved image connections", () => {
     ]);
   });
 });
+
+
+it("imports an explicitly configured Codex Endpoint, never an ordinary Codex session", () => {
+  const entries = savedImageConnections({
+    router: {driver:"codex", displayName:"9Router LM",config:{endpoint:{url:"https://router.example/v1",models:["cx/gpt-6.3-astra"]}},environment:{OPENMAUSBOT_CODEX_API_KEY:"router-fixture"}},
+    local: {driver:"codex",config:{},environment:{OPENMAUSBOT_CODEX_API_KEY:"not-an-endpoint"}},
+    wrong: {driver:"codex",config:{endpoint:{url:"https://other.example/v1"}},environment:{OPENAI_COMPAT_API_KEY:"not-its-key"}},
+    disabled: {driver:"codex",enabled:false,config:{endpoint:{url:"https://router.example/v1"}},environment:{OPENMAUSBOT_CODEX_API_KEY:"disabled-key"}},
+  });
+  expect(entries).toEqual([{id:"router",name:"9Router LM",url:"https://router.example/v1",key:"router-fixture"}]);
+});

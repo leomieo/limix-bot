@@ -125,6 +125,24 @@ export function computeBackoff(attempt: number, random: () => number = Math.rand
   return Math.round(base - jitter + random() * jitter * 2);
 }
 
+export const RETRY_AFTER_MAX_MS = 60_000;
+
+/** A valid provider cooldown is not shortened to the automatic wait budget. */
+export function providerRetryDelay(status: number, headers: Headers, now = Date.now()): number | undefined {
+  if (status !== 429 && status !== 503) return undefined;
+  const millis = headers.get("retry-after-ms")?.trim();
+  const seconds = headers.get("retry-after")?.trim();
+  if (millis && /^\d+(?:\.\d+)?$/.test(millis)) return Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(Number(millis)));
+  if (!seconds) return undefined;
+  if (/^\d+$/.test(seconds)) return Math.min(Number.MAX_SAFE_INTEGER, Number(seconds) * 1_000);
+  const standard = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/i;
+  const obsolete = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT$/i;
+  const asctime = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Za-z]{3} (?: \d|\d{2}) \d{2}:\d{2}:\d{2} \d{4}$/i;
+  const date = standard.test(seconds) || obsolete.test(seconds) ? Date.parse(seconds)
+    : asctime.test(seconds) ? Date.parse(seconds + " GMT") : NaN;
+  return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
+}
+
 /** An interrupt during the wait resolves "cancelled" at once, so no relaunch outlives the user's stop. */
 export interface BackoffWait {
   promise: Promise<"elapsed" | "cancelled">;

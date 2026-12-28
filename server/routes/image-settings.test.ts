@@ -165,3 +165,19 @@ describe("saved image connection routes", () => {
     expect(saveImage).not.toHaveBeenCalled();
   });
 });
+
+
+it("lists only authorized custom image-model metadata and checks selected router image IDs", async () => {
+  const cfg = { imageGen: { customUrl:"https://router.example/v1", customApi:"images" as const, customApiKey:"router-fixture", primary:{provider:"custom" as const,model:"cx/gpt-image-2.5"} } };
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({data:[{id:"cx/gpt-image-2.5"}]}));
+  const route = createImageSettingsRoutes({config:()=>cfg,fetch:fetchImpl});
+  expect((await call(route,"/api/images/custom-models","GET",undefined,false)).answer?.status).toBe(403);
+  expect(fetchImpl).not.toHaveBeenCalled();
+  const listed=await call(route,"/api/images/custom-models","GET");
+  expect(listed.answer?.body).toEqual({source:"custom",models:[{id:"cx/gpt-image-2.5",name:"cx/gpt-image-2.5",group:"more"}]});
+  expect(JSON.stringify(listed)).not.toContain("router-fixture");
+  expect((await test(cfg,"custom",fetchImpl)).verdict).toEqual({ok:true,check:"models"});
+  const missing={...cfg,imageGen:{...cfg.imageGen,primary:{provider:"custom" as const,model:"cx/not-image"}}};
+  expect((await test(missing,"custom",fetchImpl)).verdict).toEqual({ok:false,reason:"model_missing",model:"cx/not-image"});
+  expect(fetchImpl.mock.calls.every(([url])=>url==="https://router.example/v1/models/image")).toBe(true);
+});

@@ -31,3 +31,16 @@ describe("whether two requests to one bot ask the same thing", () => {
     expect(sameRequest("", "")).toBe(false);
   });
 });
+
+
+describe("meaningful Unicode and numeric differences", () => {
+  it("normalizes canonically equivalent Vietnamese without losing marks", () => {
+    const a = "Can you explain the Vietnamese phrase \u0111i\u1ec7n tho\u1ea1i for this customer?";
+    expect(sameRequest(a, a.normalize("NFD"))).toBe(true);
+    expect(sameRequest(a, a.replace("\u0111i\u1ec7n", "\u0111i\u1ebfn"))).toBe(false);
+  });
+  it.each([["5%","5"],["$5","5"],["5.6","56"],["5-6","5 6"]])("distinguishes %s and %s", (a,b) => {
+    const base = "Please confirm the exact quantity in the pricing proposal: ";
+    expect(sameRequest(base + a, base + b)).toBe(false);
+  });
+});

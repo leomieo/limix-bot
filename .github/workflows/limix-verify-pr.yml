@@ -77,6 +77,17 @@ jobs:
           src/components/PluginLibrary.dom.test.ts src/components/PluginLibrary.file-import.dom.test.ts
           src/components/SidebarFooterNav.test.ts src/components/Sidebar.header.test.ts
           src/components/SettingsModal.simple.test.ts
+      - name: Verify image connections, scoped files and runtime recovery
+        run: >-
+          pnpm exec vitest run
+          server/custom-image-models.test.ts server/limix-image-connections.test.ts
+          server/routes/image-settings.test.ts server/avatar-image.test.ts
+          src/components/ImageGenerationSettings.test.ts src/components/SettingsSimplePages.member.test.ts
+          server/shared-file-query.test.ts server/shared-computers.e2e.test.ts
+          server/drivers/agents-catalog.test.ts server/drivers/retry.test.ts
+          server/drivers/openai-chat-tools.test.ts server/runtime/runtime.test.ts
+          server/same-request.test.ts server/drivers/codex-instructions.test.ts
+          src/components/PluginLibrary.grid.dom.test.ts
       - name: Verify phone suggestion acceptance and composition safety
         run: >-
           pnpm exec vitest run

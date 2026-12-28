@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { activeLocale, t } from "@/lib/i18n";
-import { pluginButton, pluginError, pluginText as text } from "@/lib/hybrid-plugin-ui";
+import { Plus, Search, X } from "lucide-react";
+import { activeLocale } from "@/lib/i18n";
+import { pluginButton, pluginError, pluginField, pluginText as text } from "@/lib/hybrid-plugin-ui";
 import { api, useStore, type Bot } from "@/state/store";
-import { inferPluginServiceIcon, pluginEnabled, type PluginLibrary } from "../../shared/plugin-hub";
+import { inferPluginServiceIcon, pluginEnabled, type InstalledPlugin, type PluginLibrary } from "../../shared/plugin-hub";
 import { PluginBadge } from "./PluginBadge";
 
 const endpoint = "/api/limix/plugins";
@@ -33,6 +34,8 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
   const team = scope.team;
   const { state, dispatch } = useStore();
   const [library, setLibrary] = useState<PluginLibrary>();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -67,31 +70,87 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
     }
   }
 
-  return <section className="space-y-3">
-    <button type="button" className={pluginButton} onClick={() => { onOpenLibrary?.(); dispatch({type:"togglePlugins", open:true, surface:"library"}); }}>{t("plugins.openLibrary")}</button>
+  const installed = library?.installed ?? [];
+  const enabled = (plugin: InstalledPlugin) => bot
+    ? pluginEnabled(plugin, bot, installed)
+    : plugin.teams.includes(team!);
+  const attached = installed.filter(enabled);
+  const eligible = installed.filter(p => !enabled(p));
+  const search = query.trim().toLocaleLowerCase();
+  const candidates = eligible.filter(p => !search || [p.name.vi, p.name.en, p.id, p.version].some(value => value.toLocaleLowerCase().includes(search)));
+  const needsConsent = (p: InstalledPlugin) => Boolean(p.manifest?.source && !p.allowHostExecution);
+  const groupHas = (p: InstalledPlugin) => Boolean(bot && p.teams.includes(bot.section ?? ""));
+  const direct = (p: InstalledPlugin) => Boolean(bot && p.bots[bot.id] === true);
+  const groupBlocked = (p: InstalledPlugin) => Boolean(bot && groupHas(p) && p.bots[bot.id] === false);
+  const openLibrary = () => {
+    onOpenLibrary?.();
+    dispatch({type:"togglePlugins", open:true, surface:"library"});
+  };
+  function togglePicker() {
+    setPickerOpen(value => !value);
+    setQuery("");
+  }
+  function identity(plugin: InstalledPlugin) {
+    return <>
+      <PluginBadge iconImage={plugin.manifest?.iconImage} icon={plugin.id==="limix.rea-video" ? "rea-video" : plugin.id==="limix.rea" ? "rea" : plugin.manifest?.icon ?? inferPluginServiceIcon(plugin.id, plugin.name.en, plugin.name.vi, ...plugin.requiresMcp)} compact />
+      <div className="min-w-0 flex-1">
+        <h3 className="break-words text-sm font-semibold">{plugin.name[lang]} <small className="font-normal text-ink-secondary">v{plugin.version}</small></h3>
+        {needsConsent(plugin) && <p className="text-xs text-danger">{text("Cần duyệt quyền dùng Skill từ xa trong kho", "Remote Skill execution consent required in the library")}</p>}
+      </div>
+    </>;
+  }
+  return <section className="space-y-3" data-plugin-assignment-scope={bot ? "bot" : "team"}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-sm font-semibold">{text("Plugin đã gắn", "Attached plugins")} {library && <span className="font-normal tabular-nums text-ink-secondary">({attached.length})</span>}</h2>
+      <button type="button" className={pluginButton + " flex items-center gap-1.5"} aria-expanded={pickerOpen}
+        disabled={!library || saving} onClick={togglePicker}>{pickerOpen ? <X size={15} aria-hidden /> : <Plus size={15} aria-hidden />}{pickerOpen ? text("Đóng", "Close") : text("Gắn plugin", "Attach plugin")}</button>
+    </div>
+    <button type="button" className="text-xs text-ink-secondary hover:text-ink hover:underline" onClick={openLibrary}>{text("Mở Kho Plugins để cài đặt, duyệt và cập nhật", "Open Plugins library to install, review and update")}</button>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!library && !error && <p role="status" className="text-sm text-ink-secondary">{text("Đang tải plugin…", "Loading plugins…")}</p>}
-    {library?.installed.length === 0 && <p className="text-sm text-ink-secondary">{text("Chưa có plugin sẵn sàng để gắn.", "No plugins are ready to attach.")}</p>}
-    {library?.installed.map(plugin => {
-      const inherited = Boolean(bot && !Object.hasOwn(plugin.bots, bot.id));
-      const value = bot ? inherited ? "inherit" : String(plugin.bots[bot.id]) : String(plugin.teams.includes(team!));
-      const enabled = bot ? pluginEnabled(plugin, bot, library.installed) : plugin.teams.includes(team!);
-      const needsConsent = plugin.manifest?.source && !plugin.allowHostExecution;
-      return <article key={plugin.sha256} className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline p-3">
-        <PluginBadge iconImage={plugin.manifest?.iconImage} icon={plugin.id==="limix.rea-video" ? "rea-video" : plugin.id==="limix.rea" ? "rea" : plugin.manifest?.icon ?? inferPluginServiceIcon(plugin.id, plugin.name.en, plugin.name.vi, ...plugin.requiresMcp)} compact />
-        <div className="min-w-0 flex-1">
-          <h3 className="break-words text-sm font-semibold">{plugin.name[lang]} <small className="text-ink-secondary">v{plugin.version}</small></h3>
-          <p className="text-xs text-ink-secondary">{needsConsent
-            ? text("Cần duyệt quyền dùng Skill từ xa trong kho", "Remote Skill execution consent required in the library")
-            : enabled ? text("Đang gắn", "Attached") : text("Chưa gắn", "Detached")}</p>
+    {!library && !error && <p role="status" className="text-sm text-ink-secondary">{text("Đang tải plugin.", "Loading plugins.")}</p>}
+    {library && attached.length === 0 && <p className="rounded-lg bg-inset/50 p-3 text-sm text-ink-secondary">{bot ? text("Bot chưa được gắn plugin nào.", "This bot has no attached plugins.") : text("Nhóm chưa được gắn plugin nào.", "This group has no attached plugins.")}</p>}
+    <div className="space-y-2" aria-label={text("Plugin đã gắn", "Attached plugins")}>
+      {attached.map(plugin => <article key={plugin.sha256} className="rounded-lg border border-hairline/60 p-2.5" data-plugin-attached={plugin.sha256}>
+        <div className="flex items-center gap-2.5">{identity(plugin)}</div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-ink-secondary">{bot
+            ? direct(plugin) ? text("Gắn trực tiếp", "Attached directly") : text("Kế thừa từ nhóm", "Inherited from group")
+            : text("Gắn cho cả nhóm", "Attached to the group")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {direct(plugin) && groupHas(plugin) && <button type="button" className={pluginButton} disabled={saving} onClick={() => void assign(plugin.id, plugin.sha256, null)}>{text("Theo nhóm", "Inherit from group")}</button>}
+            <button type="button" className={pluginButton} disabled={saving} aria-label={text("Tắt", "Disable") + " " + plugin.name[lang] + " v" + plugin.version}
+              onClick={() => void assign(plugin.id, plugin.sha256, false)}>{bot ? text("Tắt trên bot", "Disable for bot") : text("Gỡ khỏi nhóm", "Detach from group")}</button>
+          </div>
         </div>
-        <select className={pluginButton} value={value} disabled={saving} aria-label={plugin.name[lang] + " v" + plugin.version}
-          onChange={event => void assign(plugin.id, plugin.sha256, event.target.value === "inherit" ? null : event.target.value === "true")}>
-          {bot && <option value="inherit">{text("Theo nhóm", "Inherit from team")}</option>}
-          <option value="true" disabled={Boolean(needsConsent)}>{text("Gắn plugin", "Attach plugin")}</option>
-          <option value="false">{bot ? text("Tắt trên bot", "Disable for this bot") : text("Tắt trong nhóm", "Disable for this group")}</option>
-        </select>
-      </article>;
-    })}
+      </article>)}
+    </div>
+    {pickerOpen && library && <section className="space-y-2 rounded-lg border border-hairline p-3" aria-label={text("Chọn plugin từ kho", "Select plugin from library")} data-plugin-picker>
+      <div className="flex items-center gap-2">
+        <Search size={16} className="shrink-0 text-ink-secondary" aria-hidden />
+        <input value={query} onChange={event => setQuery(event.target.value)} className={pluginField} placeholder={text("Tìm plugin hoặc phiên bản", "Search plugin or version")} aria-label={text("Tìm plugin", "Search plugins")} />
+      </div>
+      {eligible.length === 0 && <p className="text-xs text-ink-secondary">{installed.length === 0
+        ? text("Kho chưa có plugin đã duyệt. Hãy mở Kho Plugins để nhập hoặc cài đặt.", "No reviewed plugins in the library. Open Plugins to import or install.")
+        : text("Tất cả plugin đã được gắn trong phạm vi này.", "All plugins are attached in this scope.")}</p>}
+      {eligible.length > 0 && candidates.length === 0 && <p className="text-xs text-ink-secondary">{text("Không tìm thấy plugin phù hợp.", "No matching plugins.")}</p>}
+      <div className="max-h-64 space-y-2 overflow-y-auto">
+        {candidates.map(plugin => <article key={plugin.sha256} className="rounded-lg bg-inset/50 p-2.5" data-plugin-candidate={plugin.sha256}>
+          <div className="flex items-center gap-2.5">{identity(plugin)}</div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-ink-secondary">{groupBlocked(plugin)
+              ? text("Đã tắt riêng trên bot", "Disabled for this bot")
+              : attached.some(p => p.id === plugin.id) ? text("Phiên bản khác đang gắn", "Another version is attached")
+              : text("Chưa gắn", "Not attached")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {groupBlocked(plugin) && <button type="button" className={pluginButton} disabled={saving || needsConsent(plugin) || attached.some(p => p.id === plugin.id && direct(p))}
+                onClick={() => void assign(plugin.id, plugin.sha256, null)}>{text("Theo nhóm", "Inherit from group")}</button>}
+              <button type="button" className={pluginButton} disabled={saving || needsConsent(plugin)} aria-label={text("Gắn", "Attach") + " " + plugin.name[lang] + " v" + plugin.version}
+                onClick={() => void assign(plugin.id, plugin.sha256, true)}>{attached.some(p => p.id === plugin.id) ? text("Chọn phiên bản", "Select version") : text("Gắn", "Attach")}</button>
+            </div>
+          </div>
+        </article>)}
+      </div>
+      <p className="text-xs text-ink-secondary">{text("Chỉ gắn plugin đã được duyệt. Việc gắn không tự cấp thêm quyền hoặc cài công cụ.", "Only reviewed plugins can be attached. Attaching does not grant additional permissions or install tools.")}</p>
+    </section>}
   </section>;
 }

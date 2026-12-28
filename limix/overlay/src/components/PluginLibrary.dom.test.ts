@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 const { api, dispatch } = vi.hoisted(() => ({ api: vi.fn(), dispatch: vi.fn() }));
 vi.mock("@/state/store", () => ({ api, useStore: () => ({ state: { pluginsOpen: false }, dispatch }) }));
 vi.mock("@/lib/i18n", () => ({ activeLocale: () => "vi", t: () => "Đóng" }));
-import { BotPlugins } from "./BotPlugins";
+import { BotPlugins, TeamPlugins } from "./BotPlugins";
 import type { Bot } from "@/state/store";
 import { PluginLibrary, SidebarPluginButton } from "./PluginLibrary";
 
@@ -46,22 +46,89 @@ it("shows permissions before download and writes scope changes for the chosen te
     expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({ action: "assign", target: "bot", key: "scout", enabled: false });
   } finally { await act(async () => root.unmount()); }
 });
-it("lists installed versions for the selected bot and pins the exact revision", async () => {
+it("bot plugin panel hides unattached revisions and pins only the selected revision from the picker", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   const labels = { en: "Research", vi: "Nghiên cứu" };
   const plugin = { id: "research", version: "2.0.0", sha256: "a".repeat(64), name: labels, description: labels, requiresMcp: [], teams: [], bots: {}, instructions: "Research" };
-  api.mockResolvedValue({ catalog: [], pending: [], installed: [plugin] });
+  const old = { ...plugin, sha256: "b".repeat(64), version: "1.0.0" };
+  const unrelated = {...plugin,id:"other",sha256:"c".repeat(64),name:{vi:"Khác",en:"Other"}};
+  const library = { catalog: [], pending: [], installed: [plugin,old,unrelated] };
+  api.mockResolvedValue(library);
+  const button = (label: string) => [...host.querySelectorAll("button")].find(b => b.textContent?.trim() === label)!;
   try {
     await act(async () => root.render(createElement(BotPlugins, { bot: { id: "scout" } as Bot })));
-    const choice = host.querySelector<HTMLSelectElement>("select")!;
-    expect(choice.getAttribute("aria-label")).toBe("Nghiên cứu v2.0.0");
-    api.mockResolvedValue({ catalog: [], pending: [], installed: [{ ...plugin, bots: { scout: true } }] });
-    await act(async () => {
-      choice.value = "true";
-      choice.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(JSON.parse(api.mock.lastCall![1].body)).toEqual({ action: "assign", target: "bot", key: "scout", id: "research", sha256: plugin.sha256, enabled: true });
-    expect(host.textContent).toContain("Đang gắn");
+    expect(host.querySelector("[data-plugin-attached]")).toBeNull();
+    expect(host.querySelector("[data-plugin-picker]")).toBeNull();
+    expect(host.textContent).not.toContain("Nghiên cứu");
+    await act(async () => button("Gắn plugin").click());
+    expect(host.querySelectorAll("[data-plugin-candidate]")).toHaveLength(3);
+    const field = host.querySelector<HTMLInputElement>('input[aria-label="Tìm plugin"]')!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "2.0.0"); field.dispatchEvent(new Event("input", { bubbles:true })); });
+    expect(host.querySelectorAll("[data-plugin-candidate]")).toHaveLength(2);
+    api.mockResolvedValue({ ...library, installed: [{ ...plugin, bots: { scout: true } }, old, unrelated] });
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Gắn Nghiên cứu v2.0.0"]')!.click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toEqual({ action:"assign", target:"bot", key:"scout", id:"research", sha256:plugin.sha256, enabled:true });
+    expect(host.querySelectorAll("[data-plugin-attached]")).toHaveLength(1);
+    expect(host.querySelector("[data-plugin-attached]")?.textContent).toContain("Gắn trực tiếp");
+    await act(async () => button("Đóng").click());
+    expect(host.querySelector("[data-plugin-picker]")).toBeNull();
+    expect(host.textContent).not.toContain("Khác");
+    api.mockResolvedValue(library);
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Tắt Nghiên cứu v2.0.0"]')!.click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({action:"assign",target:"bot",enabled:false,sha256:plugin.sha256});
+    expect(host.querySelector("[data-plugin-attached]")).toBeNull();
   } finally { await act(async () => root.unmount()); }
+});
+
+it("bot plugin panel distinguishes inheritance, allows explicit override and restores group membership on demand", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const labels = { en:"Research",vi:"Nghiên cứu" };
+  const inherited = { id:"research",version:"1.0.0",sha256:"d".repeat(64),name:labels,description:labels,requiresMcp:[],teams:["Support"],bots:{},instructions:"x" };
+  const denied = { ...inherited, bots:{scout:false} };
+  const unreviewed = { ...inherited, id:"remote.foo",sha256:"e".repeat(64),name:{vi:"Từ xa",en:"Remote"},teams:[],manifest:{source:{server:"source"}} };
+  const lib = {catalog:[],pending:[],installed:[inherited,unreviewed]};
+  api.mockResolvedValue(lib);
+  const button = (label: string) => [...host.querySelectorAll("button")].find(b=>b.textContent?.trim()===label)!;
+  try {
+    await act(async()=>root.render(createElement(BotPlugins,{bot:{id:"scout",section:"Support"} as Bot})));
+    expect(host.querySelector("[data-plugin-attached]")?.textContent).toContain("Kế thừa từ nhóm");
+    expect(host.textContent).not.toContain("Từ xa");
+    api.mockResolvedValue({...lib,installed:[denied,unreviewed]});
+    await act(async()=>button("Tắt trên bot").click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({enabled:false,target:"bot",key:"scout"});
+    expect(host.querySelector("[data-plugin-attached]")).toBeNull();
+    await act(async()=>button("Gắn plugin").click());
+    expect(host.textContent).toContain("Đã tắt riêng trên bot");
+    expect(host.querySelector<HTMLButtonElement>('button[aria-label="Gắn Từ xa v1.0.0"]')?.disabled).toBe(true);
+    api.mockResolvedValue(lib);
+    await act(async()=>button("Theo nhóm").click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({enabled:null,target:"bot",key:"scout",sha256:inherited.sha256});
+    expect(host.querySelector("[data-plugin-attached]")?.textContent).toContain("Kế thừa từ nhóm");
+  } finally { await act(async()=>root.unmount()); }
+});
+
+it("group plugin panel scopes assignment to the group or an explicitly selected bot", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const labels = {en:"Research",vi:"Nghiên cứu"};
+  const plugin = { id:"research",version:"2.0.0",sha256:"f".repeat(64),name:labels,description:labels,requiresMcp:[],teams:[],bots:{},instructions:"x" };
+  const lib = {catalog:[],pending:[],installed:[plugin]};
+  api.mockResolvedValue(lib);
+  const button = (label: string) => [...host.querySelectorAll("button")].find(b=>b.textContent?.trim()===label)!;
+  try {
+    await act(async()=>root.render(createElement(TeamPlugins,{team:"Support",bots:[{id:"scout",name:"Scout",section:"Support"} as Bot],onOpenLibrary:vi.fn()})));
+    await act(async()=>button("Gắn plugin").click());
+    api.mockResolvedValue({...lib,installed:[{...plugin,teams:["Support"]}]});
+    await act(async()=>host.querySelector<HTMLButtonElement>('button[aria-label="Gắn Nghiên cứu v2.0.0"]')!.click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"team",key:"Support",enabled:true});
+    expect(host.querySelector("[data-plugin-attached]")?.textContent).toContain("Gắn cho cả nhóm");
+    const select = host.querySelector<HTMLSelectElement>("select")!;
+    await act(async()=>{select.value="scout";select.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector("[data-plugin-attached]")?.textContent).toContain("Kế thừa từ nhóm");
+    api.mockResolvedValue({...lib,installed:[{...plugin,teams:["Support"],bots:{scout:false}}]});
+    await act(async()=>button("Tắt trên bot").click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"bot",key:"scout",enabled:false});
+  } finally { await act(async()=>root.unmount()); }
 });

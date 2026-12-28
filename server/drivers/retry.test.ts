@@ -222,3 +222,21 @@ describe("classifyError — usage limits", () => {
     }
   });
 });
+
+
+describe("provider Retry-After", () => {
+  it("honors seconds, milliseconds, and HTTP dates", async () => {
+    const { providerRetryDelay } = await import("./retry.ts");
+    const now = Date.parse("Mon, 28 Dec 2026 08:00:00 GMT");
+    expect(providerRetryDelay(429, new Headers({ "retry-after": "4" }), now)).toBe(4000);
+    expect(providerRetryDelay(503, new Headers({ "retry-after-ms": "125.1", "retry-after": "9" }), now)).toBe(126);
+    expect(providerRetryDelay(503, new Headers({ "retry-after": "Mon, 28 Dec 2026 08:00:12 GMT" }), now)).toBe(12000);
+    expect(providerRetryDelay(503, new Headers({ "retry-after": "Mon, 28 Dec 2026 07:59:00 GMT" }), now)).toBe(0);
+    expect(providerRetryDelay(429, new Headers({ "retry-after": "3600" }), now)).toBe(3600000);
+  });
+  it.each(["-2030", "1.5", "foo", "", "NaN", "Mon 2030"])("rejects invalid seconds/date %s", async (hint) => {
+    const { providerRetryDelay } = await import("./retry.ts");
+    expect(providerRetryDelay(429, new Headers({ "retry-after": hint }))).toBeUndefined();
+    expect(providerRetryDelay(401, new Headers({ "retry-after": "3" }))).toBeUndefined();
+  });
+});

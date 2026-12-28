@@ -10238,6 +10238,7 @@
   "imageGen.test.okOpenrouter": "Works: the key is accepted and OpenRouter has the chosen model.",
   "imageGen.test.noCredit": "The key is accepted, but this OpenRouter account has no credit, and image models are paid.",
   "imageGen.test.modelMissing": "OpenRouter has no model {model}. Pick one from the list.",
+  "imageGen.test.customModelMissing": "The configured API does not list image model {model}. Pick an available image model.",
   "imageGen.test.rejected": "The provider refused this key. Check it or paste a new one.",
   "imageGen.test.unreachable": "Could not reach the provider. Check the connection or the URL.",
   "imageGen.test.unexpected": "The provider gave an unexpected answer.",
