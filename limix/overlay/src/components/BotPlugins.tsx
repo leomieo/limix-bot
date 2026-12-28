@@ -26,10 +26,10 @@ export function TeamPlugins({ team, bots, onOpenLibrary }: { team: string; bots:
       </select>
     </label>
     {!team && !bot ? <p className="text-sm text-ink-secondary">{text("Nhóm chưa có tên; hãy chọn bot cụ thể.", "This group is unnamed; choose an individual bot.")}</p>
-      : <PluginAssignments key={bot ? "bot:" + bot.id : "team:" + team} scope={scope} onOpenLibrary={onOpenLibrary} onSaving={setSaving} />}
+      : <PluginAssignments key={bot ? "bot:" + bot.id : "team:" + team} scope={scope} members={bot ? undefined : bots} onOpenLibrary={onOpenLibrary} onSaving={setSaving} />}
   </section>;
 }
-function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; onOpenLibrary?: () => void; onSaving?: (saving: boolean) => void }) {
+function PluginAssignments({ scope, members, onOpenLibrary, onSaving }: { scope: Scope; members?: Bot[]; onOpenLibrary?: () => void; onSaving?: (saving: boolean) => void }) {
   const bot = scope.bot;
   const team = scope.team;
   const { state, dispatch } = useStore();
@@ -50,7 +50,7 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
     return () => controller.abort();
   }, [state.pluginsOpen]);
 
-  async function assign(id: string, sha256: string, enabled: boolean | null) {
+  async function assign(id: string, sha256: string, enabled: boolean | null, member?: Bot) {
     if (inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
@@ -59,7 +59,7 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
     try {
       setLibrary(await api<PluginLibrary>(endpoint, {
         method: "POST",
-        body: JSON.stringify({ action: "assign", target: bot ? "bot" : "team", key: bot ? bot.id : team, id, sha256, enabled }),
+        body: JSON.stringify({ action: "assign", target: member || bot ? "bot" : "team", key: member?.id ?? bot?.id ?? team, id, sha256, enabled }),
       }));
     } catch (error) {
       setError(pluginError(error instanceof Error ? error.message : String(error)));
@@ -74,8 +74,11 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
   const enabled = (plugin: InstalledPlugin) => bot
     ? pluginEnabled(plugin, bot, installed)
     : plugin.teams.includes(team!);
-  const attached = installed.filter(enabled);
-  const eligible = installed.filter(p => !enabled(p));
+  const teamMembers = !bot ? (members ?? []).filter(member => !member.hidden && (member.section?.trim() || "") === team?.trim()) : [];
+  const memberOverride = (p: InstalledPlugin) => teamMembers.some(member => Object.hasOwn(p.bots, member.id));
+  const shown = (p: InstalledPlugin) => enabled(p) || memberOverride(p);
+  const attached = installed.filter(shown);
+  const eligible = installed.filter(p => !shown(p));
   const search = query.trim().toLocaleLowerCase();
   const candidates = eligible.filter(p => !search || [p.name.vi, p.name.en, p.id, p.version].some(value => value.toLocaleLowerCase().includes(search)));
   const needsConsent = (p: InstalledPlugin) => Boolean(p.manifest?.source && !p.allowHostExecution);
@@ -115,13 +118,47 @@ function PluginAssignments({ scope, onOpenLibrary, onSaving }: { scope: Scope; o
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-ink-secondary">{bot
             ? direct(plugin) ? text("Gắn trực tiếp", "Attached directly") : text("Kế thừa từ nhóm", "Inherited from group")
-            : text("Gắn cho cả nhóm", "Attached to the group")}</p>
+            : enabled(plugin) ? text("Gắn cho cả nhóm", "Attached to the group") : text("Chỉ áp dụng lựa chọn riêng", "Individual overrides only")}</p>
           <div className="flex flex-wrap gap-1.5">
             {direct(plugin) && groupHas(plugin) && <button type="button" className={pluginButton} disabled={saving} onClick={() => void assign(plugin.id, plugin.sha256, null)}>{text("Theo nhóm", "Inherit from group")}</button>}
-            <button type="button" className={pluginButton} disabled={saving} aria-label={text("Tắt", "Disable") + " " + plugin.name[lang] + " v" + plugin.version}
+            {bot || enabled(plugin) ? <button type="button" className={pluginButton} disabled={saving} aria-label={text("Tắt", "Disable") + " " + plugin.name[lang] + " v" + plugin.version}
               onClick={() => void assign(plugin.id, plugin.sha256, false)}>{bot ? text("Tắt trên bot", "Disable for bot") : text("Gỡ khỏi nhóm", "Detach from group")}</button>
+              : <button type="button" className={pluginButton} disabled={saving || needsConsent(plugin)}
+                onClick={() => void assign(plugin.id, plugin.sha256, true)}>{text("Gắn cho cả nhóm", "Attach to the group")}</button>}
           </div>
         </div>
+        {!bot && teamMembers.length > 0 && <details className="mt-2 rounded-md bg-inset/50 px-2.5 py-1.5" data-plugin-member-settings>
+          <summary className="cursor-pointer text-xs font-medium">
+            {text("Thiết lập từng bot", "Individual bot settings")}
+            <span className="ml-2 font-normal text-ink-secondary tabular-nums">
+              ({teamMembers.filter(member => pluginEnabled(plugin, member, installed)).length}/{teamMembers.length} {text("đang bật", "enabled")})
+            </span>
+          </summary>
+          <div className="mt-1 divide-y divide-hairline/50">
+            {teamMembers.map(member => {
+              const choice = Object.hasOwn(plugin.bots, member.id) ? String(plugin.bots[member.id]) : "inherit";
+              const active = pluginEnabled(plugin, member, installed);
+              const other = installed.some(p => p.id === plugin.id && p.sha256 !== plugin.sha256 && pluginEnabled(p, member, installed));
+              return <label key={member.id} className="flex items-center justify-between gap-2 py-1.5" data-plugin-member={member.id}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs">{member.name}</span>
+                  <span className="block text-[11px] text-ink-secondary">{active ? text("Đang bật", "Enabled") : other ? text("Phiên bản khác đang bật", "Another version enabled") : text("Đang tắt", "Disabled")}</span>
+                </span>
+                <select className={pluginButton + " shrink-0"} aria-label={plugin.name[lang] + " v" + plugin.version + " – " + member.name}
+                  value={choice} disabled={saving} onChange={event => {
+                    const value = event.target.value;
+                    if (value === "true" && needsConsent(plugin)) return;
+                    if (value === "inherit" && enabled(plugin) && needsConsent(plugin)) return;
+                    void assign(plugin.id, plugin.sha256, value === "inherit" ? null : value === "true", member);
+                  }}>
+                  <option value="inherit" disabled={enabled(plugin) && needsConsent(plugin)}>{text("Theo nhóm", "Inherit group")}</option>
+                  <option value="true" disabled={needsConsent(plugin)}>{text("Bật riêng", "Enable")}</option>
+                  <option value="false">{text("Tắt riêng", "Disable")}</option>
+                </select>
+              </label>;
+            })}
+          </div>
+        </details>}
       </article>)}
     </div>
     {pickerOpen && library && <section className="space-y-2 rounded-lg border border-hairline p-3" aria-label={text("Chọn plugin từ kho", "Select plugin from library")} data-plugin-picker>

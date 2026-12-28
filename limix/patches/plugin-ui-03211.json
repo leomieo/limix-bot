@@ -1,0 +1,48 @@
+{
+  "server/index.ts": [
+    {
+      "before": "import { KnowledgeError } from \"./knowledge/schema.ts\";\nimport { knowledgeFailure, knowledgeRoutes } from \"./routes/knowledge.ts\";\nimport { bundledPicks, limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from \"./limix-skill-store.ts\";\nimport { createSkillShareRoutes } from \"./routes/skill-share.ts\";\nimport { createTeamContextRoutes } from \"./routes/team-context.ts\";\n",
+      "after": "import { KnowledgeError } from \"./knowledge/schema.ts\";\nimport { knowledgeFailure, knowledgeRoutes } from \"./routes/knowledge.ts\";\nimport { bundledPicks, limixBundledFor, limixBundledListings, limixSelectBundled, limixSkillDefaultsMigration } from \"./limix-skill-store.ts\";\nimport { createSkillShareRoutes } from \"./routes/skill-share.ts\";\nimport { createTeamContextRoutes } from \"./routes/team-context.ts\";\n"
+    },
+    {
+      "before": "      const plannedConfig = sessionConfig(bot.soul);\n      const skillAuthoring = skillAuthoringEnabled(cfg) && agentsMounted;\n      const skillCommandText = !careGuest && supportsWorkspaceFiles(instance.driverKind)\n        ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || [\"schedule\", \"manual\", \"startup\"].includes(opts?.automationSource ?? \"\"))\n        : providerText;\n      const setupText = agentsMounted ? expandBurstTurnText(expandSetupTurnText(skillCommandText)) : skillCommandText;\n",
+      "after": "      const plannedConfig = sessionConfig(bot.soul);\n      const skillAuthoring = skillAuthoringEnabled(cfg) && agentsMounted;\n      const ordinarySkillFiles = supportsWorkspaceFiles(instance.driverKind);\n      const assignedPluginSkills = !careGuest && agentsMounted && !guestConfined && !proactive.fence.confines(threadId) && providerText.includes(\"/\")\n        ? pluginSlashSkills(bot, threadId) : [];\n      const skillCommandText = !careGuest && (ordinarySkillFiles || assignedPluginSkills.length > 0)\n        ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || [\"schedule\", \"manual\", \"startup\"].includes(opts?.automationSource ?? \"\"), assignedPluginSkills, ordinarySkillFiles)\n        : providerText;\n      const setupText = agentsMounted ? expandBurstTurnText(expandSetupTurnText(skillCommandText)) : skillCommandText;\n"
+    },
+    {
+      "before": "  return sideJobs.text(\"plugin-draft\",botId)?.generateText(prompt,{timeoutMs:45_000,signal});\n}));\nconst skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing }); ROUTES.push(skillsRoutes, pluginHub.route);\nstartHubAutoSync();\nROUTES.push(createEmailRoutes({ service: emailService }));\n",
+      "after": "  return sideJobs.text(\"plugin-draft\",botId)?.generateText(prompt,{timeoutMs:45_000,signal});\n}));\nfunction pluginSlashSkills(bot: BotRecord, threadId: string) {\n  const reserved = new Set([...listBotSkills(bot, threadId), ...limixBundledListings(bot.id, !!bot.defaultBot)].map(skill => skill.name));\n  return pluginHub.slashSkills(bot, Object.keys(engineMcpServers(bot))).filter(skill => !reserved.has(skill.name) &&\n    allowsTool(bot.toolScope, { kind: \"mcp\", server: \"agents\", name: \"plugin_read\" },\n      { plugin_id: skill.pluginId, sha256: skill.sha256, kind: \"skills\", name: skill.name }));\n}\nconst skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing, pluginSlashSkills }); ROUTES.push(skillsRoutes, pluginHub.route);\nstartHubAutoSync();\nROUTES.push(createEmailRoutes({ service: emailService }));\n"
+    }
+  ],
+  "server/plugin-hub.ts": [
+    {
+      "before": "import { hurdleEvaluation, labels, manifestSchema, pluginId, pluginVersion, reviewManifest, serverName } from \"./hybrid-plugin-manifest.ts\";\nimport { parseSkillMd } from \"../shared/skill-md.ts\";\nimport { checkPluginRelease } from \"./plugin-maintenance.ts\";\n\nconst root = \"https://raw.githubusercontent.com/leomieo/limix-plugin-hub/main/\";\n",
+      "after": "import { hurdleEvaluation, labels, manifestSchema, pluginId, pluginVersion, reviewManifest, serverName } from \"./hybrid-plugin-manifest.ts\";\nimport { parseSkillMd } from \"../shared/skill-md.ts\";\nimport { checkPluginRelease, PluginReleaseError } from \"./plugin-maintenance.ts\";\n\nconst root = \"https://raw.githubusercontent.com/leomieo/limix-plugin-hub/main/\";\n"
+    },
+    {
+      "before": "      if (!component) return json(res, 404, { error: \"Reviewed component not found\" });\n      try { return json(res, 200, await checkPluginRelease(component.repository, component.version)); }\n      catch { return json(res, 502, { error: \"Could not check upstream release metadata\" }); }\n    }\n    if (discovery) {\n",
+      "after": "      if (!component) return json(res, 404, { error: \"Reviewed component not found\" });\n      try { return json(res, 200, await checkPluginRelease(component.repository, component.version)); }\n      catch (error) { return json(res, 502, { error: error instanceof PluginReleaseError ? error.message : \"Could not check upstream release metadata\" }); }\n    }\n    if (discovery) {\n"
+    },
+    {
+      "before": "      return state.installed.some(p => p.id === id && p.sha256 === sha256 && p.manifest?.source && p.allowHostExecution === true);\n    },\n    hasComponents(bot: Bot, availableMcp: string[]) {\n      return contentActive(bot, availableMcp).some(p => p.manifest && pluginContentKinds.some(k => p.manifest!.components[k].length > 0));\n",
+      "after": "      return state.installed.some(p => p.id === id && p.sha256 === sha256 && p.manifest?.source && p.allowHostExecution === true);\n    },\n    /** Only reviewed, currently assigned components. Missing runtime does not hide local instructions. */\n    slashSkills(bot: Bot, availableMcp: string[]) {\n      const candidates = contentActive(bot, availableMcp).flatMap(row => (row.manifest?.components.skills ?? []).map(skill => ({\n        name: skill.name, description: skill.description, pluginId: row.id, sha256: row.sha256,\n      })));\n      const counts = new Map<string, number>();\n      for (const skill of candidates) counts.set(skill.name, (counts.get(skill.name) ?? 0) + 1);\n      // Ambiguous names never select one package by accident.\n      return candidates.filter(skill => counts.get(skill.name) === 1);\n    },\n    hasComponents(bot: Bot, availableMcp: string[]) {\n      return contentActive(bot, availableMcp).some(p => p.manifest && pluginContentKinds.some(k => p.manifest!.components[k].length > 0));\n"
+    }
+  ],
+  "server/routes/bot-skills.ts": [
+    {
+      "before": "  listBotSkills(bot: BotRecord, threadId?: string): SkillListing[];\n  readBotSkillFile(bot: BotRecord, name: string): string | null;\n  stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, \"files\" | \"baseSha256\" | \"baseAppliedStageId\">;\n}\n",
+      "after": "  listBotSkills(bot: BotRecord, threadId?: string): SkillListing[];\n  readBotSkillFile(bot: BotRecord, name: string): string | null;\n  pluginSlashSkills?(bot: BotRecord, threadId: string): Array<{ name: string; description: string; pluginId: string; sha256: string }>;\n  stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, \"files\" | \"baseSha256\" | \"baseAppliedStageId\">;\n}\n"
+    },
+    {
+      "before": "      const asked = url.searchParams.get(\"threadId\");\n      const threadId = asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId;\n      if (skillsLibraryEnabled(cfg)) {\n        const { skills, library } = listBotSkillsWithOrigin(m[1]!, store.bot(m[1])!.assignedSkills);\n",
+      "after": "      const asked = url.searchParams.get(\"threadId\");\n      const threadId = asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId;\n      const pluginSkills = deps.pluginSlashSkills?.(bot, threadId) ?? [];\n      if (skillsLibraryEnabled(cfg)) {\n        const { skills, library } = listBotSkillsWithOrigin(m[1]!, store.bot(m[1])!.assignedSkills);\n"
+    },
+    {
+      "before": "          skills: [...skills, ...listBotSkills(bot, threadId).filter((skill) => !names.has(skill.name)),\n            ...limixBundledListings(bot.id, !!bot.defaultBot).filter((skill) => !names.has(skill.name) && !listBotSkills(bot, threadId).some((other) => other.name === skill.name))],\n          library,\n          assignedSkills: store.bot(m[1])!.assignedSkills,\n",
+      "after": "          skills: [...skills, ...listBotSkills(bot, threadId).filter((skill) => !names.has(skill.name)),\n            ...limixBundledListings(bot.id, !!bot.defaultBot).filter((skill) => !names.has(skill.name) && !listBotSkills(bot, threadId).some((other) => other.name === skill.name))],\n          pluginSkills,\n          library,\n          assignedSkills: store.bot(m[1])!.assignedSkills,\n"
+    },
+    {
+      "before": "      return json(res, 200, {\n        skills: [...listBotSkills(bot, threadId), ...limixBundledListings(bot.id, !!bot.defaultBot)],\n        staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),\n      });\n",
+      "after": "      return json(res, 200, {\n        skills: [...listBotSkills(bot, threadId), ...limixBundledListings(bot.id, !!bot.defaultBot)],\n        pluginSkills,\n        staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),\n      });\n"
+    }
+  ]
+}

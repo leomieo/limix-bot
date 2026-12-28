@@ -65,6 +65,20 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         contents = planned[rel] if rel in planned else reverted[rel] if rel in reverted else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
 
+    # Current plugin fixes touch composed source. Reverse them only on files
+    # that were not restored from overlay, then replay after the old layers.
+    plugin_ui = json.loads((root / "limix/patches/plugin-ui-03211.json").read_text(encoding="utf-8"))
+    for rel, edits in plugin_ui.items():
+        if rel in planned:
+            continue
+        current = source(rel)
+        for edit in reversed(edits):
+            if current.count(edit["after"]) == 1:
+                current = current.replace(edit["after"], edit["before"], 1)
+            elif current.count(edit["before"]) != 1:
+                raise RuntimeError(f"rebrand: patch drift reversing plugin-ui-03211/{rel}")
+        reverted[rel] = current.encode("utf-8")
+
     # Releases 0.3.198/0.3.199 changed the already-composed server index.
     # Reverse those exact edits before reconstructing older layers; replay
     # them after the complete composition. Fail on unknown drift.
@@ -126,6 +140,9 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         "const skills = loadBundledSkills().map(({ manifest }) =>",
         "const skills = loadBundledSkills().filter(({ manifest }) => LIMIX_CORE_SKILLS.has(manifest.id)).map(({ manifest }) =>",
     ).encode("utf-8")
+
+    for rel, edits in plugin_ui.items():
+        planned[rel] = apply_layer(source(rel), edits, f"plugin-ui-03211/{rel}").encode("utf-8")
 
     changed = []
     for rel, contents in sorted(planned.items()):

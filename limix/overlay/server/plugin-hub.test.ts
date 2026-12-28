@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -50,4 +50,37 @@ it("verifies package contents, requires an admin and preserves per-bot choices a
     await install();
     expect(hub.instructions(bot, ["git"])).toBe("");
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("lists reviewed inherited plugin skills without a missing local MCP and hides ambiguous or revoked names", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "limix-plugin-slash-"));
+  try {
+    const bot = { id: "alpha", name: "Alpha", section: "Team" };
+    const outside = { id: "outside", name: "Outside" };
+    const hub = createPluginHub(directory, () => ({bots:[bot,outside],teams:["Team"]}));
+    const original = JSON.parse(readFileSync(new URL("../examples/hybrid-plugin/local-research.json", import.meta.url), "utf8"));
+    const call = async (body: object) => {
+      let status = 0, response: any;
+      await hub.route({ path: "/api/limix/plugins", method: "POST", auth: {kind:"loopback"}, readBody: async () => body,
+        json: (_res: unknown, code: number, result: unknown) => {status=code; response=result;} } as unknown as RouteContext);
+      expect(status).toBe(200);
+      return response;
+    };
+    const first = {...original, type:"hybrid", components:{...original.components,mcpServers:["not-installed"]}};
+    const review = (await call({action:"import",manifest:first})).pending[0];
+    expect(hub.slashSkills(bot, [])).toEqual([]);
+    const {id,sha256} = review;
+    await call({action:"approve",id,sha256});
+    await call({action:"assign",id,sha256,target:"team",key:"Team",enabled:true});
+    expect(hub.slashSkills(bot, [])).toEqual([expect.objectContaining({name:"research-brief",pluginId:id,sha256})]);
+    expect(hub.slashSkills(outside, [])).toEqual([]);
+    const second = (await call({action:"import",manifest:{...original,id:"limix.other-research"}})).pending[0];
+    await call({action:"approve",id:second.id,sha256:second.sha256});
+    await call({action:"assign",id:second.id,sha256:second.sha256,target:"team",key:"Team",enabled:true});
+    expect(hub.slashSkills(bot, [])).toEqual([]);
+    await call({action:"assign",id:second.id,sha256:second.sha256,target:"bot",key:bot.id,enabled:false});
+    expect(hub.slashSkills(bot, [])).toEqual([expect.objectContaining({name:"research-brief",pluginId:id,sha256})]);
+    await call({action:"assign",id,sha256,target:"bot",key:bot.id,enabled:false});
+    expect(hub.slashSkills(bot, [])).toEqual([]);
+  } finally { rmSync(directory,{recursive:true,force:true}); }
 });
