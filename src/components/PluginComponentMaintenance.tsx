@@ -3,6 +3,7 @@ import { api } from "@/state/store";
 import { activeLocale } from "@/lib/i18n";
 import { pluginButton, pluginText as l } from "@/lib/hybrid-plugin-ui";
 import type { HybridPluginManifest } from "../../shared/plugin-hub";
+import { officialPluginUpdateUrls } from "../../shared/plugin-maintenance-source";
 
 type Component = NonNullable<HybridPluginManifest["maintenance"]>[number];
 type Item = { id: string; installed: boolean; installable?: boolean; source?: string | null; job?: { status: string; step?: string; progress?: number | null; message?: string } | null };
@@ -81,7 +82,7 @@ function MaintenanceRow({ component, pluginId, sha256, checked, onChecked, onImp
       onChecked(await checkComponent(pluginId,sha256,component.id,true));
     });
   }
-  const officialUrl = release && release.url === `https://github.com/${component.repository}/releases/latest` ? release.url : undefined;
+  const officialUrl = release && Object.values(officialPluginUpdateUrls(component.repository)).includes(release.url) ? release.url : undefined;
   return <article className="space-y-2 rounded-lg border border-hairline/50 p-3" data-plugin-component={component.id}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong className="text-sm">{component.name[lang]}</strong>

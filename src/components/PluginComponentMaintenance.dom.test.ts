@@ -44,3 +44,20 @@ it("only installs a missing registered tool explicitly and checks releases witho
     expect(row("ffmpeg").querySelector("a")).toBeNull(); // Mismatched repository URL is not linked.
   } finally {await act(async()=>root.unmount()); delete (window as any).ogb; api.mockReset();}
 });
+it("accepts exact known publisher or tag URLs, but not arbitrary upstream links", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const m = { id:"test.publisher", maintenance:[
+    {id:"gsap",name:{en:"GSAP",vi:"GSAP"},kind:"bundled",repository:"greensock/GSAP",version:"3.15.1"},
+    {id:"blender",name:{en:"Blender",vi:"Blender"},kind:"bundled",repository:"blender/blender",version:"5.2.5"},
+    {id:"tags",name:{en:"Tags",vi:"Tags"},kind:"bundled",repository:"owner/repo",version:"1.0.0"},
+    {id:"bad",name:{en:"Bad",vi:"Bad"},kind:"bundled",repository:"owner/other",version:"1.0.0"}
+  ] } as HybridPluginManifest;
+  const urls: Record<string,string> = {gsap:"https://www.npmjs.com/package/gsap",blender:"https://www.blender.org/download/",tags:"https://github.com/owner/repo/tags",bad:"https://www.blender.org/download/"};
+  api.mockImplementation(async (_path, options) => ({version:"1.0.0",latest:"2.0.0",updateAvailable:true,url:urls[JSON.parse(options.body).componentId]}));
+  try {
+    await act(async()=>root.render(createElement(PluginComponentMaintenance,{manifest:m,sha256:"b".repeat(64)})));
+    await act(async()=>host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    for (const id of ["gsap","blender","tags"]) expect(host.querySelector(`[data-plugin-component="${id}"] a`)?.getAttribute("href")).toBe(urls[id]);
+    expect(host.querySelector('[data-plugin-component="bad"] a')).toBeNull();
+  } finally {await act(async()=>root.unmount());api.mockReset();}
+});

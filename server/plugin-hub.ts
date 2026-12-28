@@ -12,7 +12,7 @@ import { evaluateCli, qualitySchema } from "./cli-quality.ts";
 import { contractSchema } from "./cli-sandbox.ts";
 import { hurdleEvaluation, labels, manifestSchema, pluginId, pluginVersion, reviewManifest, serverName } from "./hybrid-plugin-manifest.ts";
 import { parseSkillMd } from "../shared/skill-md.ts";
-import { checkPluginRelease } from "./plugin-maintenance.ts";
+import { checkPluginRelease, PluginReleaseError } from "./plugin-maintenance.ts";
 
 const root = "https://raw.githubusercontent.com/leomieo/limix-plugin-hub/main/";
 const slug = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -172,7 +172,7 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
       const component = row?.manifest?.maintenance?.find(c => c.id === input.data.componentId);
       if (!component) return json(res, 404, { error: "Reviewed component not found" });
       try { return json(res, 200, await checkPluginRelease(component.repository, component.version)); }
-      catch { return json(res, 502, { error: "Could not check upstream release metadata" }); }
+      catch (error) { return json(res, 502, { error: error instanceof PluginReleaseError ? error.message : "Could not check upstream release metadata" }); }
     }
     if (discovery) {
       if (method !== "GET") return json(res,405,{error:"Method not allowed"});
