@@ -26,7 +26,7 @@ let botHome;
 
 before(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "omb-save-file-"));
-  botHome = path.join(home, ".openmausbot");
+  botHome = path.join(home, ".limixbot");
   fs.mkdirSync(path.join(botHome, "workspaces", "bot"), { recursive: true });
   fs.writeFileSync(path.join(botHome, "workspaces", "bot", "report.docx"), "docx");
   fs.writeFileSync(path.join(home, "secret.txt"), "private");
@@ -51,9 +51,9 @@ describe("save-file path validation", () => {
     const realBotHome = path.join(realHome, "bot-data");
     fs.mkdirSync(realBotHome, { recursive: true });
     fs.writeFileSync(path.join(realBotHome, "report.docx"), "docx");
-    fs.symlinkSync(realBotHome, path.join(linkedHome, ".openmausbot"));
+    fs.symlinkSync(realBotHome, path.join(linkedHome, ".limixbot"));
 
-    const viaLink = path.join(linkedHome, ".openmausbot", "report.docx");
+    const viaLink = path.join(linkedHome, ".limixbot", "report.docx");
     assert.equal(await resolveSavablePath(viaLink, { home: linkedHome }), await fs.promises.realpath(viaLink));
 
     fs.rmSync(realHome, { recursive: true, force: true });
@@ -328,6 +328,23 @@ describe("openFolder for a folder a chat links to", () => {
     };
     assert.equal(await openFolder("C:\\Users\\Maus\\Reports\\..\\Reports", { open, fsp, pathApi: path.win32 }), "opened");
     assert.deepEqual(opened, ["C:\\Users\\Maus\\Reports"]);
+  });
+
+  it("opens a real Windows versioned folder but refuses application-like suffixes and files", async () => {
+    const { opened, open } = shell();
+    const fsp = {
+      realpath: async target => target,
+      stat: async target => {
+        if (target.endsWith("Info.plist")) throw Object.assign(new Error("gone"), { code: "ENOENT" });
+        return { isDirectory: () => !target.endsWith("file.exe") };
+      },
+    };
+    const folder = "F:\\Demo Project\\Demo 1.4.4 Portable";
+    assert.equal(await openFolder(folder, { open, fsp, pathApi: path.win32 }), "opened");
+    for (const target of ["F:\\Demo Project\\Demo 1.4.4.app", "F:\\Demo Project\\Demo 1.4.4.exe", "F:\\Demo Project\\file.exe"]) {
+      assert.equal(await openFolder(target, { open, fsp, pathApi: path.win32 }), "not-folder");
+    }
+    assert.deepEqual(opened, [folder]);
   });
 
   it("gives up on a check that never answers (dead mount) and opens nothing when it answers late", async () => {

@@ -1,3 +1,15 @@
+Limix Bot 0.3.213
+
+## Tiếng Việt
+
+- **Đường dẫn trong chat** - Hiển thị đúng đường dẫn có dấu cách, tiếng Việt hoặc ký tự phần trăm khi sao chép và mở trong thư mục. Thư mục được mở trực tiếp; tệp được chọn trong trình quản lý tệp, không chạy chương trình.
+- **Thư mục phiên bản** - Mở đúng thư mục Windows có tên chứa số phiên bản, đồng thời giữ kiểm tra thư mục thật và từ chối đường dẫn chương trình hoặc chia sẻ mạng.
+
+## English
+
+- **Chat file paths** - Decode Markdown link escapes once for native reveal and clipboard operations without changing message-scoped download authorization. Open linked directories directly; reveal files without launching them.
+- **Versioned folders** - Allow verified ordinary Windows versioned output directories while retaining application-bundle and network-share checks.
+
 Limix Bot 0.3.212
 
 ## Tiếng Việt

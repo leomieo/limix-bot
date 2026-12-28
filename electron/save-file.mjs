@@ -168,7 +168,11 @@ async function plainFolder(target, fsp, pathApi) {
   } catch {
     return { problem: "missing" };
   }
-  if (!stats.isDirectory() || /.\.[^.]+$/.test(pathApi.basename(real))) return { problem: "not-folder" };
+  // Versioned Windows output directories (e.g. "Demo 1.4.4 Portable") are ordinary folders, not shell packages.
+  // Keep the conservative extension/bundle refusal for every other dotted folder and for non-Windows hosts.
+  const name = pathApi.basename(real);
+  const windowsVersioned = pathApi === path.win32 && /(?:^|[ _-])v?\d+\.\d+(?:\.\d+)*(?: [\p{L}\p{N} _-]+)?$/iu.test(name);
+  if (!stats.isDirectory() || ( /.\.[^.]+$/.test(name) && !windowsVersioned)) return { problem: "not-folder" };
   const bundle = await fsp.stat(pathApi.join(real, "Contents", "Info.plist")).then(() => true, (error) => !absent(error));
   return bundle ? { problem: "not-folder" } : { real };
 }

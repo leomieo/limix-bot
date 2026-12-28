@@ -795,7 +795,7 @@ describe("ChatMarkdown attachments", () => {
       expect(html).toContain('data-github-ref="pull"');
       expect(html).toContain("<span>#7</span>");
       expect(html).toContain('title="Save a copy"');
-      expect(save).toHaveBeenCalledWith("/store/delivered-report.pdf", "report.pdf", message);
+      expect(save).toHaveBeenCalledWith("/store/delivered-report.pdf", "report.pdf", message, undefined, "/store/delivered-report.pdf");
       expect(html).not.toContain("/store/delivered-report.pdf");
       expect(html).not.toContain("/work/report.pdf");
     } finally {
