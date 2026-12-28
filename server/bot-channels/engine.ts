@@ -70,6 +70,7 @@ export interface ChannelAdapter {
   /** Checks a secret and names the account it opens. */
   check(secret: string): Promise<{ username: string; name: string }>;
   open(secret: string, io: ChannelIo): Promise<ChannelSession>;
+  sendOwnerText?(secret: string, chatId: string, text: string, signal: AbortSignal): Promise<number>;
 }
 
 export interface ChannelAsk {
@@ -137,7 +138,7 @@ const botSchema = z.object({
   enabled: z.boolean().default(true),
   access: z.enum(["owner", "everyone"]).default("owner"),
   groupMentions: z.boolean().optional(),
-  owner: z.object({ id: z.union([z.string(), z.number()]).transform(String), name: z.string() }).optional(),
+  owner: z.object({ id: z.union([z.string(), z.number()]).transform(String), name: z.string(), chatId: z.string().optional() }).optional(),
   admins: z.array(z.object({ id: z.string(), name: z.string(), grant: z.string() })).default([]),
   link: z.object({ role: z.enum(["owner", "admin"]).optional(), hash: z.string(), expiresAt: z.number() }).optional(),
   offset: z.number().default(0),
@@ -396,7 +397,7 @@ export function createBotChannels(deps: BotChannelsDeps) {
         const { link, ...rest } = current;
         const person = { id: message.from.id, name: message.from.name };
         if (current.owner?.id === person.id || current.admins.some(admin => admin.id === person.id)) return rest;
-        if (!current.owner && link?.role !== "admin") return { ...rest, owner: person };
+        if (!current.owner && link?.role !== "admin") return { ...rest, owner: { ...person, ...(kind === "telegram" ? { chatId: message.chatId } : {}) } };
         return { ...rest, admins: [...current.admins, { ...person, grant: randomBytes(16).toString("hex") }] };
       });
       return void await send(say.linked);
@@ -664,8 +665,30 @@ export function createBotChannels(deps: BotChannelsDeps) {
     }
   };
 
+  function prepareTelegramSend(botId: string) {
+    const send = adapters.get("telegram")?.sendOwnerText;
+    const entry = read("telegram").bots[botId];
+    const owner = entry?.owner;
+    if (!send || !entry?.enabled || !owner) return null;
+    // Legacy Telegram links stored only the user ID, which is also the bot's private chat ID.
+    const chatId = owner.chatId ?? owner.id;
+    if (!/^[1-9]\d*$/.test(chatId) || !Number.isSafeInteger(Number(chatId))) return null;
+    return async (text: string, signal: AbortSignal) => {
+      const current = read("telegram").bots[botId];
+      if (!current?.enabled || current.sealed !== entry.sealed || !current.owner ||
+          current.owner.id !== owner.id || (current.owner.chatId ?? current.owner.id) !== chatId) {
+        throw new ChannelError("drop", "The Telegram connection changed. Ask the user to request the send again.");
+      }
+      const token = unseal(current.sealed);
+      if (!token) throw new ChannelError("auth", "Limix Bot could not open the Telegram credentials. Reconnect Telegram in the bot settings.");
+      signal.throwIfAborted();
+      return send(token, chatId, text, signal);
+    };
+  }
+
   return {
     routes,
+    prepareTelegramSend,
     view,
     start() { running = true; for (const kind of adapters.keys()) for (const botId of Object.keys(read(kind).bots)) ensure(kind, botId); },
     stop() {

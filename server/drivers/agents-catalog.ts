@@ -3,6 +3,7 @@ import { creativeToolSchema } from "../creative-contract.ts";
 import { cliToolSchema } from "../../shared/cli-contract.ts";
 import { CREDENTIAL_TARGETS } from "../../shared/credential-request.ts";
 import { EMAIL_CREDENTIAL } from "../../shared/email.ts";
+import { SEND_TELEGRAM_MESSAGE, TELEGRAM_MESSAGE_MAX } from "../bot-channels/telegram-outbound.ts";
 import { OPTIONS_CARD_LIMITS, WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
 import { FILE_MAX_BYTES, limitMegabytes } from "../../shared/upload-limits.ts";
 import { agentToolAnnotations } from "../agent-tool-policy.ts";
@@ -366,6 +367,18 @@ const TOOL_DEFINITIONS = [
     },
   },
   ...CHAT_CARD_TOOL_DEFINITIONS,
+  {
+    name: SEND_TELEGRAM_MESSAGE,
+    description: "When the user explicitly asks to send a message or a summary to their Telegram, use this tool to send the final text to the owner's private Telegram chat through this bot's existing link. Use the current conversation as context for the summary. The tool may wait for a send approval. Confirm sending only when Telegram returns a message receipt. If sending fails or is unconfirmed, report the result and do not resend automatically.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", minLength: 1, maxLength: TELEGRAM_MESSAGE_MAX, description: "The complete plain-text message in the user's language." },
+      },
+      required: ["text"],
+    },
+  },
   {
     name: "post_to_room",
     description:
@@ -1020,7 +1033,8 @@ function catalogTools(profile: CatalogProfile) {
     (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.room !== true || !ROOM_REFUSED_TOOL_NAMES.has(tool.name)) &&
     (profile.imageGeneration === true || !IMAGE_TOOL_NAMES.has(tool.name)) &&
-    (profile.meetings === true || !MEETING_TOOL_NAMES.has(tool.name)));
+    (profile.meetings === true || !MEETING_TOOL_NAMES.has(tool.name)) &&
+    (tool.name !== SEND_TELEGRAM_MESSAGE || (profile.telegramSend === true && profile.room !== true)));
   const AUTHORING_TOOLS = profile.skillAuthoring
     ? BOT_SCOPED_TOOLS
     : BOT_SCOPED_TOOLS.filter((tool) => !SKILL_TOOL_NAMES.has(tool.name));

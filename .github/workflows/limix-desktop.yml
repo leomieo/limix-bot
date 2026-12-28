@@ -40,6 +40,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Verify Telegram owner delivery
+        run: pnpm exec vitest run server/telegram-outbound.e2e.test.ts server/bot-channels/telegram.test.ts
       - name: Verify native sampling and large tool responses
         run: |
           cargo test --locked --manifest-path native/process-sampler/Cargo.toml

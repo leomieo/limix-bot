@@ -212,6 +212,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // substrate can drive without a key. Never a real address.
   const elevenApi = parentEnv.OMB_ELEVENLABS_API?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(elevenApi)) childEnv.OMB_ELEVENLABS_API = elevenApi;
+  const telegramApi = parentEnv.OMB_TEST_TELEGRAM_API ?? "";
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(telegramApi)) childEnv.OMB_TEST_TELEGRAM_API = telegramApi;
   // Live calls need Pro; without it the fixture refuses a call with 402 needsPro.
   if (parentEnv.OMB_PRO_PLAN?.trim() === "1") childEnv.OMB_PRO_PLAN = "1";
   // Arms the one-shot audio-append failure inside the fixture server.
@@ -262,6 +264,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.OMB_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.OMB_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),
     ...(childEnv.OMB_TEST_MEMORY_GATE === "1" ? hook("memory-gate-hooks.mjs") : []),
+    ...(childEnv.OMB_TEST_TELEGRAM_API ? hook("telegram-provider-hook.mjs") : []),
     join(ROOT, "server", "index.ts"),
   ];
 }

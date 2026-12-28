@@ -1,6 +1,7 @@
 // Telegram Bot API over long polling (getUpdates): no webhook, so nothing has to reach this server from outside.
 import { ChannelError, type ChannelAdapter, type ChannelMessage } from "./engine.ts";
 import { channelFileBlob, readChannelDownload, readChannelMedia, storeChannelMedia } from "./channel-media.ts";
+import { TELEGRAM_MESSAGE_MAX } from "./telegram-outbound.ts";
 
 const TOKEN = /^\d{5,15}:[\w-]{30,60}$/;
 const POLL_S = 25;
@@ -27,7 +28,15 @@ export function telegramAdapter(options: TelegramOptions = {}): ChannelAdapter {
   return {
     kind: "telegram",
     label: "Telegram",
-    textMax: 4096,
+    textMax: TELEGRAM_MESSAGE_MAX,
+    async sendOwnerText(token, chatId, text, signal) {
+      const sent = await api(token, "sendMessage", { chat_id: Number(chatId), text, link_preview_options: { is_disabled: true } },
+        AbortSignal.any([signal, AbortSignal.timeout(30_000)]));
+      if (!Number.isSafeInteger(sent?.message_id) || sent.message_id <= 0 || sent.chat?.type !== "private" || String(sent.chat.id) !== chatId) {
+        throw new ChannelError("retry", "Telegram did not return a receipt for the linked private chat.");
+      }
+      return sent.message_id;
+    },
     async check(token) {
       if (!TOKEN.test(token)) throw new ChannelError("auth", "Token không đúng dạng. Copy nguyên dòng token từ @BotFather.");
       const me = await api(token, "getMe", {}).catch(() => null);

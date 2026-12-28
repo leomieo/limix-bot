@@ -1,3 +1,13 @@
+Limix Bot 0.3.212
+
+## Tiếng Việt
+
+- **Gửi tóm tắt qua Telegram** - Yêu cầu bot trong chat riêng trên máy tính gửi bản tóm tắt sang Telegram. Tin nhắn được gửi qua bot Telegram đã liên kết với chủ bot và tuân theo thiết lập duyệt gửi hiện có.
+
+## English
+
+- **Send summaries to Telegram** - Ask the bot in a private desktop conversation to send a summary to Telegram. Delivery uses the existing bot owner link and follows the bot's outbound approval settings.
+
 Limix Bot 0.3.211
 
 ## Tiếng Việt

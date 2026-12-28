@@ -5,6 +5,7 @@ import type { WorkingFolder } from "../shared/working-folders.ts";
 import { availableWorkingFolders, createWorkingFolderRoutes, validateWorkingFolders } from "./working-folders.ts";
 import { imageConnectorRefusal } from "./limix-image-routing.ts";
 import { createChiefTemplates } from "./chief-templates.ts"; import { botChannelParts } from "./bot-channels/adapters.ts"; import { createBotChannels } from "./bot-channels/engine.ts";
+import { SEND_TELEGRAM_MESSAGE, TELEGRAM_SEND_PATH, telegramSendSchema } from "./bot-channels/telegram-outbound.ts";
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
 import { BOOT_CLOUD_SECRETS } from "./cloud-secrets-boot.ts";
 import { startFailureText } from "./start-failure-text.ts";
@@ -1719,6 +1720,7 @@ type InternalCapability = {
   deliversSavedFiles?: boolean;
   turnStartedAt?: number;
   roomPosts?: number;
+  telegramSendStarted?: boolean;
   delegatedThisTurn?: Set<string>;
   externalRuntime?: ExternalRuntimeGrant;
   /** A Team Cloud member's own connected-apps bridge: their person key. */
@@ -1925,6 +1927,11 @@ const MAX_WORKSPACE_BOTS = 100;
 const phoneProxyPath = SPAWNED_PROXIES.phone;
 
 const researchAvailability = createResearchAvailability({ credential: () => researchCredential(cfg.treg?.key) }); researchAvailability.available();
+function personalTelegramChat(botId: string, threadId: string): boolean {
+  return !CLOUD_HOME && !HOSTED_WORKSPACE && !sharedMembership() && signInAllowList().admins.length <= 1 &&
+    directChatOf(botId, threadId) && !botDrivenConversation(store.taskByThread(botId, threadId)) && !outsideDrivenThread(threadId);
+}
+
 function agentsIntegration(
   botId: string,
   threadId: string,
@@ -1937,7 +1944,8 @@ function agentsIntegration(
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { pluginRead: Boolean(bot && pluginHub.hasComponents(bot, [...Object.keys(engineMcpServers(bot)), ...(workspaceRead ? [WORKSPACE_READ] : [])])), skillAuthoring: skillAuthoringEnabled(cfg), sharedComputers: botLending() || Boolean(DESKTOP_MANAGED && bot?.workingFolders?.some(folder => folder.account)), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM),
-    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg) };
+    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: imageGenerationReady(cfg), meetings: boat.boatConfigured(cfg),
+    telegramSend: !depth && !roomHandoffId && !automated && personalTelegramChat(botId, threadId) && Boolean(botChannels.prepareTelegramSend(botId)) };
   Object.assign(host, { creative: Boolean(bot && pluginHub.hasAssignedBuiltin(bot, (id, sha256) => {
     const operation = CREATIVE_OPERATIONS.find(op => CREATIVE_PLUGIN_FOR_OPERATION[op] === id);
     return operation !== undefined && creativeRevision(operation).sha256 === sha256;
@@ -14974,6 +14982,46 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         // A turn stopped while the page was filled receives no answer.
         requireActiveInternalCapability();
         return json(res, 200, outcome);
+      }
+      if (method === "POST" && path === TELEGRAM_SEND_PATH) {
+        const input = telegramSendSchema.safeParse(await readInternalBody(32 * 1024));
+        if (!input.success) return json(res, 400, { error: "Provide only the message text, up to 4096 characters." });
+        const { threadId, botId } = internalCapability;
+        const currentBot = () => {
+          const bot = store.bot(botId);
+          return bot && !internalCapability.depth && !internalCapability.roomHandoffId &&
+            turnOrigin(internalCapability).kind === "user" && directRequestOwners.get(threadId)?.kind === "person" &&
+            personalTelegramChat(botId, threadId) &&
+            allowsTool(bot.toolScope, { kind: "mcp", server: "agents", name: SEND_TELEGRAM_MESSAGE }, input.data) ? bot : null;
+        };
+        const bot = currentBot();
+        if (!bot) return json(res, 403, { error: "Telegram sending is available in the owner's direct chat on this device." });
+        const send = botChannels.prepareTelegramSend(botId);
+        if (!send) return json(res, 409, { error: "Enable Telegram and link the bot owner in Settings → Chat channels." });
+        if (internalCapability.telegramSendStarted) return json(res, 409, { error: "This turn already requested a Telegram send. Do not resend automatically." });
+        internalCapability.telegramSendStarted = true;
+        const fullAccess = () => sourceApprovalMode(botId, threadId) === "full";
+        const approval = { threadId, tool: SEND_TELEGRAM_MESSAGE, opaque: false };
+        const active = () => !callSignal.aborted && internalCapabilityIsActive(internalCapability);
+        const held = await outboundHold.hold({
+          ...approval, bot, fullAccess: fullAccess(), active,
+          calls: [{ slug: SEND_TELEGRAM_MESSAGE, arguments: input.data }],
+        });
+        if (!held.ok) return json(res, 403, { error: held.text });
+        requireActiveInternalCapability();
+        const fresh = currentBot();
+        if (!fresh || !active()) return json(res, 403, { error: "This turn can no longer send to Telegram." });
+        try {
+          outboundHold.beforeDispatch({ ...approval, bot: fresh, fullAccess: fullAccess(), approved: held.approved });
+        } catch (error) {
+          return json(res, 403, { error: (error as Error).message });
+        }
+        try {
+          const messageId = await send(input.data.text, callSignal);
+          return json(res, 200, { messageId });
+        } catch {
+          return json(res, 502, { error: "Telegram delivery was not confirmed. Check the linked private chat before sending again." });
+        }
       }
       if (method === "POST" && path === "/api/internal/voice-note") {
         const body = await readInternalBody();

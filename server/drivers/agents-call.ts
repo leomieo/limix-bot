@@ -5,6 +5,7 @@ import { CREDENTIAL_TARGETS, isCredentialTargetId } from "../../shared/credentia
 import { rankSkills } from "../../shared/skill-fit.ts";
 import { isSkillSwitchAction, skillSwitchVerb } from "../../shared/skill-request.ts";
 import { EMAIL_CREDENTIAL } from "../../shared/email.ts";
+import { SEND_TELEGRAM_MESSAGE, TELEGRAM_SEND_PATH } from "../bot-channels/telegram-outbound.ts";
 
 import { peerName } from "../peer-roster.ts";
 import { callCardTool, CARD_TOOL_NAMES } from "./agents-call-cards.ts";
@@ -654,6 +655,16 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
       body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, ...(username ? { username } : {}), ...(email ? { email } : {}), ...(args.submit === false ? { submit: false } : {}) }),
     });
     return { text: typeof r.text === "string" && r.text ? r.text : "fill_login did not answer. Call request_sign_in instead.", ...(r.ok === true ? {} : { isError: true }) };
+  }
+  if (name === SEND_TELEGRAM_MESSAGE) {
+    const { ok, body } = await context.client.apiResponse(TELEGRAM_SEND_PATH, {
+      method: "POST",
+      body: JSON.stringify(args),
+    });
+    if (ok && typeof body.messageId === "number") {
+      return { text: `Telegram accepted the message for the linked private chat (message ID ${body.messageId}).` };
+    }
+    return { text: String(body.error ?? "Telegram delivery was not confirmed. Do not resend automatically."), isError: true };
   }
   if (name === "send_voice_note") {
     if (typeof args.text !== "string" || !args.text.trim()) {

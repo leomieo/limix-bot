@@ -17,7 +17,7 @@ ICONS = {
 WORKFLOWS = ("limix-windows", "limix-npm", "limix-cloudflare", "limix-site", "limix-docker")
 CORE_LAYERS = ("cloud-navigation", "workspace-read", "browser-stream-recovery", "team-workspace-selection", "team-room-sections", "cli-anything", "sculta-3d", "cloud-workspace-branding", "chat-retry-211", "release-199-211", "openai-local-video", "managed-update-ui", "main-bot-responsibilities")
 
-POST_LAYERS = ("release-198-199-index", "host-shell-routing")
+POST_LAYERS = ("release-198-199-index", "host-shell-routing", "telegram-outbound")
 
 def apply_layer(source, edits, label):
     for edit in edits:
