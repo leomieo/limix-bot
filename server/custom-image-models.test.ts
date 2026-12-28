@@ -19,4 +19,4 @@ it("does not contact any endpoint until it has a configured Images API URL",asyn
  expect(await loadCustomImageModels({},fetch)).toMatchObject({source:"unavailable",reason:"not_configured"});
  expect(await loadCustomImageModels({imageGen:{...cfg.imageGen,customApi:"responses"}},fetch)).toMatchObject({source:"unavailable",reason:"not_configured"});
  expect(fetch).not.toHaveBeenCalled();
-});diff --git a/server/routes/image-settings.ts b/server/routes/image-settings.ts
+});

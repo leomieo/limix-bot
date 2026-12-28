@@ -36,4 +36,4 @@ describe("queries through an already-granted folder", () => {
     expect(r).toMatchObject({end_line:400,total_lines:1000,truncated:true});
     await expect(sharedTextQuery(op,async()=>result({content:"/wA=",encoding:"base64"}),()=>true)).rejects.toThrow();
   });
-});diff --git a/server/shared-computers.ts b/server/shared-computers.ts
+});
