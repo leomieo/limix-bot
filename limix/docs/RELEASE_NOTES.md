@@ -1,3 +1,15 @@
+Limix Bot 0.3.209
+
+## Tiếng Việt
+
+- **Độ ổn định lệnh Windows** - Nhận diện lỗi cú pháp PowerShell, JavaScript và môi trường kiểm thử trình duyệt; hướng dẫn bot đổi cách xử lý khi lỗi lặp lại. Không chạy lại lệnh tự động, không đổi quyền và không che lỗi thật.
+- **Kiểm thử** - Bổ sung kiểm thử trực tiếp luồng Codex trên Windows trước khi đóng gói.
+
+## English
+
+- **Windows command recovery** - Recognize repeated PowerShell syntax, JavaScript parsing and browser-test harness errors and send bounded recovery guidance. No automatic command replay, permission changes or hidden failures.
+- **Verification** - Add Windows Codex recovery regression checks before packaging.
+
 Limix Bot 0.3.208
 
 ## Tiếng Việt

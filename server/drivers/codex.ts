@@ -51,6 +51,7 @@ import { appendNative } from "./native.ts";
 import { answersAlone, permissionLaunchCwd, shellRequest } from "./permission-command.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { codexDeveloperInstructions, syncCodexInstructions } from "./codex-instructions.ts";
+import { CommandRecovery } from "./codex-command-recovery.ts";
 import { volatileContextNote, withContextNote } from "./prompt-split.ts";
 import type { ApprovalMode } from "../../shared/approval-mode.ts";
 import { CodexDeviceAuthController } from "./codex-device-auth.ts";
@@ -709,6 +710,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         usageBaseline: undefined as { input: number; output: number; cachedInput: number } | undefined,
       };
 
+      const commandRecovery = new CommandRecovery();
       const asks = new Map<string, CodexAsk>();
       let nextId = 1;
       const sensitiveResponseIds = new Set<number>();
@@ -1177,6 +1179,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
                   !(item.type === "commandExecution" && typeof item.exitCode === "number" && item.exitCode !== 0),
                 output: toolDetailPreview(item.type === "commandExecution" ? { output: item.aggregatedOutput, exitCode: item.exitCode } : item.type === "mcpToolCall" ? item.error ?? item.result : item.type === "fileChange" ? item.changes : item.action),
               });
+              // Only advisory, never auto-execute/retry, stop the turn, hide errors or bypass approval.
+              // Native Codex owns the next action; send the bounded diagnostic only while this same turn is active.
+              if (process.platform === "win32" && !turn.guestConfined && asks.size === 0 && !stopRequested && !state.settled) {
+                const guidance = commandRecovery.observe(item);
+                if (guidance) void steerActiveTurn(guidance);
+              }
               if (item.type === "mcpToolCall") {
                 for (const img of extractMcpImages(item.result)) {
                   emit({ ...base(threadId, turnId), type: "item.completed", itemType: "assistant_image", data: img.data, fromTool: true });

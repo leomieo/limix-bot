@@ -3330,6 +3330,45 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await recorder.until((e) => e.type === "turn.completed");
   });
 
+  it.skipIf(process.platform !== "win32")("steers a bounded diagnostic after repeated host-language and UI-harness errors, preserving failures", async () => {
+    const dump = join(scratch, "command-recovery.json");
+    const gate = join(scratch, "command-recovery-finish");
+    process.env.FAKE_CODEX_DUMP = dump;
+    vi.stubEnv("FAKE_CODEX_COMMAND_GATE", gate);
+    const failures = [
+      "InvalidOperation: [System.Object[]] does not contain a method named 'op_Addition'.",
+      "Cannot find drive. A drive with the name 'why|cur[1]' does not exist.",
+      "Cannot find drive. A drive with the name 'private-data|cur[1]' does not exist.",
+      "ReferenceError: THKIT is not defined at node:vm:150:12",
+      "ReferenceError: indexedDB is not defined at evalmachine.<anonymous>:81:13",
+      "ReferenceError: document is not defined at node:vm:150:12",
+      "SyntaxError: Unexpected token at node:internal/vm:123",
+      "SyntaxError: Invalid or unexpected token at node:internal/vm:123",
+    ];
+    process.env.FAKE_CODEX_REVIEW_EVENTS = JSON.stringify(failures.map((aggregatedOutput, i) => ({
+      method: "item/completed", params: { threadId: "codex-thread-1", turnId: "turn-1",
+        item: { id: "error-" + i, type: "commandExecution", status: "failed", exitCode: 1, aggregatedOutput },
+      },
+    })));
+    await create({ mode: "happy" });
+    await instance.adapter.sendTurn({ threadId: "t-command-recovery", text: "Check a fixture in the existing project", approvalMode: "ask" });
+    await expect.poll(() => {
+      try { return JSON.parse(readFileSync(dump, "utf8")).calls.filter((c: any) => c.method === "turn/steer").length; }
+      catch { return 0; }
+    }, { timeout: 5000 }).toBe(3);
+    const snapshot = JSON.parse(readFileSync(dump, "utf8"));
+    const advice = snapshot.calls.filter((c: any) => c.method === "turn/steer").map((c: any) => c.params.input[0].text);
+    expect(advice[0]).toContain("one native PowerShell invocation");
+    expect(advice[1]).toContain("existing test runner");
+    expect(advice[2]).toContain("node --check");
+    expect(advice.join(" ")).not.toContain("private-data");
+    expect(recorder.events.filter((event) => event.type === "item.completed" && event.itemType === "tool" && event.ok === false)).toHaveLength(failures.length);
+    expect(recorder.events.some(event => event.type === "request.opened")).toBe(false);
+    expect(processIsAlive(snapshot.pid)).toBe(true);
+    writeFileSync(gate, "complete");
+    await expect(recorder.until((event) => event.type === "turn.completed")).resolves.toMatchObject({ ok: true });
+  }, 20_000);
+
   it("steers the running turn through turn/steer without killing the child", async () => {
     const dump = join(scratch, "codex-steer.json");
     process.env.FAKE_CODEX_DUMP = dump;
