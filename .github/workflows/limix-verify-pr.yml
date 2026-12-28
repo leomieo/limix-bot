@@ -149,4 +149,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic"
+      - run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic|steers once on a possible rg"

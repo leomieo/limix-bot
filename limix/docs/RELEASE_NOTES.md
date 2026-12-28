@@ -1,3 +1,15 @@
+Limix Bot 0.3.210
+
+## Tiếng Việt
+
+- **Tìm kiếm trên Windows** - Phân biệt tìm kiếm không có kết quả với lỗi thực thi; hướng dẫn bot tách lệnh tìm kiếm và kiểm tra mã thoát ngay lập tức. Giữ nguyên lỗi thật, không tự chạy lại lệnh.
+- **Kiểm thử** - Bổ sung tình huống PowerShell trả mã 1 khi ripgrep không tìm thấy kết quả, cùng kiểm thử lỗi tệp không tồn tại.
+
+## English
+
+- **Windows search** - Distinguish empty search results from execution errors; guide bots to isolate searches and capture the exit code immediately. Preserve real failures and do not automatically rerun commands.
+- **Verification** - Add a PowerShell/ripgrep no-match regression and a missing-file failure check.
+
 Limix Bot 0.3.209
 
 ## Tiếng Việt
