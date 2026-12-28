@@ -125,3 +125,21 @@ it("keeps missing-message legacy references inert", async () => {
     expect(fileMenu()).toBeNull();
   } finally { act(() => root.unmount()); }
 });
+
+
+it("passes the original focused link to preview, not the removed menu button", async () => {
+  const preview = vi.fn();
+  function PreviewLink() {
+    const menu = useRevealOriginalMenu({ path: ORIGINAL, save: vi.fn(), preview });
+    return createElement("div", menu.targetProps(ORIGINAL), createElement("button", { id: "preview-link" }, "Preview report"), menu.menu);
+  }
+  const root = await mount(createElement(PreviewLink));
+  try {
+    const link = document.getElementById("preview-link")!;
+    await openMenu(link);
+    await act(async () => buttonFor("Preview file").click());
+    expect(preview).toHaveBeenCalledWith({ currentTarget: link });
+    expect(document.activeElement).toBe(link);
+    expect(fileMenu()).toBeNull();
+  } finally { act(() => root.unmount()); }
+});

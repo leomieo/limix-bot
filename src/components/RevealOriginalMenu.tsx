@@ -54,7 +54,7 @@ export async function revealOriginal(source: string, reveal: Reveal): Promise<st
   }
 }
 
-type InlineFileActions = { path: string; save: () => void; preview?: () => void; saving?: boolean };
+type InlineFileActions = { path: string; save: () => void; preview?: (event: { currentTarget: HTMLElement }) => void; saving?: boolean };
 
 export function useRevealOriginalMenu(actions?: InlineFileActions) {
   const [at, setAt] = useState<{ left: number; top: number; source?: string; problem?: string } | null>(null);
@@ -89,7 +89,9 @@ export function useRevealOriginalMenu(actions?: InlineFileActions) {
         event.preventDefault();
         event.stopPropagation();
         const active = document.activeElement;
-        returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : event.currentTarget;
+        returnFocus.current = actions
+          ? (event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null) ?? event.currentTarget.querySelector<HTMLElement>("button") ?? event.currentTarget
+          : active instanceof HTMLElement && active !== document.body ? active : event.currentTarget;
         setAt({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 268)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - (actions ? 220 : 110))), source });
       },
     },
@@ -100,7 +102,7 @@ export function useRevealOriginalMenu(actions?: InlineFileActions) {
         {canRevealOriginal(at.source, reveal) && <button type="button" onClick={() => void show(at.source!)} title={at.source} className={ITEM_CLASS}>
           <FolderOpen size={16} />{label}
         </button>}
-        {actions?.preview && <button type="button" onClick={() => { closeAndRestoreFocus(); actions.preview?.(); }} className={ITEM_CLASS}>
+        {actions?.preview && <button type="button" onClick={() => { const opener = returnFocus.current; closeAndRestoreFocus(); if (opener?.isConnected) actions.preview?.({ currentTarget: opener }); }} className={ITEM_CLASS}>
           <Eye size={16} />{t("chat.file.preview")}
         </button>}
         {actions && <>
