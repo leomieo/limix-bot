@@ -86,7 +86,7 @@ jobs:
           server/shared-file-query.test.ts server/shared-computers.e2e.test.ts
           server/drivers/agents-catalog.test.ts server/drivers/retry.test.ts
           server/drivers/openai-chat-tools.test.ts server/runtime/runtime.test.ts
-          server/same-request.test.ts server/drivers/codex-instructions.test.ts
+          server/same-request.test.ts server/drivers/codex-instructions.test.ts server/drivers/codex-command-recovery.test.ts
           src/components/PluginLibrary.grid.dom.test.ts
           src/components/RevealOriginalMenu.dom.test.ts src/components/ChatMarkdown.test.ts
       - name: Verify phone suggestion acceptance and composition safety
@@ -133,3 +133,20 @@ jobs:
           server/routes/bot-messages.test.ts
           src/components/SidebarProfileMenu.test.ts
           src/components/SidebarPopoverMenu.anchored.test.ts
+  windows-command-recovery:
+    name: Verify Windows command recovery
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic"
