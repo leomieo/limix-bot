@@ -131,7 +131,7 @@ it("passes the original focused link to preview, not the removed menu button", a
   const preview = vi.fn();
   function PreviewLink() {
     const menu = useRevealOriginalMenu({ path: ORIGINAL, save: vi.fn(), preview });
-    return createElement("div", menu.targetProps(ORIGINAL), createElement("button", { id: "preview-link" }, "Preview report"), menu.menu);
+    return createElement("div", { onContextMenu: menu.targetProps(ORIGINAL).onContextMenu }, createElement("button", { id: "preview-link" }, "Preview report"), menu.menu);
   }
   const root = await mount(createElement(PreviewLink));
   try {
