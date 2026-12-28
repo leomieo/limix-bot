@@ -1,4 +1,4 @@
-import { FileUp, RefreshCw, Search } from "lucide-react";
+import { Check, Download, FileUp, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -20,6 +20,9 @@ import { inferPluginServiceIcon, pluginContentKinds, pluginEnabled, type HybridP
 type View = Library & { bots: { id: string; name: string; section?: string }[]; teams: string[] };
 const endpoint = "/api/limix/plugins";
 const button = "rounded-lg bg-control px-3 py-1.5 text-sm text-ink disabled:opacity-50 hover:bg-raised-hover";
+const tileButton = "inline-flex min-h-7 items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover disabled:opacity-40";
+const quietButton = "inline-flex min-h-7 items-center justify-center rounded-full px-2 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40";
+
 
 const errorMessages: Record<string, string> = {
   "forbidden: this session lacks the admin scope": "Chỉ quản trị viên mới có thể quản lý kho plugin.",
@@ -153,7 +156,8 @@ export function PluginLibrary() {
       && (!origin || (manifest?.source ? "mcp" : manifest && !installed?.catalogSha256 ? "import" : "catalog") === origin)
       && [info.id, info.name.en, info.name.vi, info.description.vi, info.description.en, ...info.requiresMcp].some(value => value.toLowerCase().includes(term));
   });
-  const displayedRows = [...visible.filter(row => row.installed), ...visible.filter(row => !row.installed)];
+  const installedRows = visible.filter(row => row.installed);
+  const availableRows = visible.filter(row => !row.installed);
   const team = scope.startsWith("team:");
   const key = scope.slice(scope.indexOf(":") + 1);
   const bot = view?.bots.find(b => b.id === key);
@@ -164,7 +168,7 @@ export function PluginLibrary() {
     ["catalog",line("Danh sách","Catalog")],["review",line("Kiểm duyệt","Review") + (pending.length ? " (" + pending.length + ")" : "")],
     ["mcp",line("Khám phá MCP","Discover MCP")]
   ];
-  return <section className="space-y-4">
+  return <section className="space-y-5 @container">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
     <nav aria-label={line("Các mục của kho plugin","Plugin library sections")} className="flex flex-wrap gap-1">
       {sections.map(([name,label]) => <button type="button" key={name} aria-pressed={surface === name} className={cn(button,surface === name && "bg-raised text-accent-text")} onClick={() => {setError(""); setSurface(name);}}>{label}</button>)}
@@ -176,7 +180,7 @@ export function PluginLibrary() {
         event.currentTarget.value = "";
         void importPluginFile(file);
       }}/>
-      <button type="button" className={cn(button, "inline-flex items-center gap-2")} disabled={busy || importingFile} onClick={() => fileInput.current?.click()}>
+      <button type="button" className={cn(button, "inline-flex items-center gap-2 border border-hairline")} disabled={busy || importingFile} onClick={() => fileInput.current?.click()}>
         <FileUp size={15} aria-hidden="true"/>{line("Nhập plugin từ file", "Import plugin from file")}
       </button>
     </div>
@@ -190,7 +194,7 @@ export function PluginLibrary() {
       <PluginHistory history={view?.history ?? []}/>
       {view && !pending.length && <p className="text-sm">{line("Chưa có plugin chờ duyệt.","No plugins await review.")}</p>}
       {focusedPending && <p role="status" className="rounded-lg bg-control p-3 text-sm">{line("Đã nhập file. Kiểm tra thành phần và duyệt đúng phiên bản bên dưới; sau đó thiết lập công cụ và chọn bot.","File imported. Review this version below, then prepare any tools and choose a bot.")}</p>}
-      {pendingRows.map(p => <article key={p.sha256} className={cn("space-y-2 border-b border-hairline pb-3",focusedPending?.sha256===p.sha256 && "rounded-xl border border-hairline p-3")}>
+      {pendingRows.map(p => <article key={p.sha256} className={cn("space-y-3 rounded-xl border border-hairline/60 bg-raised/20 p-3",focusedPending?.sha256===p.sha256 && "border-accent/60")}>
         <div className="flex items-start gap-3">
           <PluginBadge iconImage={p.manifest.iconImage} icon={p.id==="limix.rea-video" ? "rea-video" : p.id==="limix.rea" ? "rea" : p.manifest.icon ?? inferPluginServiceIcon(p.id, p.name.en, p.name.vi, ...p.requiresMcp)} />
           <div className="min-w-0"><h3 className="font-medium">{p.name[lang]} · v{p.version}</h3>
@@ -229,7 +233,7 @@ export function PluginLibrary() {
           [line("Phiên bản đã cài","Installed versions"),view.installed.length],
           [line("Đang bật cho bot","Enabled for bots"),view.installed.filter(p => view.bots.some(b => pluginEnabled(p,b,view.installed))).length],
           [line("Có bản cập nhật","Updates"),rows.filter(row => row.catalog && row.installed && row.catalog.sha256 !== (row.installed.catalogSha256 ?? row.installed.sha256)).length],
-        ].map(([label,value]) => <div key={label} className="rounded-xl border border-hairline px-3 py-2"><dt className="text-xs text-ink-secondary">{label}</dt><dd className="text-lg font-medium">{value}</dd></div>)}
+        ].map(([label,value]) => <div key={label} className="rounded-xl bg-raised/40 px-3 py-2"><dt className="text-xs text-ink-secondary">{label}</dt><dd className="text-lg font-medium">{value}</dd></div>)}
       </dl>}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-40 flex-1 items-center gap-2 rounded-lg border border-hairline bg-control px-2"><Search size={16} aria-hidden="true"/><input type="search" className={pluginField + " border-0 px-0"} aria-label={line("Tìm plugin","Search plugins")} placeholder={line("Tìm plugin…","Search plugins…")} value={query} onChange={e => setQuery(e.target.value)}/></label>
@@ -250,22 +254,33 @@ export function PluginLibrary() {
       {view && !team && bot && <FactoryPluginPins key={bot.id} bot={bot} installed={view.installed} busy={busy}
         apply={plugins => act({action:"assign-pins", botId:bot.id, plugins})} />}
       {view && !visible.length && <p>{rows.length ? line("Không có plugin phù hợp.","No matching plugins.") : line("Đồng bộ kho hoặc nhập plugin từ file.", "Refresh the catalog or import a plugin from file.")}</p>}
-      {displayedRows.map(({info, installed:local, catalog:found}, index) => {
+      {([["installed",line("Đã cài đặt", "Installed"),installedRows],["available",line("Có thể tải về", "Available to install"),availableRows]] as const).map(([sectionId,title,sectionRows]) => sectionRows.length > 0 && <section key={sectionId} data-plugin-section={sectionId} aria-labelledby={`plugin-section-${sectionId}`}>
+        <div className="mb-2 flex min-h-7 items-center justify-between gap-3 px-1">
+          <h3 id={`plugin-section-${sectionId}`} className="text-[14px] font-semibold leading-5 text-ink">{title} <span className="ms-1 text-xs font-normal text-ink-tertiary">{sectionRows.length}</span></h3>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-3 @xl:grid-cols-2">
+        {sectionRows.map(({info, installed:local, catalog:found}) => {
         const changed = found && local && found.sha256 !== (local.catalogSha256 ?? local.sha256);
         const awaiting = found && pending.some(row => row.catalogSha256 === found.sha256);
         const assignment = local && (team ? String(local.teams.includes(key)) : Object.hasOwn(local.bots,key) ? String(local.bots[key]) : "inherit");
         const {id} = info;
-        return <div key={id + "/" + info.sha256} className="space-y-2">
-          {(index === 0 || Boolean(displayedRows[index - 1]?.installed) !== Boolean(local)) &&
-            <h3 className="pt-1 text-sm font-semibold text-ink">{local ? line("Đã cài đặt", "Installed") : line("Có thể tải về", "Available to install")}</h3>}
-          <article className={cn("space-y-2 rounded-xl border border-hairline/50 px-3 py-3 sm:px-4",approvedImport?.sha256===info.sha256 && "border-accent/60")}>
-          <div className="flex items-start gap-3">
+        return <article key={id + "/" + info.sha256} data-plugin-tile={id} data-plugin-revision={info.sha256} className={cn("min-w-0 space-y-3 rounded-xl border border-hairline/60 bg-raised/20 p-3 transition-colors hover:bg-raised/40",approvedImport?.sha256===info.sha256 && "border-accent/60")}>
+          <div className="flex min-w-0 items-start gap-3">
             <PluginBadge iconImage={local?.manifest?.iconImage} icon={info.id==="limix.rea-video" ? "rea-video" : info.id==="limix.rea" ? "rea" : local?.manifest?.icon ?? inferPluginServiceIcon(info.id, info.name.en, info.name.vi, ...info.requiresMcp)} />
-            <div className="min-w-0"><h4 className="break-words font-medium">{info.name[lang]} <small className="text-ink-tertiary">v{info.version} · {typeName(local?.manifest?.type ?? info.type ?? "local")}</small></h4>
-              <p className="break-words text-sm text-ink-secondary">{info.description[lang]}</p></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5"><h4 className="truncate text-[14px] font-semibold leading-5 text-ink" title={info.name[lang]}>{info.name[lang]}</h4>
+              {local && <Check size={13} strokeWidth={2.5} className="shrink-0 text-success" aria-label={line("Đã cài đặt","Installed")}/>}</div>
+              <p className="line-clamp-2 text-[13px] leading-[18px] text-ink-secondary break-words" title={info.description[lang]}>{info.description[lang]}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-tertiary">
+                <span className="rounded-md bg-control px-1.5 py-0.5">v{info.version}</span>
+                <span>{typeName(local?.manifest?.type ?? info.type ?? "local")}</span>
+                {awaiting ? <span className="text-warning">{line("Chờ duyệt","Awaiting review")}</span> : changed ? <span className="text-accent-text">{line("Có cập nhật","Update available")}</span> : local ? <span className="text-success">{line("Đã cài","Installed")}</span> : null}
+              </div>
+            </div>
           </div>
-          <p className="text-sm">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
+          <p className="text-xs leading-5 text-ink-secondary">{line("Quyền: thêm chỉ dẫn vào cuộc trò chuyện.", "Permission: add instructions to the conversation.")} {line("Kết nối MCP cần có", "Required MCP connections")} · {info.requiresMcp.join(", ") || line("Không có", "None")}</p>
           {!!info.requiresMcp.length && <p className="text-xs text-ink-secondary">{line("Bot cần được cấp kết nối MCP riêng để sử dụng các công cụ.", "The bot needs its own MCP connection grants to use the tools.")}</p>}
+          {local && <details open={approvedImport?.sha256===info.sha256 || undefined} className="rounded-lg border border-hairline/50 px-2.5 py-2"><summary className="cursor-pointer text-[12px] font-medium text-ink-secondary hover:text-ink">{line("Quản lý plugin","Manage plugin")}</summary><div className="mt-2 space-y-2">
           {local?.id === "limix.rea-video" && <ReaVideoPluginSetup /> }
           {local?.id === "limix.explainer-video" && <ExplainerVideoPluginSetup cloud={cloudHome} />}
           {local?.manifest && <PluginComponentMaintenance manifest={local.manifest} sha256={local.sha256} onImportUpdate={()=>fileInput.current?.click()}/>}
@@ -275,10 +290,11 @@ export function PluginLibrary() {
             <PluginExecutionConsent key={local.sha256} plugin={local} busy={busy} save={enabled=>act({action:"set-host-execution",id:local.id,sha256:local.sha256,enabled})}/>
             {local.manifest ? <ManifestDetails manifest={local.manifest}/> : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-2">{local.instructions}</pre>}
           </details>}
-          <div className="flex flex-wrap gap-2">
-            {awaiting && <button className={button} onClick={()=>setSurface("review")}>{line("Xem bản đang chờ duyệt","Review downloaded version")}</button>}
-            {found && !awaiting && (!local || changed) && <button disabled={busy} className={button} onClick={() => void act({ action: "install", id, sha256: found.sha256 })}>
-              {changed ? (found.type ? line("Tải bản cập nhật để duyệt","Download update for review") : line("Cập nhật và tắt để duyệt lại", "Update and disable for review")) + " · v" + found.version : line("Tải về", "Download")}
+          </div></details>}
+          <div className="flex flex-wrap items-center gap-2 border-t border-hairline/40 pt-2">
+            {awaiting && <button className={tileButton} onClick={()=>setSurface("review")}>{line("Xem bản đang chờ duyệt","Review downloaded version")}</button>}
+            {found && !awaiting && (!local || changed) && <button disabled={busy} className={tileButton} onClick={() => void act({ action: "install", id, sha256: found.sha256 })}>
+              <Download size={13} aria-hidden="true"/> {changed ? (found.type ? line("Tải bản cập nhật để duyệt","Download update for review") : line("Cập nhật và tắt để duyệt lại", "Update and disable for review")) + " · v" + found.version : line("Tải về", "Download")}
             </button>}
             {local && <>
               {scope && <select aria-label={info.name[lang] + " v" + info.version} className={button} disabled={busy} value={assignment} onChange={e => void act({action:"assign",id,sha256:local.sha256,target:team ? "team" : "bot",key,enabled:e.target.value === "inherit" ? null : e.target.value === "true"})}>
@@ -286,12 +302,13 @@ export function PluginLibrary() {
                 <option value="true">{line("Bật", "On")}</option><option value="false">{line("Tắt", "Off")}</option>
               </select>}
               {scope && !team && bot && <span className="self-center text-xs">{pluginEnabled(local,bot,view?.installed) ? line("Đang bật","Enabled") : line("Đang tắt","Disabled")}</span>}
-              <button className={button} disabled={busy} onClick={() => void act({action:"remove",id,sha256:local.sha256})}>{line("Gỡ cài đặt","Uninstall")}</button>
+              <button className={quietButton + " ms-auto"} disabled={busy} onClick={() => void act({action:"remove",id,sha256:local.sha256})}>{line("Gỡ cài đặt","Uninstall")}</button>
             </>}
           </div>
-          </article>
-        </div>;
-      })}
+          </article>;
+        })}
+        </div>
+      </section>)}
     </>}
   </section>;
 }

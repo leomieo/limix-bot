@@ -1,3 +1,21 @@
+Limix Bot 0.3.207
+
+## Tiếng Việt
+
+- **Tạo ảnh** - Dùng lại kết nối API Codex Endpoint đã lưu, chọn model tạo ảnh từ danh sách được hỗ trợ, mở Tạo ảnh ngay trong chế độ đơn giản. Hỗ trợ GPT Image qua 9Router khi đã có khóa hợp lệ.
+- **Menu tệp** - Nhấn chuột phải vào liên kết tệp hoặc thư mục trong chat để sao chép đường dẫn, lưu, xem trước hoặc hiển thị trong thư mục trên máy cục bộ.
+- **Plugins** - Kho plugin dạng thẻ trực quan, danh sách plugin của bot và nhóm gọn hơn, phân biệt plugin trực tiếp và kế thừa.
+- **Độ ổn định** - Giảm câu hỏi lặp, tôn trọng thời gian chờ của nhà cung cấp; cải thiện hướng dẫn phục hồi lỗi lệnh Windows và mở ứng dụng nền.
+- **Tệp được cấp quyền** - Đọc theo phạm vi dòng và tìm kiếm nội dung trong tệp được chia sẻ hoặc ổ làm việc, giữ nguyên phân quyền.
+
+## English
+
+- **Image generation** - Reuse saved Codex Endpoint connections, discover supported image models, and access image settings in Simple mode. GPT Image works through compatible 9Router connections with valid credentials.
+- **File menu** - Right-click chat file and folder links to copy paths, save, preview or reveal in the local file manager.
+- **Plugins** - Visual card library and clearer direct/inherited assignments for bots and groups.
+- **Reliability** - Reduce repeated questions, respect provider retry delays, and improve Windows command and background-launch recovery guidance.
+- **Authorized files** - Read line ranges and search shared or working-drive files while retaining existing grants.
+
 Limix Bot 0.3.206
 
 ## Tiếng Việt

@@ -3,16 +3,27 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { DATA_DIR } from "../config.ts";
-import { codexDeveloperInstructions, syncCodexInstructions } from "./codex-instructions.ts";
+import { codexDeveloperInstructions, syncCodexInstructions, WINDOWS_COMMAND_RECOVERY } from "./codex-instructions.ts";
 
 const receiptPath = (key: string, nativeThreadId: string) =>
   join(DATA_DIR, "codex-instructions", `${createHash("sha256").update(JSON.stringify([key, nativeThreadId])).digest("hex")}.sha256`);
 
 describe("Codex effective developer instructions", () => {
+  it("adds bounded Windows command recovery, preserving native instructions and non-Windows devices", () => {
+    const native = { developer_instructions: "Native rules." };
+    const windows = codexDeveloperInstructions(native, "Bot rules.", "win32");
+    expect(windows).toBe(`Bot rules.\n\n${WINDOWS_COMMAND_RECOVERY}\n\nNative rules.`);
+    for (const text of ["Select-String may return no results", "capture count", "IndexOf", "string length before Substring", "at most one materially different retry", "Do not replay", "Do not retry in foreground", "specifically authorizes"]) {
+      expect(windows).toContain(text);
+    }
+    expect(codexDeveloperInstructions(native, "Bot rules.", "linux")).toBe("Bot rules.\n\nNative rules.");
+    expect(codexDeveloperInstructions(native, "Bot rules.", "darwin")).toBe("Bot rules.\n\nNative rules.");
+  });
+
   it("preserves native rules after bot rules, including when bot rules are removed", () => {
     const config = { developer_instructions: "Native rules." };
     expect(codexDeveloperInstructions(config, "Bot rules.")).toBe("Bot rules.\n\nNative rules.");
-    expect(codexDeveloperInstructions(config, "")).toBe("No OpenMausBot bot-specific instructions remain.\n\nNative rules.");
+    expect(codexDeveloperInstructions(config, "")).toBe("No Limix Bot bot-specific instructions remain.\n\nNative rules.");
     expect(codexDeveloperInstructions({}, "Bot rules.")).toBe("Bot rules.");
     expect(codexDeveloperInstructions({ developer_instructions: null }, "")).toBe("");
   });
@@ -37,7 +48,7 @@ describe("Codex instruction receipts", () => {
     await syncCodexInstructions(key, "native", "", "", true, request);
     await syncCodexInstructions(key, "native", "", "", true, request);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls[1][1].items[0].content[0].text).toContain("No OpenMausBot bot-specific instructions remain.");
+    expect(request.mock.calls[1][1].items[0].content[0].text).toContain("No Limix Bot bot-specific instructions remain.");
   });
 
   it("adopts an existing native session once without replaying user history", async () => {

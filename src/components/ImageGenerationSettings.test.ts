@@ -201,3 +201,14 @@ describe("Responses image setup", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "configStatus", config: { imageGen: { customKeyConfigured: true } } });
   });
 });
+
+
+it("offers discovered custom image models from the same configured endpoint, without changing chat settings", async () => {
+  fixture.api.mockImplementation(async (path) => path === "/api/images/custom-models"
+    ? {source:"custom",models:[{id:"cx/gpt-image-2.5",name:"GPT Image 2.5",group:"more"},{id:"cx/gpt-image-2",name:"GPT Image 2",group:"more"}]}
+    : {});
+  await mount({configured:true,ready:true,customUrl:"https://router.example/v1",customApi:"images",customKeyConfigured:true,primary:{provider:"custom",model:"cx/gpt-image-2",configured:true}});
+  expect(options("Base provider model").map(([,id])=>id)).toContain("cx/gpt-image-2.5");
+  await choose("Base provider model","cx/gpt-image-2.5");
+  expect(sentPatches()).toContainEqual(["/api/config",{imageGen:{primary:{provider:"custom",model:"cx/gpt-image-2.5"}}}]);
+});

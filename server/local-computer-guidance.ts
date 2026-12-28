@@ -43,7 +43,7 @@ function refusesUnboundClient(result: JsonObject): boolean {
 
 /** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */
 export function localComputerResultLine(line: string): string {
-  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable") && !line.includes("foreground activation failed")) return line;
+  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable") && !line.includes("foreground activation failed") && !line.includes("Background minimized launch is unavailable")) return line;
   let frame: unknown;
   try {
     frame = JSON.parse(line);
@@ -51,6 +51,15 @@ export function localComputerResultLine(line: string): string {
     return line;
   }
   if (!isObject(frame) || !isObject(frame.result) || !Array.isArray(frame.result.content)) return line;
+  // Some Windows drivers report this as structured refusal without isError.
+  // Preserve the exact refusal and only add model-visible recovery advice.
+  if (isObject(frame.result.structuredContent) && frame.result.structuredContent.code === "background_unavailable" &&
+      frame.result.content.some(part => isObject(part) && part.type === "text" &&
+        typeof part.text === "string" && part.text.startsWith("Background minimized launch is unavailable because Windows did not grant the foreground lock") &&
+        part.text.includes("No process was started."))) {
+    const guidance = { type: "text", text: "The minimized launch was refused and no process was started. Do not retry in foreground, force focus, or bypass the refusal. Verify only with read-only status if needed. A normal visible launch requires the person's explicit authorization and the existing permission checks; otherwise report the blocked launch." };
+    return JSON.stringify({ ...frame, result: { ...frame.result, content: [...frame.result.content, guidance] } });
+  }
   if (frame.result.isError === true && frame.result.content.some(part => isObject(part) && part.type === "text" &&
       typeof part.text === "string" && /^(?:Background delivery is not available for target window class 'CASCADIA_HOSTING_WINDOW_CLASS'|foreground_unavailable:|bring_to_front: exact target hwnd .*foreground activation failed)/.test(part.text))) {
     const warning = { type: "text", text: "Input or focus failed. Stop this route. Do not force focus or retry text, clicks or Enter. Verify window state first. A foreground suggestion from the driver is not user consent." };

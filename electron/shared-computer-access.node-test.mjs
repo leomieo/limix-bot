@@ -130,6 +130,10 @@ test("a passage is edited, lines appended and a file deleted only where writes a
   await assert.rejects(run({ action: "edit_file", path: "rules.md", old_text: "absent", new_text: "x" }), /not found/);
   await assert.rejects(run({ action: "edit_file", path: "rules.md", old_text: "Where", new_text: "x", expected_sha256: "0".repeat(64) }), /File changed/);
   await assert.rejects(run({ action: "edit_file", path: "missing.md", old_text: "a", new_text: "b" }), /ENOENT/);
+  await writeFile(path.join(dir, "windows.txt"), "\ufeffkeep\r\nold\r\nline\r\n");
+  const version = payload(await run({ action: "read_file", path: "windows.txt" })).sha256;
+  await run({ action: "edit_file", path: "windows.txt", old_text: "old\nline", new_text: "new\nline", expected_sha256: version });
+  assert.equal(await readFile(path.join(dir, "windows.txt"), "utf8"), "\ufeffkeep\r\nnew\r\nline\r\n");
   await writeFile(path.join(dir, "picture.bin"), Buffer.from([0xff, 0xfe, 0x00]));
   await assert.rejects(run({ action: "edit_file", path: "picture.bin", old_text: "a", new_text: "b" }), /text files only/);
 

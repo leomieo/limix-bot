@@ -1,5 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { isSharedTextQuery, sharedTextQuery } from "./shared-file-query.ts";
 import type { DeviceLinks, LinkedComputer } from "./device-links.ts";
 import { awayNotice, deviceWord, lendScreenSteps, LENT_PLATFORMS, type LentComputers, type LentPlatform } from "./lent-computers.ts";
 import type { LentCopies } from "./lent-copies.ts";
@@ -36,9 +37,11 @@ export const lentMcpServer = z.union([
 export type LentMcpServer = z.infer<typeof lentMcpServer>;
 export const sharedComputerOperation = z.object({
   computer_id: z.string().uuid(),
-  action: z.enum(["list_files", "read_file", "write_file", "edit_file", "append_file", "delete_file", "run_command", "computer_tools", "computer_call", "mcp_tools", "mcp_call"]),
+  action: z.enum(["list_files", "read_file", "search_text", "write_file", "edit_file", "append_file", "delete_file", "run_command", "computer_tools", "computer_call", "mcp_tools", "mcp_call"]),
   folder_id: z.string().uuid().optional(), path: z.string().max(2048).optional(),
   content: z.string().max(350_000).optional(), encoding: z.enum(["utf8", "base64"]).optional(),
+  start_line: z.number().int().min(1).max(10_000_000).optional(), end_line: z.number().int().min(1).max(10_000_000).optional(),
+  pattern: z.string().min(1).max(512).optional(), search_scope: z.enum(["file", "folder"]).optional(), case_sensitive: z.boolean().optional(), max_matches: z.number().int().min(1).max(100).optional(),
   old_text: z.string().min(1).max(350_000).optional(), new_text: z.string().max(350_000).optional(),
   expected_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   command: z.string().max(8000).optional(), timeout_seconds: z.number().int().min(1).max(900).optional(), tool_name: z.string().max(256).optional(),
@@ -118,13 +121,14 @@ export function sharedComputerScopeRefusal(registration: Registration, operation
       return registration.computer ? null : `Apps and screen are not lent to this server. ${lendScreenSteps(deviceWord(registration.platform))}`;
     case "list_files":
     case "read_file":
+    case "search_text":
     case "write_file":
     case "edit_file":
     case "append_file":
     case "delete_file": {
       const lent = registration.folders.find(entry => entry.id === operation.folder_id);
       if (!lent) return "This folder has not been shared with this server.";
-      if (operation.action === "list_files" || operation.action === "read_file") return null;
+      if (operation.action === "list_files" || operation.action === "read_file" || operation.action === "search_text") return null;
       if (!lent.write) return "This folder is read-only.";
       return operation.action === "write_file" || registration.fileEdits ? null
         : `${registration.name} runs an older Limix Bot that only writes whole files: read the file and write it whole with write_file, and tell the person that updating Limix Bot there lets you change files by a passage.`;
@@ -399,6 +403,9 @@ export class SharedComputers {
   /** Another person's computer answers exactly like one that does not exist. */
   async request(operation: Operation, principal: string | null, active: () => boolean): Promise<unknown> {
     if (!principal) throw failure("This conversation cannot use a shared computer: only a conversation started by the person who shared it can.", 403);
+    if (isSharedTextQuery(operation)) return sharedTextQuery(operation, (base, stillActive) => this.request(base, principal, stillActive), active);
+    const { start_line: _start, end_line: _end, pattern: _pattern, search_scope: _scope, case_sensitive: _case, max_matches: _matches, ...baseOperation } = operation;
+    operation = baseOperation;
     const lent = () => this.chosen(principal, operation.computer_id);
     for (const deadline = Date.now() + RECONNECT_WAIT_MS; ;) {
       const known = lent();

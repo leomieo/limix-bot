@@ -1,4 +1,7 @@
 // "Since this turn began" is read from event ids (one global order), never timestamps: a clock can step back.
+import { redactSecretsInText } from "../../shared/redact.ts";
+import { createHash } from "node:crypto";
+import { requestWords } from "../same-request.ts";
 import type { RuntimeStore } from "./store.ts";
 import { terminal, type Assignee, type Assignment, type Mode, type Owner, type TurnEvidence } from "./types.ts";
 
@@ -37,6 +40,7 @@ export const outwardInterrupted = (a: Assignment): boolean =>
 
 export const NO_PROGRESS_STRIKES = 2;
 export const SAME_ERROR_STRIKES = 3;
+export const SAME_QUESTION_ASKS = 3;
 const ERROR_TEXT_MAX = 200;
 const STOP_TEXT_MAX = 300;
 
@@ -60,6 +64,16 @@ export function loopStop(guard: LoopGuard, text: string): { reason: string; deta
     return { reason: `the same error ${SAME_ERROR_STRIKES} times`, detail: `Stopped after ${SAME_ERROR_STRIKES} identical errors: ${first}` };
   }
   return undefined;
+}
+
+export function countAsk(n: Assignment, unanswered: Assignment["asks"], asked: string): { reason: string; detail: string } | undefined {
+  const normalized = requestWords(asked);
+  const fingerprint = createHash("sha256").update(normalized).digest("hex");
+  const count = normalized && unanswered?.fingerprint === fingerprint ? unanswered.count + 1 : 1;
+  if (count < SAME_QUESTION_ASKS) { n.asks = { fingerprint, count }; return undefined; }
+  const detail = `Stopped after asking the same question ${SAME_QUESTION_ASKS} times with no answer`;
+  n.result = `${detail}: "${clip(redactSecretsInText(asked).replace(/\s+/g, " ").trim(), STOP_TEXT_MAX)}"`;
+  return { reason: `the same question ${SAME_QUESTION_ASKS} times`, detail };
 }
 
 export const duration = (ms: number): string => ms >= 60_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 1000)}s`;

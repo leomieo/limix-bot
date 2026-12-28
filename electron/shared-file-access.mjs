@@ -26,6 +26,12 @@ const hash = data => createHash("sha256").update(data).digest("hex");
 function editedText(current, oldText, newText) {
   const before = current.toString("utf8");
   if (!Buffer.from(before, "utf8").equals(current)) throw new Error("edit_file changes text files only: read it and write it whole with write_file");
+  const crlf = before.includes("\r\n") && !before.replaceAll("\r\n", "").includes("\n");
+  const lf = before.includes("\n") && !before.includes("\r");
+  if (crlf || lf) {
+    const normalize = value => value.replace(/\r\n|\n/g, crlf ? "\r\n" : "\n");
+    oldText = normalize(oldText); newText = normalize(newText);
+  }
   const at = before.indexOf(oldText);
   if (at < 0) throw new Error("old_text was not found in the file: read it again and copy the passage exactly");
   if (before.indexOf(oldText, at + 1) >= 0) throw new Error("old_text occurs more than once: include more of the surrounding text");

@@ -1631,3 +1631,53 @@ describe("a provider that streams whole tool calls without an index", () => {
     expect(results).toEqual(["function-call-14076893379878918689", "function-call-14076893379878916096"]);
   });
 });
+
+
+describe("provider cooldown at the OpenAI-compatible transport", () => {
+  it("waits for a short provider hint, then succeeds", async () => {
+    const times: number[] = [];
+    const f = await fixture((_body, response, round) => {
+      times.push(performance.now());
+      if (round === 1) { response.writeHead(429, {"retry-after-ms": "150"}); response.end("Rate limit"); }
+      else answer(response);
+    });
+    await f.start();
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests).toHaveLength(2);
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(145);
+    expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "turn.retrying", delayMs: 150 }));
+  });
+  it("does not retry early when a valid cooldown exceeds the turn budget", async () => {
+    const f = await fixture((_body, response) => { response.writeHead(503, {"retry-after": "3600"}); response.end("Service unavailable"); });
+    await f.start();
+    expect(await f.completed()).toMatchObject({ ok: false });
+    expect(f.requests).toHaveLength(1);
+    expect(f.recorder.events).toContainEqual(expect.objectContaining({ type:"runtime.error", message: expect.stringContaining("3600 seconds") }));
+  });
+  it("does not use a retry hint to bypass terminal quota", async () => {
+    const f = await fixture((_body, response) => { response.writeHead(429, {"retry-after": "1"}); response.end("Quota exhausted"); });
+    await f.start();
+    expect(await f.completed()).toMatchObject({ ok: false });
+    expect(f.requests).toHaveLength(1);
+  });
+  it("stops a provider wait immediately and never resends", async () => {
+    const f = await fixture((_body, response) => { response.writeHead(429, {"retry-after": "10"}); response.end("Rate limit"); });
+    await f.start();
+    const retry = await f.recorder.until(e => e.type === "turn.retrying");
+    expect(retry).toMatchObject({ delayMs: 10000 });
+    await f.instance.adapter.interruptTurn(f.threadId, retry.turnId);
+    expect(await f.completed()).toMatchObject({ ok: false, stopReason: "interrupted" });
+    expect(f.requests).toHaveLength(1);
+  });
+  it("does not repeat a tool effect after a rate limit", async () => {
+    const f = await fixture((_body, response, round) => {
+      if (round === 1) sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")]);
+      else { response.writeHead(503, {"retry-after-ms": "25"}); response.end("Service unavailable"); }
+    });
+    await f.start({ approvalMode: "full" });
+    expect(await f.completed()).toMatchObject({ ok: false });
+    expect(f.effects()).toHaveLength(1);
+    expect(f.requests).toHaveLength(2);
+    expect(f.recorder.events.some(e => e.type === "turn.retrying")).toBe(false);
+  });
+});

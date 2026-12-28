@@ -51,7 +51,7 @@ import { ThemeRow } from "./ThemeRow";
 import { AdminOnly } from "./AdminOnly";
 import { DefaultBotSettings } from "./NewBotDialog";
 
-export type SimpleDisclosureId = "ai-more" | "ai-keys" | "computer-elsewhere" | "billing-limits";
+export type SimpleDisclosureId = "ai-more" | "ai-keys" | "ai-image" | "computer-elsewhere" | "billing-limits";
 
 export type Disclose = (id: SimpleDisclosureId) => { id: SimpleDisclosureId; open: boolean; onToggle: () => void };
 
@@ -191,7 +191,7 @@ export function SimpleMorePage({ sections, onOpen, onBack }: { sections: readonl
   );
 }
 
-export function SimpleAiPage({ has, disclose, connections }: { has: Has; disclose: Disclose; connections: ReactNode }) {
+export function SimpleAiPage({ has, disclose, connections, imageGeneration }: { has: Has; disclose: Disclose; connections: ReactNode; imageGeneration?: ReactNode }) {
   return (
     <>
       {has("engines") && (
@@ -206,6 +206,13 @@ export function SimpleAiPage({ has, disclose, connections }: { has: Has; disclos
         <AdminOnly>
           <SettingsDisclosureRow title={t("settings.section.connections")} block="connections" {...disclose("ai-keys")}>
             {connections}
+          </SettingsDisclosureRow>
+        </AdminOnly>
+      )}
+      {has("imageGeneration") && (
+        <AdminOnly>
+          <SettingsDisclosureRow title={t("settings.section.imageGeneration")} block="imageGeneration" {...disclose("ai-image")}>
+            {imageGeneration}
           </SettingsDisclosureRow>
         </AdminOnly>
       )}

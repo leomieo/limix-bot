@@ -33,6 +33,7 @@ const BUTTON_CLASS = "flex shrink-0 cursor-pointer items-center justify-center g
 type Slot = "primary" | "fallback";
 type ModelChoice = { id: string; name: string; group: "recommended" | "more" };
 type OpenRouterImageModels = { source: "openrouter" | "builtin"; models: ModelChoice[] };
+type CustomImageModels = {source:"custom" | "unavailable"; models:ModelChoice[]};
 const OTHER_MODEL = "\u0000other";
 
 /** A fixed sentence per verdict: the vendor's own body never reaches the page. */
@@ -41,7 +42,7 @@ function imageTestText(provider: ImageProvider, result: ImageProviderTest): { ok
     if (result.freeTier) return { ok: false, text: t("imageGen.test.noCredit") };
     return { ok: true, text: t(provider === "openrouter" ? "imageGen.test.okOpenrouter" : "imageGen.test.ok") };
   }
-  if (result.reason === "model_missing") return { ok: false, text: t("imageGen.test.modelMissing", { model: result.model }) };
+  if (result.reason === "model_missing") return { ok: false, text: t(provider === "custom" ? "imageGen.test.customModelMissing" : "imageGen.test.modelMissing", { model: result.model }) };
   if (result.reason === "rejected") return { ok: false, text: t("imageGen.test.rejected") };
   if (result.reason === "unreachable") return { ok: false, text: t("imageGen.test.unreachable") };
   if (result.reason === "no_key") return { ok: false, text: t("imageGen.key.missing") };
@@ -67,6 +68,20 @@ export function ImageGenerationSettings() {
   const [error, setError] = useState<string | null>(null);
   const [openrouterModels, setOpenrouterModels] = useState<OpenRouterImageModels | null>(null);
   const usesOpenrouter = primary.provider === "openrouter" || fallback?.provider === "openrouter";
+  const [customModels, setCustomModels] = useState<CustomImageModels | null>(null);
+  const usesCustomImages = (primary.provider === "custom" || fallback?.provider === "custom") && status?.customApi !== "responses";
+  const customUrl = status?.customUrl;
+  const customKeyConfigured = status?.customKeyConfigured;
+  useEffect(() => {
+    setCustomModels(null);
+    if (!usesCustomImages || !customUrl) return;
+    let cancelled = false;
+    api<CustomImageModels>("/api/images/custom-models").then(
+      list => { if (!cancelled) setCustomModels(list?.source === "custom" && Array.isArray(list.models) ? list : {source:"unavailable",models:[]}); },
+      () => { if (!cancelled) setCustomModels({source:"unavailable",models:[]}); },
+    );
+    return () => { cancelled = true; };
+  }, [usesCustomImages, customUrl, customKeyConfigured]);
 
   useEffect(() => {
     if (!usesOpenrouter || openrouterModels) return;
@@ -116,11 +131,11 @@ export function ImageGenerationSettings() {
 
       <SavedImageConnection disabled={saving} />
       <SlotRow
-        slot="primary" provider={primary.provider} model={primary.model} configured={primary.configured} openrouterModels={openrouterModels}
+        slot="primary" provider={primary.provider} model={primary.model} configured={primary.configured} openrouterModels={openrouterModels} customModels={customModels}
         disabled={saving || !state.config} onProvider={chooseProvider} onModel={(model) => void save({ imageGen: { primary: { provider: primary.provider, model } } })}
       />
       <SlotRow
-        slot="fallback" provider={fallback?.provider ?? null} model={fallback?.model ?? ""} configured={fallback?.configured === true} exclude={primary.provider} openrouterModels={openrouterModels}
+        slot="fallback" provider={fallback?.provider ?? null} model={fallback?.model ?? ""} configured={fallback?.configured === true} exclude={primary.provider} openrouterModels={openrouterModels} customModels={customModels}
         disabled={saving || !state.config} onProvider={chooseProvider} onModel={(model) => fallback && void save({ imageGen: { fallback: { provider: fallback.provider, model } } })}
       />
       <SettingRow title={t("imageGen.maxPerTurn.label")} subtitle={t("imageGen.maxPerTurn.help")}>
@@ -175,13 +190,14 @@ function SavedImageConnection({ disabled }: { disabled: boolean }) {
   </Card>;
 }
 
-function SlotRow({ slot, provider, model, configured, exclude, openrouterModels, disabled, onProvider, onModel }: {
+function SlotRow({ slot, provider, model, configured, exclude, openrouterModels, customModels, disabled, onProvider, onModel }: {
   slot: Slot;
   provider: ImageProvider | null;
   model: string;
   configured: boolean;
   exclude?: ImageProvider;
   openrouterModels: OpenRouterImageModels | null;
+  customModels: CustomImageModels | null;
   disabled: boolean;
   onProvider: (slot: Slot, value: string) => void;
   onModel: (model: string) => void;
@@ -205,24 +221,26 @@ function SlotRow({ slot, provider, model, configured, exclude, openrouterModels,
           {IMAGE_PROVIDERS.filter((option) => option !== exclude).map((option) => <option key={option} value={option}>{PROVIDER_LABEL[option]}</option>)}
         </Select>
       </SettingRow>
-      {provider && <ModelRow slot={slot} slotLabel={label} provider={provider} model={model} openrouterModels={openrouterModels} disabled={disabled} onModel={onModel} />}
+      {provider && <ModelRow slot={slot} slotLabel={label} provider={provider} model={model} openrouterModels={openrouterModels} customModels={customModels} disabled={disabled} onModel={onModel} />}
     </>
   );
 }
 
-function ModelRow({ slot, slotLabel, provider, model, openrouterModels, disabled, onModel }: {
+function ModelRow({ slot, slotLabel, provider, model, openrouterModels, customModels, disabled, onModel }: {
   slot: Slot;
   slotLabel: string;
   provider: ImageProvider;
   model: string;
   openrouterModels: OpenRouterImageModels | null;
+  customModels: CustomImageModels | null;
   disabled: boolean;
   onModel: (model: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const { state } = useStore();
   const responses = provider === "custom" && state.config?.imageGen?.customApi === "responses";
-  const live = provider === "openrouter" && openrouterModels?.source === "openrouter" ? openrouterModels.models : null;
+  const live = provider === "openrouter" && openrouterModels?.source === "openrouter" ? openrouterModels.models
+    : provider === "custom" && !responses && customModels?.source === "custom" ? customModels.models : null;
   const choices: ModelChoice[] = live ?? (responses
     ? [{ id: "gpt-6.1-sol", name: "GPT-6.1 Sol" }, { id: "gpt-6-astra", name: "GPT-6 Astra" }]
     : IMAGE_MODEL_CHOICES[provider]).map((choice) => ({ ...choice, group: "recommended" }));
@@ -293,7 +311,7 @@ function ProviderKeyCard({ provider, status }: { provider: ImageProvider; status
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<{ ok: boolean; text: string; models: string } | null>(null);
   // OpenRouter's verdict also covers the models it checked; once they change it no longer applies. Others check only the key.
-  const models = provider === "openrouter" ? [status?.primary, status?.fallback].filter((slot) => slot?.provider === provider).map((slot) => slot?.model).join(" ") : "";
+  const models = provider === "openrouter" || (provider === "custom" && status?.customApi !== "responses") ? [status?.primary, status?.fallback].filter((slot) => slot?.provider === provider).map((slot) => slot?.model).join(" ") : "";
   const verdict = tested?.models === models ? tested : null;
   const setVerdict = (next: { ok: boolean; text: string } | null) => setTested(next && { ...next, models });
   const configured = keyConfigured(status, provider);

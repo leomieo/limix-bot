@@ -32,6 +32,17 @@ export function httpErrorDetail(body: string, limit = 500): string {
   return message.slice(0, limit) + suffix;
 }
 
+export class ChatHttpError extends Error {
+  readonly retryAfterMs: number | undefined;
+  constructor(message: string, retryAfterMs?: number) { super(message); this.retryAfterMs = retryAfterMs; }
+}
+
+export class ProviderCooldownError extends ChatProtocolError {
+  constructor(delayMs: number) {
+    super(`Provider requested a cooldown of ${Math.ceil(delayMs / 1000)} seconds. Automatic retry paused; try again after the cooldown.`);
+  }
+}
+
 export class UnsupportedChatToolsError extends Error {}
 
 export function rejectsToolsParameter(status: number, body: string): boolean {

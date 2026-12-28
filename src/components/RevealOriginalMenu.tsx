@@ -3,7 +3,8 @@
 // offers it; a phone, the web or a window connected to another computer gets no menu.
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { FolderOpen } from "lucide-react";
+import { Copy, Download, Eye, FolderOpen } from "lucide-react";
+import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
@@ -53,8 +54,10 @@ export async function revealOriginal(source: string, reveal: Reveal): Promise<st
   }
 }
 
-export function useRevealOriginalMenu() {
-  const [at, setAt] = useState<{ left: number; top: number; source: string; problem?: string } | null>(null);
+type InlineFileActions = { path: string; save: () => void; preview?: (event: { currentTarget: HTMLElement }) => void; saving?: boolean };
+
+export function useRevealOriginalMenu(actions?: InlineFileActions) {
+  const [at, setAt] = useState<{ left: number; top: number; source?: string; problem?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   // Escape or a successful reveal removes the menu while its button has focus: give focus back to where it was.
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -81,22 +84,40 @@ export function useRevealOriginalMenu() {
   };
   return {
     /** Spread onto the element that holds one attachment. */
-    targetProps: (source: string | undefined) => !canRevealOriginal(source, reveal) ? {} : {
+    targetProps: (source: string | undefined) => !actions && !canRevealOriginal(source, reveal) ? {} : {
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();
         event.stopPropagation();
         const active = document.activeElement;
-        returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : event.currentTarget;
-        setAt({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 268)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 110)), source });
+        returnFocus.current = actions
+          ? (event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null) ?? event.currentTarget.querySelector<HTMLElement>("button") ?? event.currentTarget
+          : active instanceof HTMLElement && active !== document.body ? active : event.currentTarget;
+        setAt({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 268)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - (actions ? 220 : 110))), source });
       },
     },
     menu: at && createPortal(
-      <div ref={menuRef} role="group" aria-label={label} style={{ left: at.left, top: at.top }}
+      <div ref={menuRef} role="group" aria-label={actions ? t("chat.file.actions") : label} style={{ left: at.left, top: at.top }}
         className={cn("fixed z-50 w-[260px]", MENU_SHEET)}
         onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeAndRestoreFocus(); } }}>
-        <button type="button" onClick={() => void show(at.source)} title={at.source} className={ITEM_CLASS}>
+        {canRevealOriginal(at.source, reveal) && <button type="button" onClick={() => void show(at.source!)} title={at.source} className={ITEM_CLASS}>
           <FolderOpen size={16} />{label}
-        </button>
+        </button>}
+        {actions?.preview && <button type="button" onClick={() => { const opener = returnFocus.current; closeAndRestoreFocus(); if (opener?.isConnected) actions.preview?.({ currentTarget: opener }); }} className={ITEM_CLASS}>
+          <Eye size={16} />{t("chat.file.preview")}
+        </button>}
+        {actions && <>
+          <button type="button" disabled={actions.saving} onClick={() => { closeAndRestoreFocus(); actions.save(); }} className={ITEM_CLASS}>
+            <Download size={16} />{t("chat.file.saveCopy")}
+          </button>
+          <button type="button" onClick={async () => {
+            const opened = at;
+            const result = await copyText(actions.path);
+            if (result === "copied") {
+              if (menuRef.current?.contains(document.activeElement)) closeAndRestoreFocus();
+              else setAt(current => current === opened ? null : current);
+            } else setAt(current => current === opened ? {...current, problem: t("common.copyFailed")} : current);
+          }} className={ITEM_CLASS}><Copy size={16} />{t("chat.file.copyPath")}</button>
+        </>}
         {at.problem && <p role="alert" className="px-2 pb-1 text-[13px] leading-[18px] text-danger">{at.problem}</p>}
       </div>,
       document.body,
