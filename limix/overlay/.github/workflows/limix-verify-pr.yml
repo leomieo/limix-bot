@@ -34,6 +34,8 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain)"
       - run: pnpm install --frozen-lockfile
+      - name: Verify native file path and folder opening
+        run: node --test electron/save-file.node-test.mjs
       - name: Verify split release safeguards
         run: node --test scripts/publish-platform-assets.test.mjs
       - name: Verify Limix Voice dictation and safe automatic send
@@ -156,3 +158,8 @@ jobs:
       - run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic|steers once on a possible rg"
       - name: Verify plugin skill slash commands
         run: pnpm exec vitest run server/plugin-hub.test.ts server/skill-command.test.ts server/hybrid-plugin.e2e.test.ts server/routes/bot-skills.test.ts src/lib/composer-commands.test.ts src/components/Composer.slash.test.ts server/plugin-maintenance.test.ts src/components/PluginComponentMaintenance.dom.test.ts server/plugin-hub-hybrid.test.ts src/components/PluginLibrary.dom.test.ts src/components/TeamSettingsDialog.dom.test.ts
+
+      - name: Verify Windows file menu and native open
+        run: |
+          node --test electron/save-file.node-test.mjs
+          pnpm exec vitest run src/components/RevealOriginalMenu.dom.test.ts src/components/RevealOriginalMenu.test.ts src/components/ChatMarkdown.test.ts src/components/AttachmentPreview.test.ts

@@ -67,6 +67,18 @@ export const localFilePath = (href?: string): string | null => {
   return href;
 };
 
+// The message-file HTTP route still receives the original link spelling and decodes it itself.
+// Native Explorer/Finder and the clipboard need a real filesystem path, not a Markdown URL.
+// localFilePath has already decoded file:// URLs; do not decode their literal percent escapes twice.
+function nativeMarkdownPath(href: string, path: string): string | null {
+  try {
+    const target = /^file:\/\//i.test(href) ? path : decodeURIComponent(path.split(/[?#]/, 1)[0]!);
+    return target && !target.includes("\0") ? target : null;
+  } catch {
+    return null;
+  }
+}
+
 export function chatUrlTransform(value: string, key = "href"): string {
   if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value)) return value;
   // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
@@ -329,10 +341,10 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
 // Security: no href at all, since an <a href="file://…"> reaches setWindowOpenHandler on a middle or modifier click,
 // which calls shell.openExternal without main's containment check.
 // source: the original a delivered copy came from, offered on right-click (Show in Finder) like in the gallery.
-function LocalFileLink({ filePath, originalPath, name, source, children, message }: { filePath: string; originalPath: string; name?: string; source?: string; children?: ReactNode; message?: MessageAttachmentContext }) {
-  const save = useLocalFileSave(filePath, name, message);
+function LocalFileLink({ filePath, originalPath, name, source, children, message }: { filePath: string; originalPath: string | null; name?: string; source?: string; children?: ReactNode; message?: MessageAttachmentContext }) {
+  const save = useLocalFileSave(filePath, name, message, undefined, name ? filePath : originalPath);
   const preview = useHtmlPreview(filePath, name ?? fileName(filePath), message);
-  const revealMenu = useRevealOriginalMenu(message ? { path: source ?? originalPath, save: () => void save.save(), preview: preview.opens ? preview.show : undefined, saving: save.state === "saving" } : undefined);
+  const revealMenu = useRevealOriginalMenu(message ? { path: source ?? originalPath ?? filePath, save: () => void save.save(), preview: preview.opens ? preview.show : undefined, saving: save.state === "saving" } : undefined);
   if (!message) {
     return <span title={t("chat.file.legacy")} className="break-words text-ink-secondary">{children}</span>;
   }
@@ -345,7 +357,7 @@ function LocalFileLink({ filePath, originalPath, name, source, children, message
         : null;
 
   return (
-    <span dir="ltr" className="inline-flex flex-wrap items-center gap-x-1.5 [unicode-bidi:isolate]" {...revealMenu.targetProps(source ?? (name ? undefined : filePath))}>
+    <span dir="ltr" className="inline-flex flex-wrap items-center gap-x-1.5 [unicode-bidi:isolate]" {...revealMenu.targetProps(source ?? (name ? undefined : originalPath ?? undefined))}>
       {revealMenu.menu}
       {preview.opens
         ? <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.retryable} />
@@ -381,7 +393,7 @@ function LocalFileLink({ filePath, originalPath, name, source, children, message
       )}
       {save.state === "failed" && save.outsideWorkspace && (
         <span className="inline-flex flex-wrap items-center gap-x-1.5 text-[12px]">
-          <OutsideWorkspaceFile filePath={filePath} />
+          <OutsideWorkspaceFile filePath={source ?? originalPath ?? filePath} />
         </span>
       )}
       {save.folder && <MessageFolderFiles folderPath={filePath} listing={save.folder} message={message} />}
@@ -639,9 +651,11 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   if (address || looksLikeThreadRefUrl(href)) return <span className="break-words">{children}</span>;
   const localPath = localFilePath(href);
   if (localPath) {
-    const copy = delivered && Object.hasOwn(delivered, fileName(localPath)) ? delivered[fileName(localPath)] : undefined;
+    const nativePath = nativeMarkdownPath(href, localPath);
+    const linkedName = fileName(nativePath ?? localPath);
+    const copy = delivered && Object.hasOwn(delivered, linkedName) ? delivered[linkedName] : undefined;
     const source = copy && originals && Object.hasOwn(originals, copy) ? originals[copy] : undefined;
-    return <LocalFileLink filePath={copy ?? localPath} originalPath={localPath} name={copy ? fileName(localPath) : undefined} source={source} message={message}>{children}</LocalFileLink>;
+    return <LocalFileLink filePath={copy ?? localPath} originalPath={nativePath} name={copy ? linkedName : undefined} source={source} message={message}>{children}</LocalFileLink>;
   }
   if (!/^https?:\/\//i.test(href)) {
     return (

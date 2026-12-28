@@ -78,7 +78,10 @@ export function useRevealOriginalMenu(actions?: InlineFileActions) {
   const reveal = revealBridge();
   const label = revealOriginalLabel(typeof window === "undefined" ? undefined : window.ogb?.platform);
   const show = async (source: string) => {
-    const problem = reveal ? await revealOriginal(source, reveal) : t("attach.revealFailed");
+    // Inline folder links open the folder itself through the bridge's directory-only checks.
+    // Files (including executables) still use reveal, which never launches them.
+    const opened = actions ? await openLinkedFolder(source) : false;
+    const problem = opened ? "" : reveal ? await revealOriginal(source, reveal) : t("attach.revealFailed");
     if (!problem && menuRef.current?.contains(document.activeElement)) return closeAndRestoreFocus();
     setAt((current) => current?.source !== source ? current : problem ? { ...current, problem } : null);
   };

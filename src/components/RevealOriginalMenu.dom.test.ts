@@ -143,3 +143,85 @@ it("passes the original focused link to preview, not the removed menu button", a
     expect(fileMenu()).toBeNull();
   } finally { act(() => root.unmount()); }
 });
+
+
+it.each([
+  ["[Run demo](<F:\\Demo Project\\Portable Output>)", "F:\\Demo Project\\Portable Output"],
+  ["[Run demo](F:/Demo%20Project/Portable%20Output)", "F:/Demo Project/Portable Output"],
+  ["[Run demo](F:/Demo%20Project/B%E1%BA%A3n%20m%E1%BB%9Bi)", "F:/Demo Project/Bản mới"],
+  ["[Run demo](file:///F:/Demo%20Project/literal%2520name)", "F:/Demo Project/literal%20name"],
+  ["[Run demo](F:/Demo%20Project/literal%2520name)", "F:/Demo Project/literal%20name"],
+])("uses the decoded native path once for %s, not the transport URL", async (markdown, nativePath) => {
+  const revealInFolder = vi.fn(async () => "shown");
+  const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  (window as { ogb?: unknown }).ogb = { platform: "win32", revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: markdown, message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    await openMenu(fileLink());
+    expect(buttonFor("Show in folder").title).toBe(nativePath);
+    await act(async () => buttonFor("Copy path").click());
+    expect(clipboard).toHaveBeenCalledWith(nativePath);
+    await openMenu(fileLink());
+    await act(async () => buttonFor("Show in folder").click());
+    expect(revealInFolder).toHaveBeenCalledWith(nativePath);
+  } finally { act(() => root.unmount()); clipboard.mockRestore(); }
+});
+
+it("opens a linked directory itself through the safe folder bridge rather than selecting it in the parent", async () => {
+  const openFolder = vi.fn(async () => "opened");
+  const revealInFolder = vi.fn(async () => "shown");
+  (window as { ogb?: unknown }).ogb = { platform: "win32", openFolder, revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: "[Run demo](F:/Demo%20Project/Portable%20Output)", message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    await openMenu(fileLink());
+    await act(async () => buttonFor("Show in folder").click());
+    expect(openFolder).toHaveBeenCalledWith("F:/Demo Project/Portable Output");
+    expect(revealInFolder).not.toHaveBeenCalled();
+    expect(fileMenu()).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it("falls back to file reveal when the safe folder bridge says not-folder", async () => {
+  const openFolder = vi.fn(async () => "not-folder");
+  const revealInFolder = vi.fn(async () => "shown");
+  (window as { ogb?: unknown }).ogb = { platform: "win32", openFolder, revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: "[Run demo](F:/Demo%20Project/file.exe)", message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    await openMenu(fileLink());
+    await act(async () => buttonFor("Show in folder").click());
+    expect(openFolder).toHaveBeenCalledWith("F:/Demo Project/file.exe");
+    expect(revealInFolder).toHaveBeenCalledWith("F:/Demo Project/file.exe");
+    expect(fileMenu()).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it("handles a Windows directory written in backticks, as in a bot's reply", async () => {
+  const nativePath = "F:\\Demo Project\\Demo 1.4.4 Portable";
+  const openFolder = vi.fn(async () => "opened");
+  const revealInFolder = vi.fn(async () => "shown");
+  (window as { ogb?: unknown }).ogb = { platform: "win32", openFolder, revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: "`" + nativePath + "`", message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    const code = [...document.querySelectorAll("code")].find(x => x.textContent === nativePath)!;
+    expect(code).toBeDefined();
+    await openMenu(code);
+    expect(buttonFor("Show in folder").title).toBe(nativePath);
+    await act(async () => buttonFor("Show in folder").click());
+    expect(openFolder).toHaveBeenCalledWith(nativePath);
+    expect(revealInFolder).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); }
+});
+
+it("does not decode a trusted attached original's literal percent escape", async () => {
+  const original = "F:/Demo Project/literal%20report.pdf";
+  const copy = "/data/bot/files/report.pdf";
+  const revealInFolder = vi.fn(async () => "shown");
+  (window as { ogb?: unknown }).ogb = { platform: "win32", revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: "[Run demo](F:/Demo%20Project/report.pdf)", message: { threadId: "t1", messageId: "m1" }, delivered: { "report.pdf": copy }, originals: { [copy]: original } }));
+  try {
+    await openMenu(fileLink());
+    expect(buttonFor("Show in folder").title).toBe(original);
+    await act(async () => buttonFor("Show in folder").click());
+    expect(revealInFolder).toHaveBeenCalledWith(original);
+  } finally { act(() => root.unmount()); }
+});

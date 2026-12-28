@@ -247,7 +247,7 @@ export interface MessageFolderListing {
   truncated: boolean;
 }
 
-export function useLocalFileSave(filePath: string, name?: string, message?: MessageAttachmentContext, entry?: string) {
+export function useLocalFileSave(filePath: string, name?: string, message?: MessageAttachmentContext, entry?: string, nativeFolderPath: string | null = filePath) {
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [folder, setFolder] = useState<MessageFolderListing | null>(null);
   const [reason, setReason] = useState("");
@@ -302,7 +302,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
         const listing = await response.json() as MessageFolderListing;
         if (!mounted.current || controller.signal.aborted) return;
         setState("idle");
-        if (!(await openLinkedFolder(filePath)) && !controller.signal.aborted) setFolder(listing); // Security: only a path this message's route just authorized reaches the desktop bridge.
+        if (!(nativeFolderPath && await openLinkedFolder(nativeFolderPath)) && !controller.signal.aborted) setFolder(listing); // Security: only a path this message's route just authorized reaches the desktop bridge.
         return;
       }
       const blob = await response.blob();
@@ -347,7 +347,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
         saving.current = false;
       }
     }
-  }, [filePath, entry, message?.messageId, message?.threadId, name]);
+  }, [filePath, entry, message?.messageId, message?.threadId, name, nativeFolderPath]);
 
   const outsideWorkspace = failureCode === "outside_workspace"; // Retrying can't move a file into the folder or make it smaller.
   return { state, reason, savedTo, outsideWorkspace, retryable: state === "failed" && !outsideWorkspace && failureCode !== "file_too_large", folder, save };
