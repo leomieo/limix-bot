@@ -273,3 +273,31 @@ it("checks only an installed reviewed component, using its pinned repository and
     expect(readFileSync(join(dir,"plugin-library.json"),"utf8")).toBe(before);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+
+it("honors per-member choices independently of group attachment and persists reset to inheritance", async () => {
+  const staged = await request({action:"import",manifest});
+  const {id,sha256} = staged.data.pending[0]!;
+  await request({action:"approve",id,sha256});
+  await assign(id,sha256,"team","team");
+  const set = (target:string,key:string,enabled:boolean|null) => request({action:"assign",id,sha256,target,key,enabled});
+  const read = (member:typeof bot) => hub.readComponent(member,[],id,sha256,"skills","research");
+  expect(read(bot)).toBe(text);
+  expect(read(other)).toBe(text);
+  expect((await set("bot",bot.id,false)).code).toBe(200);
+  expect(read(bot)).toBeNull();
+  expect(read(other)).toBe(text);
+  expect((await set("bot",other.id,true)).code).toBe(200);
+  expect((await set("team","team",false)).code).toBe(200);
+  hub = createPluginHub(dir,targets);
+  expect(read(bot)).toBeNull();
+  expect(read(other)).toBe(text);
+  expect((await set("bot",other.id,null)).code).toBe(200);
+  expect(read(other)).toBeNull();
+  await assign(id,sha256,"team","team");
+  expect(read(bot)).toBeNull();
+  expect(read(other)).toBe(text);
+  expect((await set("bot",bot.id,null)).code).toBe(200);
+  expect(read(bot)).toBe(text);
+  expect((await set("bot","unknown",true)).code).toBe(404);
+});

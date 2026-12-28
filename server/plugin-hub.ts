@@ -12,7 +12,7 @@ import { evaluateCli, qualitySchema } from "./cli-quality.ts";
 import { contractSchema } from "./cli-sandbox.ts";
 import { hurdleEvaluation, labels, manifestSchema, pluginId, pluginVersion, reviewManifest, serverName } from "./hybrid-plugin-manifest.ts";
 import { parseSkillMd } from "../shared/skill-md.ts";
-import { checkPluginRelease } from "./plugin-maintenance.ts";
+import { checkPluginRelease, PluginReleaseError } from "./plugin-maintenance.ts";
 
 const root = "https://raw.githubusercontent.com/leomieo/limix-plugin-hub/main/";
 const slug = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -172,7 +172,7 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
       const component = row?.manifest?.maintenance?.find(c => c.id === input.data.componentId);
       if (!component) return json(res, 404, { error: "Reviewed component not found" });
       try { return json(res, 200, await checkPluginRelease(component.repository, component.version)); }
-      catch { return json(res, 502, { error: "Could not check upstream release metadata" }); }
+      catch (error) { return json(res, 502, { error: error instanceof PluginReleaseError ? error.message : "Could not check upstream release metadata" }); }
     }
     if (discovery) {
       if (method !== "GET") return json(res,405,{error:"Method not allowed"});
@@ -355,6 +355,16 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
     remoteSource(id: string, sha256: string) { return approved(id, sha256)?.source ?? null; },
     remoteExecutionApproved(id: string, sha256: string) {
       return state.installed.some(p => p.id === id && p.sha256 === sha256 && p.manifest?.source && p.allowHostExecution === true);
+    },
+    /** Only reviewed, currently assigned components. Missing runtime does not hide local instructions. */
+    slashSkills(bot: Bot, availableMcp: string[]) {
+      const candidates = contentActive(bot, availableMcp).flatMap(row => (row.manifest?.components.skills ?? []).map(skill => ({
+        name: skill.name, description: skill.description, pluginId: row.id, sha256: row.sha256,
+      })));
+      const counts = new Map<string, number>();
+      for (const skill of candidates) counts.set(skill.name, (counts.get(skill.name) ?? 0) + 1);
+      // Ambiguous names never select one package by accident.
+      return candidates.filter(skill => counts.get(skill.name) === 1);
     },
     hasComponents(bot: Bot, availableMcp: string[]) {
       return contentActive(bot, availableMcp).some(p => p.manifest && pluginContentKinds.some(k => p.manifest!.components[k].length > 0));

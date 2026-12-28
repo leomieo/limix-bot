@@ -43,6 +43,9 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
     expect(await preview(bot.id)).toContain(sha256);
     expect(await preview(bot.id)).not.toContain(local.components.skills[0].content);
     expect(await preview(other.id)).not.toContain(sha256);
+    const slash = async (botId: string) => (await call("/api/bots/"+botId+"/skills")).pluginSkills;
+    expect(await slash(bot.id)).toContainEqual(expect.objectContaining({name:"research-brief",pluginId:id,sha256}));
+    expect(await slash(other.id)).not.toContainEqual(expect.objectContaining({name:"research-brief"}));
     const token = grantPluginAccess(dir,"review",[ {id,sha256,kind:"skills",name:"research-brief"} ]);
     const provider = {command:process.execPath,args:[resolve(harness ? "dist-server/hybrid-plugin-gateway.js" : "server/hybrid-plugin-gateway.ts"),"serve",dir,"review"],env:{LIMIX_PLUGIN_GATEWAY_TOKEN:token}};
     const found = await discoverMcpSkills("local-share",provider,{dataDir:dir});
@@ -70,13 +73,16 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
       await call(endpoint,{action:"approve",id:row.id,sha256:row.sha256});
       await call(endpoint,{action:"assign",id:row.id,sha256:row.sha256,target:"bot",key:bot.id,enabled:true});
     }
-    await call("/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,text:"Review the support and research references",sendId:"hybrid-plugin-e2e-0001"},{status:202});
+    await call("/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,text:"/research-brief review the support and research references",sendId:"hybrid-plugin-e2e-0001"},{status:202});
     let mounted: Record<string,string> = {};
     await expect.poll(()=>{
       try { mounted=JSON.parse(readFileSync(fixture.fixtureDumpPath,"utf8")).mcpConfig.mcpServers.agents.env; } catch {return false;}
       return Boolean(mounted.OMB_COMMS_TOKEN);
     },{timeout:25000}).toBe(true);
     expect(mounted.OMB_PLUGIN_READ).toBe("1");
+    const dispatch = JSON.parse(readFileSync(fixture.fixtureDumpPath,"utf8"));
+    expect(JSON.stringify(dispatch.prompt)).toContain("The user explicitly ran assigned plugin skills");
+    expect(JSON.stringify(dispatch.prompt)).toContain("research-brief");
     const options={token:mounted.OMB_COMMS_TOKEN};
     const args={plugin_id:id,sha256,kind:"resources",name:"evidence-checklist"};
     const readResult = await callTool("plugin_read", args, toolCallContextFromEnv(mounted));
@@ -89,5 +95,6 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
     await call("/api/internal/plugin-read",remoteArgs,{...options,status:403});
     await call(endpoint,{action:"assign",id,sha256,target:"bot",key:bot.id,enabled:false});
     await call("/api/internal/plugin-read",args,{...options,status:403});
+    expect(await slash(bot.id)).not.toContainEqual(expect.objectContaining({name:"research-brief",pluginId:id}));
   } finally { await fixture.close(); rmSync(scratch,{recursive:true,force:true}); }
 },150000);

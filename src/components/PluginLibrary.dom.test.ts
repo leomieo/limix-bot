@@ -132,3 +132,67 @@ it("group plugin panel scopes assignment to the group or an explicitly selected 
     expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"bot",key:"scout",enabled:false});
   } finally { await act(async()=>root.unmount()); }
 });
+
+
+it("shows each group member's effective plugin state and saves individual enable, disable and inheritance without changing teammates", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const labels = {en:"Research",vi:"Nghiên cứu"};
+  const plugin = {id:"research",version:"2.0.0",sha256:"1".repeat(64),name:labels,description:labels,requiresMcp:[],teams:["Support"],bots:{scout:false,other:true} as Record<string,boolean>,instructions:"x"};
+  const sibling = {...plugin,version:"1.0.0",sha256:"2".repeat(64),teams:[],bots:{guard:true}};
+  const remote = {...plugin,id:"remote.review",sha256:"3".repeat(64),bots:{},manifest:{source:{server:"remote"}}};
+  const lib = {catalog:[],pending:[],installed:[plugin,sibling,remote]};
+  const members = [
+    {id:"scout",name:"Scout",section:"Support"},
+    {id:"guard",name:"Guard",section:"Support"},
+    {id:"helper",name:"Helper",section:"Support"},
+    {id:"other",name:"Outside",section:"Other"},
+  ] as Bot[];
+  api.mockClear();
+  api.mockResolvedValue(lib);
+  const article = (sha:string) => host.querySelector<HTMLElement>('[data-plugin-attached="'+sha+'"]')!;
+  const member = (id:string, sha=plugin.sha256) => article(sha).querySelector<HTMLElement>('[data-plugin-member="'+id+'"]')!;
+  const field = (id:string, sha=plugin.sha256) => member(id,sha).querySelector<HTMLSelectElement>("select")!;
+  const choose = async (id:string, value:string) => {
+    await act(async()=>{const select=field(id);select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));});
+  };
+  try {
+    await act(async()=>root.render(createElement(TeamPlugins,{team:"Support",bots:members,onOpenLibrary:vi.fn()})));
+    const summary = article(plugin.sha256).querySelector("summary")!;
+    expect(summary.textContent).toContain("1/3");
+    await act(async()=>summary.click());
+    expect(article(plugin.sha256).querySelectorAll("[data-plugin-member]")).toHaveLength(3);
+    expect(member("other")).toBeNull();
+    expect(field("scout").value).toBe("false");
+    expect(field("guard").value).toBe("inherit");
+    expect(member("guard").textContent).toContain("Phiên bản khác đang bật");
+    expect(field("helper").value).toBe("inherit");
+    expect(member("helper").textContent).toContain("Đang bật");
+    expect(field("helper",remote.sha256).querySelector<HTMLOptionElement>('option[value="true"]')!.disabled).toBe(true);
+
+    api.mockResolvedValue({...lib,installed:[{...plugin,bots:{...plugin.bots,helper:false}},sibling,remote]});
+    await choose("helper","false");
+    expect(JSON.parse(api.mock.lastCall![1].body)).toEqual({action:"assign",target:"bot",key:"helper",id:plugin.id,sha256:plugin.sha256,enabled:false});
+    expect(field("scout").value).toBe("false");
+    expect(field("helper").value).toBe("false");
+
+    api.mockResolvedValue({...lib,installed:[{...plugin,bots:{...plugin.bots,helper:false,scout:true}},sibling,remote]});
+    await choose("scout","true");
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"bot",key:"scout",enabled:true});
+    expect(field("helper").value).toBe("false");
+    expect(field("scout").value).toBe("true");
+
+    api.mockResolvedValue({...lib,installed:[{...plugin,bots:{...plugin.bots,scout:true}},sibling,remote]});
+    await choose("helper","inherit");
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"bot",key:"helper",enabled:null});
+    expect(field("helper").value).toBe("inherit");
+
+    api.mockResolvedValue({...lib,installed:[{...plugin,teams:[],bots:{...plugin.bots,scout:true}},sibling,remote]});
+    await act(async()=>article(plugin.sha256).querySelector<HTMLButtonElement>('button[aria-label="Tắt Nghiên cứu v2.0.0"]')!.click());
+    expect(JSON.parse(api.mock.lastCall![1].body)).toMatchObject({target:"team",key:"Support",enabled:false});
+    expect(field("scout").value).toBe("true");
+    expect(member("scout").textContent).toContain("Đang bật");
+    expect(member("helper").textContent).toContain("Đang tắt");
+    expect(article(plugin.sha256).textContent).toContain("Chỉ áp dụng lựa chọn riêng");
+  } finally { await act(async()=>root.unmount()); }
+});

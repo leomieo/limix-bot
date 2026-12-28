@@ -637,7 +637,7 @@ import { createPluginHub } from "./plugin-hub.ts";
 import { createKnowledgeHost, type KnowledgeActor } from "./knowledge/host.ts";
 import { KnowledgeError } from "./knowledge/schema.ts";
 import { knowledgeFailure, knowledgeRoutes } from "./routes/knowledge.ts";
-import { bundledPicks, limixBundledFor, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
+import { bundledPicks, limixBundledFor, limixBundledListings, limixSelectBundled, limixSkillDefaultsMigration } from "./limix-skill-store.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
 import { createAppSuggestions } from "./host/app-suggestions.ts"; import { createAppFindRoute, createAppSuggestionRoutes } from "./routes/app-suggestions.ts"; import { appPickAvailable } from "./decider/app-picks.ts"; import { managedConnectorUnavailableReason } from "../shared/connector-availability.ts"; import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { claudeCodeSkillInputs } from "./setup-import.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts";
@@ -8071,8 +8071,11 @@ async function beginTurn(
         createHash("sha256").update(JSON.stringify([...persistentConfig, soul])).digest("hex").slice(0, 16);
       const plannedConfig = sessionConfig(bot.soul);
       const skillAuthoring = skillAuthoringEnabled(cfg) && agentsMounted;
-      const skillCommandText = !careGuest && supportsWorkspaceFiles(instance.driverKind)
-        ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""))
+      const ordinarySkillFiles = supportsWorkspaceFiles(instance.driverKind);
+      const assignedPluginSkills = !careGuest && agentsMounted && !guestConfined && !proactive.fence.confines(threadId) && providerText.includes("/")
+        ? pluginSlashSkills(bot, threadId) : [];
+      const skillCommandText = !careGuest && (ordinarySkillFiles || assignedPluginSkills.length > 0)
+        ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), assignedPluginSkills, ordinarySkillFiles)
         : providerText;
       const setupText = agentsMounted ? expandBurstTurnText(expandSetupTurnText(skillCommandText)) : skillCommandText;
       const userTurnText = (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
@@ -12538,7 +12541,13 @@ ROUTES.push(createPluginMcpRoutes(pluginHub, resolvePluginServer, DATA_DIR), cre
   assertWithinBudget(cfg, DATA_DIR);
   return sideJobs.text("plugin-draft",botId)?.generateText(prompt,{timeoutMs:45_000,signal});
 }));
-const skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing }); ROUTES.push(skillsRoutes, pluginHub.route);
+function pluginSlashSkills(bot: BotRecord, threadId: string) {
+  const reserved = new Set([...listBotSkills(bot, threadId), ...limixBundledListings(bot.id, !!bot.defaultBot)].map(skill => skill.name));
+  return pluginHub.slashSkills(bot, Object.keys(engineMcpServers(bot))).filter(skill => !reserved.has(skill.name) &&
+    allowsTool(bot.toolScope, { kind: "mcp", server: "agents", name: "plugin_read" },
+      { plugin_id: skill.pluginId, sha256: skill.sha256, kind: "skills", name: skill.name }));
+}
+const skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing, pluginSlashSkills }); ROUTES.push(skillsRoutes, pluginHub.route);
 startHubAutoSync();
 ROUTES.push(createEmailRoutes({ service: emailService }));
 ROUTES.push(phones.routes);

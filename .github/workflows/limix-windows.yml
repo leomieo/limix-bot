@@ -46,6 +46,8 @@ jobs:
         run: pnpm exec vitest run server/host-shell.e2e.test.ts server/drivers/chat-mcp-tools.test.ts -t 'private local chat|blocks opening a host Terminal'
       - name: Verify bounded Windows command recovery
         run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic|steers once on a possible rg"
+      - name: Verify plugin skill slash commands
+        run: pnpm exec vitest run server/plugin-hub.test.ts server/skill-command.test.ts server/hybrid-plugin.e2e.test.ts server/routes/bot-skills.test.ts src/lib/composer-commands.test.ts src/components/Composer.slash.test.ts server/plugin-maintenance.test.ts src/components/PluginComponentMaintenance.dom.test.ts server/plugin-hub-hybrid.test.ts src/components/PluginLibrary.dom.test.ts src/components/TeamSettingsDialog.dom.test.ts
       - name: Verify native sampling and large tool responses
         run: |
           cargo test --locked --manifest-path native/process-sampler/Cargo.toml

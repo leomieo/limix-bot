@@ -1,3 +1,20 @@
+Limix Bot 0.3.211
+
+## Tiếng Việt
+
+- **Skill trong Plugins** - Menu / của bot tự hiện Skill từ plugin đã duyệt và được gắn trực tiếp hoặc kế thừa từ nhóm. Chọn Skill gọi đúng thành phần đã duyệt; không tự cấp quyền hoặc yêu cầu cài MCP chỉ để đọc hướng dẫn.
+- **Tránh trùng lặp** - Skill riêng và lệnh tích hợp giữ ưu tiên; tên plugin bị trùng không tự chọn nhầm.
+
+- **Kiểm tra cập nhật thành phần** - Dùng nguồn npm chính thức cho GSAP, tag ổn định cho Blender và kho không có Releases; so sánh đúng nhãn r của Three.js.
+- **Plugins theo nhóm** - Mở Thiết lập từng bot, chọn Theo nhóm, Bật riêng hoặc Tắt riêng; hiển thị số bot đang bật và giữ gắn riêng khi gỡ nhóm.
+
+## English
+
+- **Plugin skills** - The bot's slash menu discovers reviewed skills from directly assigned and inherited plugins, and explicit calls target the reviewed component without granting permissions.
+- **Collision safety** - Keep ordinary skills and built-in commands intact; avoid ambiguous plugin skill names.
+- **Component updates** - Use the official npm registry for GSAP and stable source tags for Blender and repositories without GitHub Releases; compare Three.js revision tags correctly.
+- **Group plugins** - Manage individual bot overrides directly in group settings, with inherit, enable and disable choices.
+
 Limix Bot 0.3.210
 
 ## Tiếng Việt

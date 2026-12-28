@@ -4,13 +4,22 @@ import type { SlashSkill } from "./composer-commands";
 
 interface SkillsResponse {
   skills?: Array<{ name?: unknown; description?: unknown; enabled?: unknown }>;
+  pluginSkills?: Array<{ name?: unknown; description?: unknown }>;
 }
 
 export function enabledSlashSkills(body: SkillsResponse | null | undefined): SlashSkill[] {
-  return (body?.skills ?? []).flatMap((skill) =>
+  const ordinary = body?.skills ?? [];
+  const occupied = new Set(ordinary.map(skill => skill.name));
+  const listed = ordinary.flatMap(skill =>
     skill.enabled === true && typeof skill.name === "string"
       ? [{ name: skill.name, description: typeof skill.description === "string" ? skill.description : "" }]
       : []);
+  for (const skill of body?.pluginSkills ?? []) {
+    if (typeof skill.name !== "string" || occupied.has(skill.name)) continue;
+    occupied.add(skill.name);
+    listed.push({ name: skill.name, description: typeof skill.description === "string" ? skill.description : "" });
+  }
+  return listed;
 }
 
 export function useSlashSkills(botId: string | undefined, threadId: string, active: boolean): SlashSkill[] {

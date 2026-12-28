@@ -62,6 +62,26 @@ describe("parseSkillCommand", () => {
 });
 
 describe("words a person typed", () => {
+  it("routes a typed plugin skill to its exact reviewed component, never a relay or code", () => {
+    const bot = { id: "plugin-slash-test" } as BotRecord;
+    const plugin = [{ name: "craft-anything", pluginId: "limix.craft-anything", sha256: "a".repeat(64) }];
+    const text = "Use /craft-anything to build a scene";
+    const call = (input: string, lines: Line[] = [], ownStart = false, skills = plugin) =>
+      host.expandSkillCommand(bot, "thread", input, undefined, lines, ownStart, skills);
+    expect(call(text, [typedLine(text)])).toContain(JSON.stringify({ plugin_id: plugin[0]!.pluginId, sha256: plugin[0]!.sha256, kind: "skills", name: "craft-anything" }));
+    expect(call(text, [typedLine(text)])).toContain(text);
+    expect(call(text)).toBe(text);
+    expect(call(text, [typedLine(text, "other-thread")])).toBe(text);
+    expect(call(text, [typedLine(text)], false, [])).toBe(text);
+    expect(call("`/craft-anything`", [typedLine("`/craft-anything`")])).toBe("`/craft-anything`");
+    expect(call("/craft-anything", [], true)).toContain("plugin_read");
+    expect(host.expandSkillCommand(bot, "thread", text, undefined, [typedLine(text)], false, plugin, false)).toContain("plugin_read");
+    const own = { id: botWith("craft-anything") } as BotRecord;
+    const result = host.expandSkillCommand(own, "thread", text, undefined, [typedLine(text)], false, plugin);
+    expect(result).toContain("SKILL.md");
+    expect(result).not.toContain("The user explicitly ran assigned plugin skills");
+  });
+
   it("stages an explicitly called team skill shared after the conversation started", () => {
     const name = "late-" + randomUUID().slice(0, 8);
     const author = { id: "author-" + randomUUID().slice(0, 8), name: "Author", section: "Team" };
