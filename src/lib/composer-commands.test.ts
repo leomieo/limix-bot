@@ -114,6 +114,10 @@ describe("composer slash commands", () => {
       { name: "bare", description: "" },
     ]);
     expect(enabledSlashSkills(null)).toEqual([]);
+    expect(enabledSlashSkills({
+      skills: [{ name: "disabled", enabled: false }, { name: "built-in", enabled: true }],
+      pluginSkills: [{ name: "craft-anything", description: "Upstream skill" }, { name: "disabled" }, { name: "built-in" }, { name: "craft-anything" }],
+    })).toEqual([{ name: "built-in", description: "" }, { name: "craft-anything", description: "Upstream skill" }]);
   });
 });
 

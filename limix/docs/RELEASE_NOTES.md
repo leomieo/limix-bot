@@ -1,3 +1,15 @@
+Limix Bot 0.3.211
+
+## Tiếng Việt
+
+- **Skill trong Plugins** - Menu / của bot tự hiện Skill từ plugin đã duyệt và được gắn trực tiếp hoặc kế thừa từ nhóm. Chọn Skill gọi đúng thành phần đã duyệt; không tự cấp quyền hoặc yêu cầu cài MCP chỉ để đọc hướng dẫn.
+- **Tránh trùng lặp** - Skill riêng và lệnh tích hợp giữ ưu tiên; tên plugin bị trùng không tự chọn nhầm.
+
+## English
+
+- **Plugin skills** - The bot's slash menu discovers reviewed skills from directly assigned and inherited plugins, and explicit calls target the reviewed component without granting permissions.
+- **Collision safety** - Keep ordinary skills and built-in commands intact; avoid ambiguous plugin skill names.
+
 Limix Bot 0.3.210
 
 ## Tiếng Việt

@@ -356,6 +356,16 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
     remoteExecutionApproved(id: string, sha256: string) {
       return state.installed.some(p => p.id === id && p.sha256 === sha256 && p.manifest?.source && p.allowHostExecution === true);
     },
+    /** Only reviewed, currently assigned components. Missing runtime does not hide local instructions. */
+    slashSkills(bot: Bot, availableMcp: string[]) {
+      const candidates = contentActive(bot, availableMcp).flatMap(row => (row.manifest?.components.skills ?? []).map(skill => ({
+        name: skill.name, description: skill.description, pluginId: row.id, sha256: row.sha256,
+      })));
+      const counts = new Map<string, number>();
+      for (const skill of candidates) counts.set(skill.name, (counts.get(skill.name) ?? 0) + 1);
+      // Ambiguous names never select one package by accident.
+      return candidates.filter(skill => counts.get(skill.name) === 1);
+    },
     hasComponents(bot: Bot, availableMcp: string[]) {
       return contentActive(bot, availableMcp).some(p => p.manifest && pluginContentKinds.some(k => p.manifest!.components[k].length > 0));
     },

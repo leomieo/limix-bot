@@ -29,6 +29,7 @@ export interface BotSkillsRouteDeps {
   cfg: AppConfig;
   listBotSkills(bot: BotRecord, threadId?: string): SkillListing[];
   readBotSkillFile(bot: BotRecord, name: string): string | null;
+  pluginSlashSkills?(bot: BotRecord, threadId: string): Array<{ name: string; description: string; pluginId: string; sha256: string }>;
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseSha256" | "baseAppliedStageId">;
 }
 
@@ -104,12 +105,14 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       // The thread names a folder on disk: only one of this bot's own threads may pick it.
       const asked = url.searchParams.get("threadId");
       const threadId = asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId;
+      const pluginSkills = deps.pluginSlashSkills?.(bot, threadId) ?? [];
       if (skillsLibraryEnabled(cfg)) {
         const { skills, library } = listBotSkillsWithOrigin(m[1]!, store.bot(m[1])!.assignedSkills);
         const names = new Set(skills.map((skill) => skill.name));
         return json(res, 200, {
           skills: [...skills, ...listBotSkills(bot, threadId).filter((skill) => !names.has(skill.name)),
             ...limixBundledListings(bot.id, !!bot.defaultBot).filter((skill) => !names.has(skill.name) && !listBotSkills(bot, threadId).some((other) => other.name === skill.name))],
+          pluginSkills,
           library,
           assignedSkills: store.bot(m[1])!.assignedSkills,
           staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
@@ -117,6 +120,7 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       }
       return json(res, 200, {
         skills: [...listBotSkills(bot, threadId), ...limixBundledListings(bot.id, !!bot.defaultBot)],
+        pluginSkills,
         staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
       });
     }
