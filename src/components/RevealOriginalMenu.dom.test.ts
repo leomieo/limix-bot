@@ -73,3 +73,55 @@ it("offers the original on a file the reply links inline instead of showing it i
   expect(revealInFolder).toHaveBeenCalledWith(ORIGINAL);
   act(() => root.unmount());
 });
+
+
+const fileMenu = () => document.querySelector<HTMLElement>('[aria-label="File actions"]');
+const buttonFor = (label: string) => [...fileMenu()!.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === label)!;
+const fileLink = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Run demo"))!;
+const DEMO_LINK = "[Run demo](file:///F:/Demo%20Project/demo.exe)";
+
+it("right-clicks a plain Windows executable link without ever launching it; copies the exact path", async () => {
+  const revealInFolder = vi.fn(async () => "shown");
+  const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  (window as { ogb?: unknown }).ogb = { platform: "win32", revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: DEMO_LINK, message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    await openMenu(fileLink());
+    expect(fileMenu()).not.toBeNull();
+    expect(revealInFolder).not.toHaveBeenCalled();
+    expect(buttonFor("Show in folder")).toBeDefined();
+    expect(buttonFor("Save a copy")).toBeDefined();
+    expect(fileMenu()!.textContent).not.toContain("Open file");
+    await act(async () => buttonFor("Copy path").click());
+    expect(clipboard).toHaveBeenCalledWith("F:/Demo Project/demo.exe");
+    expect(fileMenu()).toBeNull();
+    await openMenu(fileLink());
+    await act(async () => buttonFor("Show in folder").click());
+    expect(revealInFolder).toHaveBeenCalledWith("F:/Demo Project/demo.exe");
+  } finally { act(() => root.unmount()); clipboard.mockRestore(); }
+});
+
+it("uses the original authorized file-save route from the context menu and does not reveal a remote path", async () => {
+  const revealInFolder = vi.fn(async () => "shown");
+  const fetch = vi.fn(async () => Response.json({ error: "forbidden" }, { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  (window as { ogb?: unknown }).ogb = { platform: "win32", remoteClient: { active: true }, revealInFolder };
+  const root = await mount(createElement(ChatMarkdown, { text: DEMO_LINK, message: { threadId: "t1", messageId: "m1" } }));
+  try {
+    await openMenu(fileLink());
+    expect(fileMenu()!.textContent).not.toContain("Show in folder");
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => buttonFor("Save a copy").click());
+    expect(fetch).toHaveBeenCalledWith("/api/threads/t1/messages/m1/file", expect.objectContaining({ method: "POST", body: JSON.stringify({ path: "F:/Demo Project/demo.exe", listFolder: true }) }));
+    expect(revealInFolder).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); vi.unstubAllGlobals(); }
+});
+
+it("keeps missing-message legacy references inert", async () => {
+  const root = await mount(createElement(ChatMarkdown, { text: DEMO_LINK }));
+  try {
+    const label = [...document.querySelectorAll("span")].find(x => x.textContent === "Run demo")!;
+    await openMenu(label);
+    expect(fileMenu()).toBeNull();
+  } finally { act(() => root.unmount()); }
+});

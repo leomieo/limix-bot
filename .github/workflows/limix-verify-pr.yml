@@ -88,6 +88,7 @@ jobs:
           server/drivers/openai-chat-tools.test.ts server/runtime/runtime.test.ts
           server/same-request.test.ts server/drivers/codex-instructions.test.ts
           src/components/PluginLibrary.grid.dom.test.ts
+          src/components/RevealOriginalMenu.dom.test.ts src/components/ChatMarkdown.test.ts
       - name: Verify phone suggestion acceptance and composition safety
         run: >-
           pnpm exec vitest run
