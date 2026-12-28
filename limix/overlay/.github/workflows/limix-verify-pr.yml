@@ -104,6 +104,8 @@ jobs:
         run: >-
           pnpm exec vitest run
           server/group-goal-run-one-on-one.e2e.test.ts server/group-goal-run.e2e.test.ts
+      - name: Check client types
+        run: pnpm exec tsc -b --force --pretty false
       - name: Check server types
         run: pnpm exec tsc -p tsconfig.server.json --pretty false
       - name: Verify managed Cloud backup, rollback, and progress
