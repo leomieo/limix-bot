@@ -3369,6 +3369,31 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await expect(recorder.until((event) => event.type === "turn.completed")).resolves.toMatchObject({ ok: true });
   }, 20_000);
 
+  it.skipIf(process.platform !== "win32")("steers once on a possible rg no-match failure without changing actual tool status", async () => {
+    const dump = join(scratch, "search-recovery.json");
+    const gate = join(scratch, "search-recovery-finish");
+    process.env.FAKE_CODEX_DUMP = dump;
+    vi.stubEnv("FAKE_CODEX_COMMAND_GATE", gate);
+    const command = "pwsh -Command 'Get-Content fixture.txt; rg -n missing fixture.txt | Select-Object -First 4; if ($LASTEXITCODE -gt 1) { throw $LASTEXITCODE }'";
+    process.env.FAKE_CODEX_REVIEW_EVENTS = JSON.stringify([1,2].map(i => ({
+      method: "item/completed", params: { threadId: "codex-thread-1", turnId: "turn-1",
+        item: { id: "search-" + i, type: "commandExecution", command, status: "failed", exitCode: 1, aggregatedOutput: "read completed" },
+      },
+    })));
+    await create({ mode: "happy" });
+    await instance.adapter.sendTurn({ threadId: "t-search-recovery", text: "Search an isolated fixture", approvalMode: "ask" });
+    await expect.poll(() => {
+      try { return JSON.parse(readFileSync(dump, "utf8")).calls.filter((c: any) => c.method === "turn/steer").length; }
+      catch { return 0; }
+    }, { timeout: 5000 }).toBe(1);
+    const snapshot = JSON.parse(readFileSync(dump, "utf8"));
+    expect(snapshot.calls.filter((c: any) => c.method === "turn/steer")[0].params.input[0].text).toContain("Possible search exit-status mismatch");
+    expect(recorder.events.filter(event => event.type === "item.completed" && event.itemType === "tool" && event.ok === false)).toHaveLength(2);
+    expect(recorder.events.some(event => event.type === "request.opened")).toBe(false);
+    writeFileSync(gate, "complete");
+    await expect(recorder.until(event => event.type === "turn.completed")).resolves.toMatchObject({ ok: true });
+  }, 20_000);
+
   it("steers the running turn through turn/steer without killing the child", async () => {
     const dump = join(scratch, "codex-steer.json");
     process.env.FAKE_CODEX_DUMP = dump;

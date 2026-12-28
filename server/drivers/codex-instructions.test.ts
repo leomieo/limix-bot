@@ -13,7 +13,7 @@ describe("Codex effective developer instructions", () => {
     const native = { developer_instructions: "Native rules." };
     const windows = codexDeveloperInstructions(native, "Bot rules.", "win32");
     expect(windows).toBe(`Bot rules.\n\n${WINDOWS_COMMAND_RECOVERY}\n\nNative rules.`);
-    for (const text of ["Select-String may return no results", "capture count", "IndexOf", "string length before Substring", "at most one materially different retry", "Do not replay", "Do not retry in foreground", "specifically authorizes"]) {
+    for (const text of ["Select-String may return no results", "rg exit 0 means matches; 1 means no matches", "if ($rc -notin 0,1) { exit $rc }", "Do not suppress stderr", "capture count", "IndexOf", "string length before Substring", "at most one materially different retry", "Do not replay", "Do not retry in foreground", "specifically authorizes"]) {
       expect(windows).toContain(text);
     }
     expect(codexDeveloperInstructions(native, "Bot rules.", "linux")).toBe("Bot rules.\n\nNative rules.");
