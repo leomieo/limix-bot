@@ -570,7 +570,7 @@ function guide() {
       ],
       [
         'Do I need an account?',
-        'You can draft prompts without signing in. Registration is for the desktop app.',
+        'You can draft prompts without signing in. Registration creates a separate Limix Studio account.',
       ],
     ],
     [
@@ -590,7 +590,10 @@ function guide() {
         'Mô hình có hỗ trợ mọi thông số không?',
         'Đây là thông số dự kiến. Hãy kiểm tra giới hạn của nhà cung cấp khi sử dụng.',
       ],
-      ['Tôi có cần đăng ký không?', 'Bạn có thể soạn câu lệnh ngay. Tài khoản dùng cho ứng dụng máy tính.'],
+      [
+        'Tôi có cần đăng ký không?',
+        'Bạn có thể soạn câu lệnh ngay. Bạn có thể đăng ký tài khoản riêng cho Limix Studio.',
+      ],
     ],
   );
   $('#faq').innerHTML = questions
@@ -818,11 +821,7 @@ const actions = {
   explore: () => go('gallery'),
   history: historyList,
   generate,
-  account: () =>
-    modal(
-      t('Limix Media account', 'Tài khoản Limix Media'),
-      `<a class="gradient" href="/dang-ky">${t('Sign up free', 'Đăng ký miễn phí')}</a><a href="https://tiktok.limixmedia.com/login">${t('Log in', 'Đăng nhập')}</a>`,
-    ),
+  account: () => window.openStudioAccount(),
   language: () =>
     modal(
       t('Language', 'Ngôn ngữ'),

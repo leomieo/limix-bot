@@ -24,6 +24,8 @@
     <script src="/features.js" defer></script>
     <script src="/studio.js" defer></script>
     <script src="/downloads.js" defer></script>
+    <link rel="stylesheet" href="/account.css" />
+    <script src="/account.js" defer></script>
   </head>
   <body>
     <div class="promo">
@@ -65,9 +67,9 @@
             </div>
           </div>
           <a class="join" href="/dang-ky"
-            ><span data-en="Sign up free" data-vi="Đăng ký miễn phí"></span
+            ><span data-en="Sign up free" data-vi="Đăng ký miễn phí" id="accountLabel"></span
             ><i data-icon="arrow-up-right"></i></a
-          ><a href="https://tiktok.limixmedia.com/login"
+          ><a href="/dang-ky#login"
             ><span data-en="Already have an account?" data-vi="Đã có tài khoản?"></span>
             <b data-en="Log in" data-vi="Đăng nhập"></b
           ></a>
@@ -82,14 +84,8 @@
           <section id="home">
             <div id="film" aria-hidden="true">
               <picture
-                ><source
-                  media="(max-width:767px)"
-                  srcset="/media/landing/videos/hero-4-m-poster.webp" />
-                <img
-                  class="media"
-                  alt=""
-                  fetchpriority="high"
-                  src="/media/landing/videos/hero-4-poster.webp"
+                ><source media="(max-width:767px)" srcset="/media/landing/videos/hero-4-m-poster.webp" />
+                <img class="media" alt="" fetchpriority="high" src="/media/landing/videos/hero-4-poster.webp"
               /></picture>
             </div>
             <div class="composition">

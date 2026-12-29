@@ -29,7 +29,7 @@ function loadLayer(index) {
   return video;
 }
 function canAnimate() {
-  return visible && !document.hidden && !reducedMotion.matches;
+  return !document.querySelector('#studioAccount[open]') && visible && !document.hidden && !reducedMotion.matches;
 }
 function playLayer(index) {
   if (!canAnimate()) return;
