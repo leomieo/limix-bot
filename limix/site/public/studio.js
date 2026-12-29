@@ -600,18 +600,72 @@ function guide() {
     .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
     .join('');
 }
-function showcase(active) {
-  $('#styles').innerHTML = ['Cinema', 'Anime', 'Nature', 'Product']
-    .map(
-      (style, i) =>
-        `<button data-style="${i}" class="${active === i ? 'active' : ''}">${localLabel(style)}</button>`,
-    )
-    .join('');
-  const id = [12, 2, 13, 15][active];
+let showcaseIndex = 0;
+function showcase(active = showcaseIndex) {
+  const showcaseTabs = [
+    {
+      file: 'cine-03',
+      fallback: 12,
+      label: t('Photoreal Motion', 'Chuyển động chân thực'),
+      title: t('Lifelike motion', 'Chuyển động như thật'),
+      subtitle: t('Natural light and subtle gestures', 'Ánh sáng tự nhiên, cử chỉ tinh tế'),
+      body: t(
+        'Describe how the performer lowers his gaze and rests a hand on his chest. Add the warm glow of the lights behind him and a slow camera move to draw attention to his expression.',
+        'Mô tả cách người nghệ sĩ cúi đầu và đặt tay lên ngực. Thêm ánh đèn vàng ấm phía sau và cho máy quay từ từ tiến lại gần để làm nổi bật nét mặt của anh.',
+      ),
+    },
+    {
+      file: 'aigc-01',
+      fallback: 2,
+      label: t('Any Style', 'Mọi phong cách'),
+      title: t('Explore visual styles', 'Đa dạng phong cách hình ảnh'),
+      subtitle: t('From anime to photorealism and 3D', 'Từ hoạt hình Nhật Bản đến hình ảnh chân thực và 3D'),
+      body: t(
+        'Imagine an elephant joining a family dinner. Try the same scene as a film, a clay animation or pixel art. Add a reference photo to guide the colors and textures throughout the shot.',
+        'Hãy tưởng tượng một chú voi xuất hiện giữa bữa tối gia đình. Thử kể lại cảnh này bằng chất phim điện ảnh, hoạt hình đất sét hay đồ họa pixel. Dùng ảnh tham chiếu để giữ màu sắc và chất liệu nhất quán suốt cảnh quay.',
+      ),
+    },
+    {
+      file: 'aigc-02',
+      fallback: 13,
+      label: t('Every Use Case', 'Mọi nhu cầu'),
+      title: t('A scene for every purpose', 'Video cho từng mục đích'),
+      subtitle: t(
+        'Ads, social posts, films and product demos',
+        'Quảng cáo, mạng xã hội, phim và giới thiệu sản phẩm',
+      ),
+      body: t(
+        'For a product ad, focus on a detail that sets it apart. For a looping social clip, match the final movement to the opening frame so the action repeats smoothly.',
+        'Với video quảng cáo, hãy chọn góc quay cận cảnh để làm nổi bật một chi tiết của sản phẩm. Với video ngắn trên mạng xã hội, hãy nối chuyển động cuối với khung hình đầu để tạo vòng lặp mượt mà.',
+      ),
+    },
+    {
+      file: 'aigc-03',
+      fallback: 15,
+      label: t('Every Top Model', 'Các mô hình hàng đầu'),
+      title: t('One prompt, many models', 'Một câu lệnh, nhiều mô hình'),
+      subtitle: 'Seedance, Kling, Wan, Grok, Gemini, Meta',
+      body: t(
+        'Keep the subject, light and camera movement the same. Copy your prompt into different video tools to compare how each model interprets the scene.',
+        'Giữ nguyên mô tả chủ thể, ánh sáng và chuyển động máy quay. Sao chép câu lệnh vào các công cụ tạo video để so sánh cách từng mô hình thể hiện cùng một cảnh.',
+      ),
+    },
+  ];
+  showcaseIndex = active;
+  const tab = showcaseTabs[active];
+  const controls = $('#styles');
+  showcaseTabs.forEach(({ label }, i) => {
+    const button = controls.children[i] || controls.appendChild(document.createElement('button'));
+    button.dataset.style = i;
+    button.textContent = label;
+    button.classList.toggle('active', active === i);
+    button.setAttribute('aria-pressed', active === i);
+    button.setAttribute('aria-controls', 'showcase');
+  });
   swapClips(
     $('#showcase'),
-    clip(id, 'landing/videos/' + extraClips[active], '', true) +
-      `<div><h3>${scenes[id][0]}</h3><p>${scenes[id][1]}</p><button data-scene="${id}" class="gradient">${t('Use this prompt', 'Dùng câu lệnh')} →</button></div>`,
+    clip(tab.fallback, 'landing/videos/' + tab.file) +
+      `<div><h3>${tab.title}</h3><div class="showcase-accent">${tab.subtitle}</div><p>${tab.body}</p><button data-action="create" class="gradient">${t('Start creating', 'Bắt đầu sáng tạo')}</button></div>`,
   );
 }
 function render() {
@@ -636,7 +690,7 @@ function render() {
   renderTrending();
   guide();
   featureSections();
-  showcase(0);
+  showcase();
 }
 
 function modal(title, markup) {
