@@ -2518,11 +2518,23 @@ article b {
   100% {
     border-color: #39cfc2;
   }
-  33% {
-    border-color: #76e4d7;
+  14% {
+    border-color: #45a9e8;
   }
-  66% {
+  28% {
+    border-color: #6bd889;
+  }
+  42% {
+    border-color: #f4d35e;
+  }
+  56% {
+    border-color: #f39a4a;
+  }
+  70% {
     border-color: #e25b73;
+  }
+  84% {
+    border-color: #e58acb;
   }
 }
 @media (prefers-reduced-motion: reduce) {
