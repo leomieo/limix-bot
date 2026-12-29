@@ -2547,22 +2547,54 @@ article b {
   }
   #samples {
     --row-offset: 65deg;
+    --flare-row: -0.65s;
   }
   :is(.card, #mosaic button):nth-child(5n + 2) {
     --rim-offset: 144deg;
+    --flare-delay: -2.4s;
   }
   :is(.card, #mosaic button):nth-child(5n + 3) {
     --rim-offset: 288deg;
+    --flare-delay: -4.8s;
   }
   :is(.card, #mosaic button):nth-child(5n + 4) {
     --rim-offset: 72deg;
+    --flare-delay: -1.2s;
   }
   :is(.card, #mosaic button):nth-child(5n) {
     --rim-offset: 216deg;
+    --flare-delay: -3.6s;
   }
   @media (prefers-reduced-motion: no-preference) {
     :is(.card, #mosaic, #showcase) .photo::after {
       animation: card-border-shift 8s linear infinite;
+    }
+  }
+}
+
+@keyframes rim-flare {
+  to {
+    offset-distance: 100%;
+  }
+}
+@supports (offset-path: inset(1px round 12px)) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.card, #mosaic, #showcase) .photo::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 3;
+      width: 64px;
+      height: 18px;
+      pointer-events: none;
+      offset-path: inset(1px round 12px);
+      background:
+        radial-gradient(ellipse 5px 4px at center, white 25%, transparent),
+        radial-gradient(ellipse 32px 1.5px at center, white 10%, transparent),
+        radial-gradient(ellipse 20px 8px at center, #ffffff9c, transparent);
+      animation: rim-flare 6s linear infinite;
+      animation-delay: calc(var(--flare-delay, 0s) + var(--flare-row, 0s));
     }
   }
 }
