@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>Đăng ký · Limix Bot</title>
+    <title>Đăng ký · Limix Media</title>
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/studio.css" />
   </head>
   <body class="register">
     <section>
-      <a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Bot</a>
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Media</a>
       <form id="f1" novalidate>
         <div>
           <h2>Tạo tài khoản</h2>
@@ -18,7 +18,7 @@
         <label
           >Tên đăng nhập<input name="username" autocomplete="username" required minlength="3" maxlength="32"
         /></label>
-        <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+        <label>Thư điện tử<input name="email" type="email" autocomplete="email" required /></label>
         <label
           >Số điện thoại <small>(không bắt buộc)</small
           ><input name="phone" type="tel" autocomplete="tel" inputmode="tel"
@@ -30,14 +30,14 @@
         <p class="msg" id="m1" role="status" aria-live="polite"></p>
         <button class="gradient" id="b1" type="submit">Đăng ký</button>
         <p class="fine">
-          Bằng việc đăng ký, bạn đồng ý dùng dịch vụ theo giấy phép và chính sách bảo mật của Limix Bot.
+          Bằng việc đăng ký, bạn đồng ý dùng dịch vụ theo giấy phép và chính sách bảo mật của Limix Media.
         </p>
       </form>
 
       <form id="f2" novalidate hidden>
         <div>
           <h2>Nhập mã xác thực</h2>
-          <p class="sub" id="sent">Chúng tôi đã gửi mã 6 số tới email của bạn.</p>
+          <p class="sub" id="sent">Chúng tôi đã gửi mã 6 số tới địa chỉ thư điện tử của bạn.</p>
         </div>
         <label
           >Mã xác thực<input
@@ -57,9 +57,9 @@
         <div class="tick" aria-hidden="true">✓</div>
         <h2>Tài khoản đã sẵn sàng</h2>
         <p class="lead" style="font-size: 16px">
-          Mở Limix Bot và đăng nhập bằng tên đăng nhập hoặc email vừa đăng ký.
+          Mở ứng dụng máy tính và đăng nhập bằng tên đăng nhập hoặc địa chỉ thư điện tử vừa đăng ký.
         </p>
-        <a class="gradient" href="/#tai-ve">Chọn bản tải Limix Bot</a>
+        <a class="gradient" href="/#tai-ve">Chọn bản tải cho máy tính</a>
       </div>
     </section>
     <script>
@@ -99,7 +99,7 @@
           password: f.elements.password.value,
         };
         if (data.username.length < 3) return say($('m1'), 'Tên đăng nhập cần ít nhất 3 ký tự.', 'err');
-        if (!/^\S+@\S+\.\S+$/.test(data.email)) return say($('m1'), 'Email chưa đúng.', 'err');
+        if (!/^\S+@\S+\.\S+$/.test(data.email)) return say($('m1'), 'Địa chỉ thư điện tử chưa đúng.', 'err');
         if (data.password.length < 8) return say($('m1'), 'Mật khẩu cần ít nhất 8 ký tự.', 'err');
         $('b1').disabled = true;
         say($('m1'), 'Đang tạo tài khoản...');
@@ -116,7 +116,7 @@
       $('f2').addEventListener('submit', function (e) {
         e.preventDefault();
         var code = e.target.elements.code.value.trim();
-        if (!/^\d{4,8}$/.test(code)) return say($('m2'), 'Nhập mã gồm các chữ số trong email.', 'err');
+        if (!/^\d{4,8}$/.test(code)) return say($('m2'), 'Nhập mã gồm các chữ số trong thư.', 'err');
         $('b2').disabled = true;
         say($('m2'), 'Đang xác thực...');
         post('verify-otp', { email: email, code: code }).then(function (r) {

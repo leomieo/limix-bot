@@ -21,7 +21,7 @@ function write(key, data) {
 }
 let lang = read('language', 'en') === 'vi' ? 'vi' : 'en';
 const t = (en, vi) => (lang === 'vi' ? vi : en);
-const scenes = [
+const englishScenes = [
   [
     'Forest dragon',
     'A tiny red dragon opens its wings on a mossy stump. Push in through sunlit leaves as dew falls and birds call.',
@@ -81,6 +81,143 @@ const scenes = [
     'Orbit an amber perfume bottle in a sunlit grove. A blossom falls and its reflection slides over the glass.',
   ],
 ];
+const vietnameseScenes = [
+  [
+    'Rồng con trong rừng',
+    'Một chú rồng đỏ tí hon xòe cánh trên gốc cây phủ rêu. Máy quay tiến qua vòm lá ngập nắng, giọt sương rơi giữa tiếng chim hót.',
+  ],
+  [
+    'Cú giao bóng lên vũ trụ',
+    'Bám theo quả bóng quần vợt từ sân đấu xuyên qua mây lên quỹ đạo. Tiếng reo hò bỗng tắt lịm.',
+  ],
+  [
+    'Bếp khuya',
+    'Hai đầu bếp hoạt hình đảo mì giữa khu chợ đêm nhộn nhịp. Máy quay theo ngọn lửa bùng lên trong tiếng dầu xèo xèo.',
+  ],
+  [
+    'Cún con giữa đồng hoa',
+    'Cún con lông vàng đuổi theo bướm giữa đồng hoa mùa hè. Máy quay lướt sát mặt cỏ trong nắng chiều.',
+  ],
+  [
+    'Quán ăn lúc bình minh',
+    'Quán ăn rực ánh đèn xanh thức giấc lúc bình minh. Lướt trên mặt đường ướt về phía những vị khách đầu tiên trong tiếng máy pha cà phê.',
+  ],
+  [
+    'Hiệu sách đêm mưa',
+    'Mưa chảy trên cửa kính hiệu sách. Máy quay lướt qua những ngọn đèn vàng tới người đọc đang chậm rãi lật sách.',
+  ],
+  [
+    'Quả chuối biết nói',
+    'Quả chuối đeo kính râm bước ra dưới ánh đèn sân khấu, gõ nhẹ vào micrô rồi hát một đoạn nhạc jazz.',
+  ],
+  [
+    'Lời chúc bên lò sưởi',
+    'Ông già Noel chỉnh kính bên lò sưởi tí tách rồi gửi lời chúc năm mới đến người xem.',
+  ],
+  ['Điệu nhảy dưới đèn màu', 'Theo chân vũ công qua luồng sáng tím hồng, xoay máy theo nhịp trầm dồn dập.'],
+  [
+    'Chuyện tình phim xưa',
+    'Đôi tình nhân trên màn bạc trao nhau ánh nhìn. Giữ nguyên khung hình khi tiếng đàn dương cầm lắng xuống.',
+  ],
+  [
+    'Mèo nhảy theo nhạc',
+    'Chú mèo mặc áo đỏ nhảy trên con đường ướt. Máy quay phóng nhanh vào từng bước chân theo nhịp nhạc.',
+  ],
+  [
+    'Lâu đài trên mây',
+    'Lướt qua những đám mây hồng tới lâu đài lơ lửng giữa hoàng hôn. Khí cầu bay ngang những ngọn tháp vàng.',
+  ],
+  [
+    'Kiếm sĩ trong đêm',
+    'Một kiếm sĩ đơn độc quay lại giữa phố Tokyo dưới mưa. Ánh đèn phản chiếu trên lưỡi kiếm khi xe cộ vụt qua.',
+  ],
+  [
+    'Bình minh trên núi',
+    'Bay qua dãy núi khi nắng sớm tràn trên biển mây và thung lũng dần hiện ra bên dưới.',
+  ],
+  [
+    'Quỹ đạo',
+    'Phi hành gia vươn tay trong trạng thái không trọng lực. Máy quay lùi dần cho đến khi hình ảnh Trái Đất phủ đầy kính mũ.',
+  ],
+  [
+    'Hoa cam',
+    'Máy quay xoay quanh chai nước hoa màu hổ phách trong vườn ngập nắng. Một bông hoa rơi, bóng hoa lướt trên mặt kính.',
+  ],
+];
+let scenes = t(englishScenes, vietnameseScenes);
+const vietnameseLabels = {
+  'AI Video': 'Video AI',
+  'AI Image': 'Ảnh AI',
+  'Text to Video': 'Văn bản → video',
+  'Image to Video': 'Ảnh → video',
+  'Video Editor': 'Chỉnh sửa video',
+  'Video Extender': 'Kéo dài video',
+  'Text to Image': 'Văn bản → ảnh',
+  'Image to Image': 'Ảnh → ảnh',
+  'AI Animation': 'Hoạt hình AI',
+  'AI Video Editor': 'Chỉnh sửa video AI',
+  'AI Video Extender': 'Kéo dài video AI',
+  'AI Dance Generator': 'Tạo điệu nhảy AI',
+  'Animate Old Photos': 'Hồi sinh ảnh cũ',
+  'AI Cat Dance': 'Mèo nhảy múa',
+  'Cartoon Video': 'Phim hoạt hình',
+  'AI Dance Video': 'Video vũ đạo AI',
+  'Product Video': 'Video sản phẩm',
+  'Cinematic Video': 'Video điện ảnh',
+  'Nature Video': 'Video thiên nhiên',
+  'Elf on Camera': 'Yêu tinh Giáng sinh',
+  'Santa on Camera': 'Ông già Noel',
+  'Christmas Card': 'Thiệp Giáng sinh',
+  'Cinematic Trailer': 'Đoạn phim giới thiệu',
+  'Product Showcase': 'Giới thiệu sản phẩm',
+  'Talking Avatar': 'Nhân vật trò chuyện',
+  'Anime Scene': 'Cảnh hoạt hình Nhật',
+  'Nature B-roll': 'Cảnh thiên nhiên',
+  'Neon City': 'Phố đêm rực sáng',
+  'Food Close-up': 'Cận cảnh món ăn',
+  'Fantasy Landscape': 'Phong cảnh kỳ ảo',
+  Cinema: 'Điện ảnh',
+  Anime: 'Hoạt hình Nhật',
+  Nature: 'Thiên nhiên',
+  Product: 'Sản phẩm',
+  Tool: 'Công cụ',
+  Model: 'Mô hình',
+  Effect: 'Hiệu ứng',
+  '5s': '5 giây',
+  '10s': '10 giây',
+  '15s': '15 giây',
+  Close: 'Đóng',
+  Menu: 'Trình đơn',
+  Language: 'Ngôn ngữ',
+  Guide: 'Hướng dẫn',
+  Sidebar: 'Thanh bên',
+  'Add reference image': 'Thêm ảnh tham chiếu',
+  'Remove image': 'Xóa ảnh',
+  Prompt: 'Nội dung câu lệnh',
+  Previous: 'Trước',
+  Next: 'Tiếp',
+  Delete: 'Xóa',
+  Minimize: 'Thu gọn',
+  Expand: 'Mở rộng',
+};
+const localLabel = (value) =>
+  lang === 'vi' && Object.hasOwn(vietnameseLabels, value) ? vietnameseLabels[value] : value;
+function translateSample(text) {
+  const id = englishScenes.findIndex((item, i) => item[1] === text || vietnameseScenes[i][1] === text);
+  return id < 0 ? text : scenes[id][1];
+}
+function localizedDraft(raw) {
+  const [header, ...paragraphs] = raw.split('\n\n');
+  const parts = header.split(' · ');
+  if (parts.length < 4) return raw;
+  let body = paragraphs.join('\n\n');
+  const prefix = /^(Use the attached reference image\. |Dùng ảnh tham chiếu đính kèm\. )/;
+  const intro = prefix.test(body)
+    ? t('Use the attached reference image. ', 'Dùng ảnh tham chiếu đính kèm. ')
+    : '';
+  return parts.map(localLabel).join(' · ') + '\n\n' + intro + translateSample(body.replace(prefix, ''));
+}
+
 const models = [
   'Muse',
   'Seedance 2.6',
@@ -91,6 +228,9 @@ const models = [
   'HappyWan',
   'Wan 3.0',
   'Gemini Omni',
+  'Kling 4.0',
+  'Seedance 2.5',
+  'Seedance 2.0',
 ];
 const imageModels = ['GPT Image 2', 'Seedream', 'Nano Banana'];
 const settings = {
@@ -152,7 +292,7 @@ const navGroups = [
     'Video Effects',
     'Hiệu ứng video',
     [
-      ['Neon Dance', 'scene', 8],
+      ['Elf on Camera', 'scene', 8],
       ['AI Animation', 'scene', 0],
       ['Santa on Camera', 'scene', 7],
       ['Christmas Card', 'scene', 11],
@@ -195,7 +335,7 @@ function clock() {
   );
   $('.year').textContent = year;
   $('time').innerHTML = [
-    ...(festive ? [Math.floor(left / 86400) + 'd'] : []),
+    ...(festive ? [Math.floor(left / 86400) + t('d', ' ngày')] : []),
     Math.floor(left / 3600) % 24,
     Math.floor(left / 60) % 60,
     left % 60,
@@ -207,7 +347,7 @@ function navigation() {
   const nav = (key, symbol, en, vi) =>
     `<button data-action="${key}" class="${key === 'home' ? 'active' : ''}" title="${t(en, vi)}">${icon(symbol)}<span>${t(en, vi)}</span></button>`;
   const home = nav('home', 'house', 'Home', 'Trang chủ'),
-    create = nav('create', 'sparkles', 'Generate', 'Tạo prompt'),
+    create = nav('create', 'sparkles', 'Generate', 'Tạo lệnh'),
     history = nav('history', 'history', 'History', 'Lịch sử');
   $('#bottom').innerHTML =
     home +
@@ -226,8 +366,10 @@ function navigation() {
             .map(([label, action, id], j) => {
               const hot = (i === 0 && j > 1) || (i === 3 && j < 3);
               const thumb =
-                i === 0 ? `<strong class="symbol">${['▥', '∞', '𝕏', '▥'][j]}</strong>` : picture(id);
-              return `<button data-${action}="${action === 'mode' ? label : id}">${thumb}${label}<em class="${hot ? 'hot' : ''}">${hot ? icon('flame') + ' HOT' : 'NEW'}</em></button>`;
+                i === 0
+                  ? `<strong class="symbol">${['▥', '∞', '𝕏', '▥'][j]}</strong>`
+                  : thumbnail(id, navImages[i][j]);
+              return `<button data-${action}="${action === 'mode' ? label : id}">${thumb}${localLabel(label)}<em class="${hot ? 'hot' : ''}">${hot ? icon('flame') + t(' HOT', ' NỔI BẬT') : t('NEW', 'MỚI')}</em></button>`;
             })
             .join('')}</div>`,
       )
@@ -238,13 +380,15 @@ function renderOptions() {
     $('[data-choose=' + key + ']').innerHTML =
       (key === 'model' ? '<img alt="" src="/favicon.svg">' : '') +
       '<span>' +
-      settings[key] +
+      localLabel(settings[key]) +
       '</span>' +
       icon('chevron-down');
   }
   $('[data-choose=options]').innerHTML =
-    [isVideo() ? settings.duration : '', settings.quality, settings.ratio].filter(Boolean).join(' · ') +
-    icon('sliders-horizontal');
+    [isVideo() ? settings.duration : '', settings.quality, settings.ratio]
+      .filter(Boolean)
+      .map(localLabel)
+      .join(' · ') + icon('sliders-horizontal');
 }
 function renderTrending() {
   const categories = [
@@ -259,37 +403,72 @@ function renderTrending() {
         `<button class="${key === filter ? 'active' : ''}" data-filter="${key}">${t(key, vi)}</button>`,
     )
     .join('');
-  $('#trends').innerHTML = trends
-    .map(([name, category, id], i) =>
-      filter === 'All' || category === filter
-        ? `<button class="card" data-preset="${i}">${picture(id).replace('</i>', `<small>${category.slice(0, -1)}</small></i>`)}${name}</button>`
-        : '',
-    )
+  $('#trends').innerHTML = [0, 1, 2, 3, 5, 4, 6, 7, 8, 9, 10, 11]
+    .map((i) => {
+      const [name, category, id] = trends[i];
+      return filter === 'All' || category === filter
+        ? `<button class="card" data-preset="${i}">${thumbnail(id, 'home/trending/' + trendingImages[i], `<small>${localLabel(category.slice(0, -1))}</small>`)}${localLabel(name)}</button>`
+        : '';
+    })
     .join('');
   $('#trends').scrollLeft = 0;
 }
 function gallery() {
   $('#ideas').innerHTML = [1, 4, 5, 6, 7, 8, 9, 12]
-    .map((id) => `<button data-scene="${id}">${picture(id)}${scenes[id][0]}</button>`)
+    .map((id, i) => `<button data-scene="${id}">${thumbnail(id, promptImages[i])}${scenes[id][0]}</button>`)
     .join('');
-  $('#recent').innerHTML = [1, 2, 5, 6, 3, 7, 8]
-    .map(
-      (id, i) =>
-        `<button class="card" data-model="${id}">${picture([2, 5, 12, 11, 8, 9, 13][i])}${models[id]}</button>`,
-    )
-    .join('');
-  $('#samples').innerHTML = [12, 15, 7, 2, 13, 4, 6, 11]
-    .map(
-      (id, i) =>
-        `<button class="card" data-scene="${id}">${picture(id)}${['Cinematic Trailer', 'Product Showcase', 'Talking Avatar', 'Anime Scene', 'Nature B-roll', 'Neon City', 'Food Close-up', 'Fantasy Landscape'][i]}</button>`,
-    )
-    .join('');
-  $('#mosaic').innerHTML = [14, 4, 15, 12, 10, 3, 7, 8, 0, 11, 13, 1, 5, 9, 2, 6]
-    .map(
-      (id) =>
-        `<button data-scene="${id}">${picture(id)}<span>${scenes[id][0]}<br>${t('Use this prompt', 'Dùng prompt này')} ↗</span></button>`,
-    )
-    .join('');
+  swapClips(
+    $('#recent'),
+    [1, 2, 5, 6, 3, 7, 8]
+      .map(
+        (id, i) =>
+          `<button class="card" data-model="${id}">${clip([2, 5, 12, 11, 8, 9, 13][i], 'models/' + modelVideos[i])}${models[id]}</button>`,
+      )
+      .join(''),
+  );
+  const names = [
+    'Cinematic Trailer',
+    'Product Showcase',
+    'Talking Avatar',
+    'Anime Scene',
+    'Nature B-roll',
+    'Neon City',
+    'Food Close-up',
+    'Fantasy Landscape',
+  ];
+  swapClips(
+    $('#samples'),
+    [12, 15, 7, 2, 13, 4, 6, 11]
+      .map(
+        (id, i) =>
+          `<button class="card" data-scene="${id}">${clip(id, 'landing/videos/' + sampleVideos[i], `<span><b>${icon('sparkles')}${t('Use template', 'Dùng mẫu')}</b></span>`)}${localLabel(names[i])}</button>`,
+      )
+      .join(''),
+  );
+  const aspects = [
+    '9/16',
+    '16/9',
+    '1/1',
+    '16/9',
+    '9/16',
+    '21/9',
+    '9/16',
+    '1/1',
+    '16/9',
+    '16/9',
+    '9/16',
+    '1/1',
+  ];
+  swapClips(
+    $('#mosaic'),
+    [12, 13, 3, 14, 2, 4, 8, 15, 11, 0, 7, 5]
+      .map(
+        (id, i) =>
+          `<button style="--aspect:${aspects[i]}" data-scene="${id}">${clip(id, 'landing/videos/' + mosaicVideos[i])}<span>${scenes[id][1]}<b>${icon('sparkles')}${t('Use this prompt', 'Dùng câu lệnh')} ↗</b></span></button>`,
+      )
+      .join(''),
+  );
+  swapClips($('#outro'), clip(5, 'landing/videos/aigc-02', '', true));
   $('#tools').innerHTML = [
     'Text to Video',
     'Image to Video',
@@ -304,7 +483,7 @@ function gallery() {
   ]
     .map(
       (name, i) =>
-        `<button ${i < 4 ? 'data-mode="' + name + '"' : 'data-scene="' + [9, 8, 15, 6, 12, 13][i - 4] + '"'}>${name} ›</button>`,
+        `<button ${i < 4 ? 'data-mode="' + name + '"' : 'data-scene="' + [9, 8, 15, 6, 12, 13][i - 4] + '"'}>${localLabel(name)} ›</button>`,
     )
     .join('');
 }
@@ -329,7 +508,7 @@ function guide() {
       ['Chọn cảnh', 'Chọn một mẫu hoặc mô tả chủ thể và bối cảnh.'],
       ['Chỉ đạo cảnh quay', 'Nêu chuyển động và âm thanh. Thêm ảnh tham chiếu để xem trước trên máy.'],
       ['Chọn định dạng', 'Đặt mô hình, tỉ lệ, thời lượng và độ phân giải mong muốn.'],
-      ['Dùng prompt', 'Tạo prompt rồi sao chép sang công cụ AI của bạn. Đính kèm lại ảnh gốc nếu cần.'],
+      ['Dùng câu lệnh', 'Tạo lệnh rồi sao chép sang công cụ AI của bạn. Đính kèm lại ảnh gốc nếu cần.'],
     ],
   );
   $('#steps').innerHTML = steps
@@ -366,7 +545,10 @@ function guide() {
     ],
   );
   $('#articles').innerHTML = articles
-    .map(([name, text], i) => `<article>${picture([4, 10, 5][i])}<h4>${name}</h4><p>${text}</p></article>`)
+    .map(
+      ([name, text], i) =>
+        `<article>${thumbnail([4, 10, 5][i], ['blog/front-row-ai-video', 'blog/gemini-omni-pricing', 'blog/how-to-use-grok-imagine'][i], '', 'jpg')}<h4>${name}</h4><p>${text}</p></article>`,
+    )
     .join('');
   const questions = t(
     [
@@ -388,27 +570,27 @@ function guide() {
       ],
       [
         'Do I need an account?',
-        'You can draft prompts without signing in. Registration is for the Limix Bot desktop app.',
+        'You can draft prompts without signing in. Registration is for the desktop app.',
       ],
     ],
     [
       [
-        'Nút Tạo prompt cho kết quả gì?',
+        'Nút Tạo lệnh cho kết quả gì?',
         'Bạn nhận được văn bản kèm thông số để dán vào dịch vụ AI tạo video hoặc ảnh. Trang này không trừ tín dụng.',
       ],
       [
         'Bản nháp lưu ở đâu?',
-        'Trình duyệt lưu tối đa 30 prompt. Bạn có thể xóa từng mục trong Lịch sử hoặc xóa dữ liệu trang để xóa tất cả.',
+        'Trình duyệt lưu tối đa 30 câu lệnh. Bạn có thể xóa từng mục trong Lịch sử hoặc xóa dữ liệu trang để xóa tất cả.',
       ],
       [
         'Ảnh tham chiếu có được tải lên không?',
-        'Ảnh chỉ hiển thị trong thẻ này. Hãy đính kèm lại ảnh khi dùng prompt ở dịch vụ tạo ảnh hoặc video.',
+        'Ảnh chỉ hiển thị trong thẻ này. Hãy đính kèm lại ảnh khi dùng câu lệnh ở dịch vụ tạo ảnh hoặc video.',
       ],
       [
         'Mô hình có hỗ trợ mọi thông số không?',
         'Đây là thông số dự kiến. Hãy kiểm tra giới hạn của nhà cung cấp khi sử dụng.',
       ],
-      ['Tôi có cần đăng ký không?', 'Bạn có thể soạn prompt ngay. Tài khoản dùng cho ứng dụng Limix Bot.'],
+      ['Tôi có cần đăng ký không?', 'Bạn có thể soạn câu lệnh ngay. Tài khoản dùng cho ứng dụng máy tính.'],
     ],
   );
   $('#faq').innerHTML = questions
@@ -417,23 +599,40 @@ function guide() {
 }
 function showcase(active) {
   $('#styles').innerHTML = ['Cinema', 'Anime', 'Nature', 'Product']
-    .map((style, i) => `<button data-style="${i}" class="${active === i ? 'active' : ''}">${style}</button>`)
+    .map(
+      (style, i) =>
+        `<button data-style="${i}" class="${active === i ? 'active' : ''}">${localLabel(style)}</button>`,
+    )
     .join('');
   const id = [12, 2, 13, 15][active];
-  $('#showcase').innerHTML =
-    picture(id) +
-    `<div><h3>${scenes[id][0]}</h3><p>${scenes[id][1]}</p><button data-scene="${id}" class="gradient">${t('Use this prompt', 'Dùng prompt')} →</button></div>`;
+  swapClips(
+    $('#showcase'),
+    clip(id, 'landing/videos/' + extraClips[active], '', true) +
+      `<div><h3>${scenes[id][0]}</h3><p>${scenes[id][1]}</p><button data-scene="${id}" class="gradient">${t('Use this prompt', 'Dùng câu lệnh')} →</button></div>`,
+  );
 }
 function render() {
   document.documentElement.lang = lang;
+  document.title = t('Limix Media · AI Video Prompt Studio', 'Limix Media · Soạn lệnh tạo video AI');
+  $('meta[name=description]').content = t(
+    'Plan scenes with Limix Media and save your prompts in this browser.',
+    'Lên ý tưởng hình ảnh và video cùng Limix Media, lưu câu lệnh ngay trên trình duyệt.',
+  );
+  scenes = t(englishScenes, vietnameseScenes);
+  promptBox.value = translateSample(promptBox.value);
+  $$('[aria-label]').forEach((el) => {
+    el.dataset.label ??= el.getAttribute('aria-label');
+    el.setAttribute('aria-label', localLabel(el.dataset.label));
+  });
   $$('[data-en]').forEach((el) => (el.textContent = el.dataset[lang]));
-  promptBox.placeholder = t('Type your idea, then click Generate...', 'Nhập ý tưởng rồi chọn Tạo prompt...');
+  promptBox.placeholder = t('Type your idea, then click Generate...', 'Nhập ý tưởng rồi chọn Tạo lệnh...');
   clock();
   navigation();
   renderOptions();
   gallery();
   renderTrending();
   guide();
+  featureSections();
   showcase(0);
 }
 
@@ -493,7 +692,10 @@ function choose(key) {
         .map(
           (k) =>
             `<label>${labels[k]}<select data-key="${k}">${options()
-              [k].map((item) => `<option ${item === settings[k] ? 'selected' : ''}>${item}</option>`)
+              [k].map(
+                (item) =>
+                  `<option value="${item}" ${item === settings[k] ? 'selected' : ''}>${localLabel(item)}</option>`,
+              )
               .join('')}</select></label>`,
         )
         .join('') + `<button class="gradient" data-action="close">${t('Done', 'Xong')}</button>`,
@@ -504,10 +706,11 @@ function choose(key) {
       options()
         [key].map(
           (item) =>
-            `<button data-pick="${key}" class="${settings[key] === item ? 'selected' : ''}">${item}</button>`,
+            `<button data-pick="${key}" data-value="${item}" class="${settings[key] === item ? 'selected' : ''}">${localLabel(item)}</button>`,
         )
         .join(''),
     );
+  positionMenu(key);
 }
 function clearImage() {
   if (reference) URL.revokeObjectURL(reference);
@@ -563,10 +766,10 @@ function generate() {
   const output = brief + '\n\n' + prefix + text;
   const stored = write('history', [output, ...saved().filter((item) => item !== output)].slice(0, 30));
   modal(
-    t('Your prompt', 'Prompt của bạn'),
-    `<div class="result"></div><p>${t('Copy this brief into your AI tool to render.', 'Sao chép prompt sang công cụ AI để tạo sản phẩm.')} ${reference ? t('Attach the image again there.', 'Đính kèm lại ảnh ở đó.') : ''}</p><small>${stored ? t('Saved in this browser.', 'Đã lưu trên trình duyệt này.') : t('Storage unavailable. Copy before closing.', 'Không thể lưu. Hãy sao chép trước khi đóng.')}</small><button class="gradient" data-action="copy">${icon('copy')} ${t('Copy prompt', 'Sao chép prompt')}</button><button data-action="export">${t('Download TXT', 'Tải tệp TXT')}</button>`,
+    t('Your prompt', 'Câu lệnh của bạn'),
+    `<div class="result"></div><p>${t('Copy this brief into your AI tool to render.', 'Sao chép câu lệnh sang công cụ AI để tạo sản phẩm.')} ${reference ? t('Attach the image again there.', 'Đính kèm lại ảnh ở đó.') : ''}</p><small>${stored ? t('Saved in this browser.', 'Đã lưu trên trình duyệt này.') : t('Storage unavailable. Copy before closing.', 'Không thể lưu. Hãy sao chép trước khi đóng.')}</small><button class="gradient" data-action="copy">${icon('copy')} ${t('Copy prompt', 'Sao chép câu lệnh')}</button><button data-action="export">${t('Download TXT', 'Tải tệp TXT')}</button>`,
   );
-  $('.result').textContent = output;
+  $('.result').textContent = localizedDraft(output);
 }
 function historyList() {
   const rows = saved();
@@ -576,12 +779,12 @@ function historyList() {
       ? rows
           .map(
             (_, i) =>
-              `<div class="entry"><button data-restore="${i}"></button><button data-delete="${i}" aria-label="Delete">${icon('trash-2')}</button></div>`,
+              `<div class="entry"><button data-restore="${i}"></button><button data-delete="${i}" aria-label="${localLabel('Delete')}">${icon('trash-2')}</button></div>`,
           )
           .join('')
-      : `<p>${t('Your saved prompts will appear here on this device.', 'Prompt đã lưu trên thiết bị này sẽ xuất hiện tại đây.')}</p>`,
+      : `<p>${t('Your saved prompts will appear here on this device.', 'Câu lệnh đã lưu trên thiết bị này sẽ xuất hiện tại đây.')}</p>`,
   );
-  $$('[data-restore]').forEach((el, i) => (el.textContent = rows[i]));
+  $$('[data-restore]').forEach((el, i) => (el.textContent = localizedDraft(rows[i])));
 }
 function restore(i) {
   const row = saved()[i];
@@ -593,9 +796,9 @@ function restore(i) {
   const values = { model, mode, ratio: fields.pop(), quality: fields.pop(), duration: fields.pop() };
   for (const [key, value] of Object.entries(values))
     if (options()[key].includes(value)) setOption(key, value);
-  promptBox.value = text
-    .join('\n\n')
-    .replace(/^(Use the attached reference image\. |Dùng ảnh tham chiếu đính kèm\. )/, '');
+  promptBox.value = translateSample(
+    text.join('\n\n').replace(/^(Use the attached reference image\. |Dùng ảnh tham chiếu đính kèm\. )/, ''),
+  );
   edit();
 }
 function scene(id) {
@@ -617,17 +820,23 @@ const actions = {
   generate,
   account: () =>
     modal(
-      t('Limix Bot account', 'Tài khoản Limix Bot'),
+      t('Limix Media account', 'Tài khoản Limix Media'),
       `<a class="gradient" href="/dang-ky">${t('Sign up free', 'Đăng ký miễn phí')}</a><a href="https://tiktok.limixmedia.com/login">${t('Log in', 'Đăng nhập')}</a>`,
     ),
   language: () =>
     modal(
-      'Language · Ngôn ngữ',
-      `<button data-lang="en">English</button><button data-lang="vi">Tiếng Việt</button>`,
+      t('Language', 'Ngôn ngữ'),
+      `<button data-lang="en">${t('English', 'Tiếng Anh')}</button><button data-lang="vi">Tiếng Việt</button>`,
     ),
   dismiss: () => {
     $('.promo').hidden = true;
     write('dismissed', new Date().getFullYear());
+  },
+  fold: () => {
+    const mini = $('.bonus').classList.toggle('mini');
+    const btn = $('[data-action=fold]');
+    btn.dataset.label = mini ? 'Expand' : 'Minimize';
+    btn.setAttribute('aria-label', localLabel(btn.dataset.label));
   },
   hideGift: () => {
     $('.bonus').hidden = true;
@@ -645,7 +854,7 @@ const actions = {
   mcp: () =>
     modal(
       'MCP',
-      `<p>${t('Use Model Context Protocol tools in the Limix Bot desktop app. Review the permissions of each server before connecting it.', 'Dùng công cụ Model Context Protocol trong ứng dụng Limix Bot. Kiểm tra quyền của từng máy chủ trước khi kết nối.')}</p><button data-go="tai-ve" class="gradient">${t('Download Limix Bot', 'Tải Limix Bot')}</button><a href="https://github.com/leomieo/limix-bot">GitHub ↗</a>`,
+      `<p>${t('Use Model Context Protocol tools in the desktop app. Review the permissions of each server before connecting it.', 'Dùng công cụ MCP trong ứng dụng máy tính. Kiểm tra quyền của từng máy chủ trước khi kết nối.')}</p><button data-go="tai-ve" class="gradient">${t('Download desktop app', 'Tải ứng dụng')}</button><a href="https://github.com/leomieo/limix-bot">GitHub ↗</a>`,
     ),
   close: () => dialog.close(),
   upload: () => $('#file').click(),
@@ -711,7 +920,7 @@ document.addEventListener('click', (event) => {
   if (d.style) return showcase(+d.style);
   if (d.choose) return choose(d.choose);
   if (d.pick) {
-    setOption(d.pick, button.textContent);
+    setOption(d.pick, d.value);
     return dialog.close();
   }
   if (d.scene) return scene(+d.scene);
@@ -739,7 +948,11 @@ content.addEventListener('change', (e) => {
   if (e.target.dataset.key) setOption(e.target.dataset.key, e.target.value);
 });
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog && !dialog.matches(':hover')) dialog.close();
+  if (e.target === dialog) {
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      dialog.close();
+  }
 });
 $('.shade').onclick = () => drawer(false);
 window.addEventListener('keydown', (e) => {
@@ -791,3 +1004,109 @@ function followHash() {
 }
 window.addEventListener('hashchange', followHash);
 if (location.hash) document.fonts.ready.then(followHash);
+
+const flyout = $('#flyout');
+let hideTimer;
+function closeFlyout() {
+  clearTimeout(hideTimer);
+  flyout.hidden = true;
+  $$('.peek').forEach((button) => button.classList.remove('peek'));
+}
+function scheduleClose() {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(closeFlyout, 185);
+}
+function showFlyout(button) {
+  if (innerWidth < 768 || !matchMedia('(hover:hover)').matches) return;
+  closeFlyout();
+  button.classList.add('peek');
+  const index = Number(button.dataset.group);
+  const [, en, vi, items] = navGroups[index];
+  const section = (title, links) => `<h4>${title}</h4><div>${links.join('')}</div>`;
+  const badge = (hot) =>
+    `<em class="${hot ? 'hot' : ''}">${hot ? t('HOT', 'NỔI BẬT') : t('NEW', 'MỚI')}</em>`;
+  const modelLink = (id, brand, description) =>
+    `<button data-model="${id}"><strong class="symbol">${id === 2 ? '∞' : id === 3 ? '𝕏' : brand === 'ByteDance' ? '▥' : brand[0]}</strong><span>${models[id]}<small>${brand} · ${description}</small></span>${[1, 2, 3, 4, 5, 6].includes(id) ? badge([3, 4].includes(id)) : ''}</button>`;
+  if (index === 0) {
+    flyout.innerHTML =
+      `<h3>${t('AI Video Models', 'Mô hình video AI')}</h3>` +
+      section(t('Video models', 'Mô hình video'), [
+        modelLink(2, 'Meta', t('Multi-scene video and audio', 'Video nhiều cảnh có âm thanh')),
+        modelLink(5, 'Kuaishou', t('Dialogue and HD video', 'Hội thoại và video độ nét cao')),
+        modelLink(6, 'Alibaba', t('Sequences with sound', 'Chuỗi cảnh kèm âm thanh')),
+        modelLink(8, 'Google', t('Dialogue and music', 'Lời thoại và âm nhạc')),
+        modelLink(9, 'Kuaishou', t('Wide shots with stereo', 'Cảnh rộng với âm thanh nổi')),
+        modelLink(7, 'Alibaba', t('Video with native sound', 'Video có âm thanh đồng bộ')),
+        modelLink(3, 'xAI', t('Realistic motion and speech', 'Chuyển động và lời thoại tự nhiên')),
+      ]) +
+      section('Seedance', [
+        modelLink(4, 'ByteDance', t('Compare versions', 'So sánh các phiên bản')),
+        modelLink(1, 'ByteDance', t('Dynamic scenes', 'Chuyển động linh hoạt')),
+        modelLink(10, 'ByteDance', t('Video with audio', 'Video có âm thanh')),
+        modelLink(11, 'ByteDance', t('Cinema style', 'Phong cách điện ảnh')),
+      ]);
+  } else {
+    const rows = items.map(
+      ([label, action, id], j) =>
+        `<button data-${action}="${action === 'mode' ? label : id}">${thumbnail(id, navImages[index][j])}<span>${localLabel(label)}<small>${t('Open in studio', 'Mở trong phòng sáng tạo')}</small></span>${badge(index === 3 && j < 3)}</button>`,
+    );
+    flyout.innerHTML =
+      `<h3>${t(en, vi)}</h3>` +
+      section(
+        [
+          null,
+          t('Edit and extend', 'Chỉnh sửa và kéo dài'),
+          t('Image tools', 'Công cụ hình ảnh'),
+          t('Holidays and animation', 'Ngày lễ và hoạt hình'),
+        ][index],
+        rows,
+      );
+    if (index === 3)
+      flyout.innerHTML += section(
+        t('Scene ideas', 'Ý tưởng bối cảnh'),
+        [8, 9, 10, 6, 3, 15].map(
+          (id) => `<button data-scene="${id}">${picture(id)}${scenes[id][0]}</button>`,
+        ),
+      );
+  }
+  flyout.hidden = false;
+  flyout.style.left = $('aside').getBoundingClientRect().right + 8 + 'px';
+  flyout.style.top =
+    Math.max(12, Math.min(button.getBoundingClientRect().top - 16, innerHeight - flyout.offsetHeight - 12)) +
+    'px';
+}
+$('#navigation').addEventListener('pointerover', (e) => {
+  const target = e.target.closest('[data-group]');
+  if (target && e.pointerType === 'mouse' && !target.classList.contains('peek')) showFlyout(target);
+});
+$('#navigation').addEventListener('pointerout', (e) => {
+  if (e.target.closest('[data-group]')) scheduleClose();
+});
+flyout.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+flyout.addEventListener('pointerleave', scheduleClose);
+document.addEventListener('click', closeFlyout);
+window.addEventListener('resize', closeFlyout);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeFlyout();
+});
+function positionMenu(key) {
+  const anchor = $('[data-choose=' + key + ']');
+  const rect = anchor.getBoundingClientRect();
+  dialog.classList.add('popup');
+  dialog.dataset.menu = key;
+  anchor.setAttribute('aria-expanded', 'true');
+  const { width, height } = dialog.getBoundingClientRect();
+  const top = rect.bottom + height + 12 < innerHeight ? rect.bottom + 8 : Math.max(8, rect.top - height - 8);
+  dialog.style.top = top + 'px';
+  dialog.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + 'px';
+}
+dialog.addEventListener('close', () => {
+  dialog.classList.remove('popup');
+  dialog.style.removeProperty('top');
+  dialog.style.removeProperty('left');
+  delete dialog.dataset.menu;
+  $$('[data-choose]').forEach((el) => el.removeAttribute('aria-expanded'));
+});
+window.addEventListener('resize', () => {
+  if (dialog.open && dialog.dataset.menu) positionMenu(dialog.dataset.menu);
+});

@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#111216" />
-    <title>Limix Bot · AI Video Prompt Studio</title>
+    <title>Limix Media · AI Video Prompt Studio</title>
     <meta
       name="description"
-      content="Plan AI videos and images with Limix Bot. Explore scenes and save prompts with camera, audio and output settings in your browser."
+      content="Plan AI videos and images with Limix Media. Explore scenes and save prompts with camera, audio and output settings in your browser."
     />
     <meta property="og:image" content="https://limixmedia.com/assets/forest.webp" />
     <link rel="icon" href="/favicon.svg" />
@@ -20,6 +20,9 @@
       crossorigin
     />
     <link rel="stylesheet" href="/studio.css" />
+    <link rel="preconnect" href="https://muse-video.co" />
+    <script src="/motion.js" defer></script>
+    <script src="/features.js" defer></script>
     <script src="/studio.js" defer></script>
     <script src="/downloads.js" defer></script>
   </head>
@@ -33,7 +36,7 @@
     </div>
     <header>
       <button data-action="menu" aria-label="Menu"><i data-icon="menu"></i></button
-      ><a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Bot</a
+      ><a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Media</a
       ><button data-go="templates">
         <i data-icon="gift"></i><span data-en="Free ideas" data-vi="Mẫu miễn phí"></span></button
       ><button data-action="language" aria-label="Language"><i data-icon="languages"></i></button>
@@ -42,7 +45,7 @@
       <div class="shade" hidden></div>
       <aside>
         <div class="bar">
-          <a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Bot</a
+          <a href="/" class="brand"><img src="/favicon.svg" alt="" />Limix Media</a
           ><button data-go="cach-dung" aria-label="Guide"><i data-icon="rocket"></i></button
           ><button data-action="collapse" aria-label="Sidebar"><i data-icon="panel-left-close"></i></button>
         </div>
@@ -51,14 +54,14 @@
           <button data-go="guides">
             <i data-icon="newspaper"></i><span data-en="Blog" data-vi="Bài viết"></span></button
           ><button data-go="tai-ve">
-            <i data-icon="download"></i><span data-en="Download" data-vi="Tải về"></span>
+            <i data-icon="crown"></i><span data-en="Download" data-vi="Tải về"></span>
           </button>
         </div>
         <div class="signup">
           <div>
             <i data-icon="gift"></i>
             <div>
-              <b data-en="Free prompt library" data-vi="Kho prompt miễn phí"></b
+              <b data-en="Free prompt library" data-vi="Kho mẫu miễn phí"></b
               ><small data-en="Save ideas in this browser" data-vi="Lưu ý tưởng trên trình duyệt"></small>
             </div>
           </div>
@@ -71,73 +74,88 @@
           ></a>
         </div>
       </aside>
+      <div id="flyout" hidden></div>
       <div class="viewport">
         <button class="language" data-action="language">
           <i data-icon="languages"></i><span data-en="English" data-vi="Tiếng Việt"></span>
         </button>
         <main>
           <section id="home">
-            <div class="intro">
-              <div class="kicker">
-                <i data-icon="cloud-moon"></i
-                ><span
-                  data-en="Limix Bot — cinematic video and sound prompts"
-                  data-vi="Limix Bot — prompt video và âm thanh"
-                ></span>
-              </div>
-              <h1
-                data-en="Limix Bot · AI Video Prompts with Native Audio"
-                data-vi="Limix Bot · Viết prompt video AI có âm thanh"
-              ></h1>
-              <p
-                data-en="Sketch a cinematic scene from text or a single image. Plan 5–15 second clips up to 1080p."
-                data-vi="Lên ý tưởng từ văn bản hoặc hình ảnh. Chọn thời lượng 5–15 giây và độ phân giải tới 1080p."
-              ></p>
-              <div class="news">
-                <button data-preset="1">
-                  <em>NEW</em
+            <div id="film" aria-hidden="true">
+              <picture
+                ><source
+                  media="(max-width:767px)"
+                  srcset="https://muse-video.co/landing/videos/hero-4-m-poster.webp" />
+                <img
+                  class="media"
+                  alt=""
+                  fetchpriority="high"
+                  src="https://muse-video.co/landing/videos/hero-4-poster.webp"
+              /></picture>
+            </div>
+            <div class="composition">
+              <div class="intro">
+                <div class="kicker">
+                  <i data-icon="cloud-moon"></i
                   ><span
-                    data-en="Meta Muse Video 2 prompt ideas"
-                    data-vi="Mẫu prompt Meta Muse Video 2"
+                    data-en="Limix Media — cinematic video and sound prompts"
+                    data-vi="Limix Media — kịch bản hình ảnh và âm thanh"
                   ></span>
-                  →</button
-                ><button data-preset="4">
-                  <em>MODEL</em
-                  ><span data-en="Explore Kling 4.5 prompts" data-vi="Khám phá prompt Kling 4.5"></span> →
-                </button>
-              </div>
-            </div>
-            <div class="tabs">
-              <button class="active" data-action="create" data-en="Create" data-vi="Sáng tạo"></button
-              ><button data-action="mcp">MCP <em>NEW</em></button>
-            </div>
-            <div class="studio">
-              <div id="editor">
-                <div class="attachment">
-                  <button id="add" aria-label="Add reference image" data-action="upload">
-                    <i data-icon="plus"></i></button
-                  ><button hidden data-action="remove" aria-label="Remove image">
-                    <i data-icon="x"></i>
-                  </button>
                 </div>
-                <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-                <textarea id="prompt" aria-label="Prompt" maxlength="6000"></textarea>
-                <div class="selectors">
-                  <button data-choose="type"></button><button data-choose="mode"></button
-                  ><button data-choose="model"></button>
-                </div>
-                <div class="controls">
-                  <button data-choose="options"></button
-                  ><button class="generate gradient" data-action="generate">
-                    <i data-icon="sparkles"></i><span data-en="Generate" data-vi="Tạo prompt"></span>
+                <h1
+                  data-en="Limix Media · AI Video Prompts with Native Audio"
+                  data-vi="Limix Media · Soạn lệnh tạo video AI có âm thanh"
+                ></h1>
+                <p
+                  data-en="Sketch a cinematic scene from text or a single image. Plan 5–15 second clips up to 1080p."
+                  data-vi="Lên ý tưởng từ văn bản hoặc hình ảnh. Chọn thời lượng 5–15 giây và độ phân giải tới 1080p."
+                ></p>
+                <div class="news">
+                  <button data-preset="1">
+                    <em data-en="NEW" data-vi="MỚI">NEW</em
+                    ><span
+                      data-en="Meta Muse Video 2 prompt ideas"
+                      data-vi="Mẫu lệnh cho Meta Muse Video 2"
+                    ></span>
+                    →</button
+                  ><button data-preset="4">
+                    <em data-en="MODEL" data-vi="MÔ HÌNH">MODEL</em
+                    ><span data-en="Explore Kling 4.5 prompts" data-vi="Khám phá mẫu Kling 4.5"></span> →
                   </button>
                 </div>
               </div>
-              <div id="ideas" class="row"></div>
+              <div class="tabs">
+                <button class="active" data-action="create" data-en="Create" data-vi="Sáng tạo"></button
+                ><button data-action="mcp">MCP <em data-en="NEW" data-vi="MỚI">NEW</em></button>
+              </div>
+              <div class="studio">
+                <div id="editor">
+                  <div class="attachment">
+                    <button id="add" aria-label="Add reference image" data-action="upload">
+                      <i data-icon="plus"></i></button
+                    ><button hidden data-action="remove" aria-label="Remove image">
+                      <i data-icon="x"></i>
+                    </button>
+                  </div>
+                  <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                  <textarea id="prompt" aria-label="Prompt" maxlength="6000"></textarea>
+                  <div class="selectors">
+                    <button data-choose="type"></button><button data-choose="mode"></button
+                    ><button data-choose="model"></button>
+                  </div>
+                  <div class="controls">
+                    <button data-choose="options"></button
+                    ><button class="generate gradient" data-action="generate">
+                      <i data-icon="sparkles"></i><span data-en="Generate" data-vi="Tạo lệnh"></span>
+                    </button>
+                  </div>
+                </div>
+                <div id="ideas" class="row"></div>
+              </div>
             </div>
             <section class="trending">
               <div class="heading">
-                <h2 data-en="Trending on Limix Bot" data-vi="Xu hướng Limix Bot"></h2>
+                <h2 data-en="Trending on Limix Media" data-vi="Xu hướng Limix Media"></h2>
                 <div id="filters"></div>
                 <div class="arrows"></div>
               </div>
@@ -156,7 +174,7 @@
                 </h2>
                 <p
                   data-en="Start with a shot, a character or a mood. Build a prompt to use with your preferred AI tool."
-                  data-vi="Chọn cảnh, nhân vật hoặc cảm xúc rồi tạo prompt cho công cụ AI bạn yêu thích."
+                  data-vi="Chọn cảnh, nhân vật hoặc cảm xúc rồi soạn câu lệnh cho công cụ AI bạn yêu thích."
                 ></p>
                 <button
                   class="gradient"
@@ -185,14 +203,14 @@
               <h3 data-en="Inspiration gallery" data-vi="Thư viện ý tưởng"></h3>
               <p
                 data-en="Choose a scene to edit its prompt in the studio."
-                data-vi="Chọn một cảnh để chỉnh sửa prompt tương ứng."
+                data-vi="Chọn một cảnh để chỉnh sửa câu lệnh tương ứng."
               ></p>
               <div id="mosaic"></div>
             </section>
             <section id="cach-dung" class="center">
               <h2
                 data-en="Build your AI video prompt in 4 steps"
-                data-vi="Viết prompt video AI trong 4 bước"
+                data-vi="Viết lệnh tạo video AI trong 4 bước"
               ></h2>
               <div class="grid" id="steps"></div>
             </section>
@@ -201,25 +219,28 @@
               <div id="styles"></div>
               <div class="split panel" id="showcase"></div>
             </section>
-            <section id="guides">
-              <h2 data-en="AI video guides & tutorials" data-vi="Hướng dẫn làm video AI"></h2>
-              <div id="articles" class="grid"></div>
-            </section>
+            <div id="features"></div>
             <section class="center" id="hoi-dap">
               <h2 data-en="Frequently asked questions" data-vi="Câu hỏi thường gặp"></h2>
               <div id="faq"></div>
             </section>
+            <section id="guides">
+              <h2 data-en="AI video guides & tutorials" data-vi="Hướng dẫn làm video AI"></h2>
+              <div id="articles" class="grid"></div>
+            </section>
             <section class="split" id="tai-ve">
               <div>
-                <h2 class="accent" data-en="Download Limix Bot" data-vi="Tải Limix Bot"></h2>
+                <h2 class="accent" data-en="Download the desktop app" data-vi="Tải ứng dụng máy tính"></h2>
                 <p
                   data-en="Bring your creative workflow to your desktop."
-                  data-vi="Làm việc với đội bot AI trên máy tính của bạn."
+                  data-vi="Dùng đội trợ lý AI trên máy tính của bạn."
                 ></p>
                 <div class="downloads">
                   <a
                     class="gradient"
                     href="https://github.com/leomieo/limix-bot/releases/latest/download/LimixBot-setup.exe"
+                    data-en="Windows ↓"
+                    data-vi="Tải cho Windows ↓"
                     >Windows ↓</a
                   >
                   <span data-release-asset="LimixBot-Apple-Silicon.dmg">macOS Apple Silicon · —</span>
@@ -233,29 +254,40 @@
                   ></a>
                 </div>
               </div>
-              <img src="/assets/forest.webp" alt="" loading="lazy" />
+              <div id="outro"></div>
             </section>
           </div>
           <footer>
-            <div><a class="brand" href="/">Limix Bot</a>© 2026 Leox ৹ Limix AI</div>
+            <div><a class="brand" href="/">Limix Media</a>© 2026 Leox ৹ Limix AI</div>
             <div>
-              <b>Studio</b><button data-go="templates">Templates</button
-              ><button data-go="gallery">Gallery</button><button data-go="hoi-dap">FAQ</button>
+              <b data-en="Studio" data-vi="Phòng sáng tạo">Studio</b
+              ><button data-go="templates" data-en="Templates" data-vi="Bản mẫu">Templates</button
+              ><button data-go="gallery" data-en="Gallery" data-vi="Thư viện">Gallery</button
+              ><button data-go="hoi-dap" data-en="FAQ" data-vi="Hỏi đáp">FAQ</button>
             </div>
             <div>
-              <b>Limix Bot</b><a href="/dang-ky" data-en="Sign up" data-vi="Đăng ký"></a
+              <b>Limix Media</b><a href="/dang-ky" data-en="Sign up" data-vi="Đăng ký"></a
               ><a href="https://github.com/leomieo/limix-bot">GitHub</a
-              ><a href="https://github.com/leomieo/limix-skill-hub">Skills</a>
+              ><a href="https://github.com/leomieo/limix-skill-hub" data-en="Skills" data-vi="Kỹ năng"
+                >Skills</a
+              >
             </div>
             <div>
               <b data-en="Support" data-vi="Hỗ trợ"></b><a href="https://zalo.me/0977242439">Zalo</a
               ><a href="https://t.me/leox247">Telegram</a
-              ><a href="https://github.com/leomieo/limix-bot/blob/main/SECURITY.md">Security</a>
+              ><a
+                href="https://github.com/leomieo/limix-bot/blob/main/SECURITY.md"
+                data-en="Security"
+                data-vi="Bảo mật"
+                >Security</a
+              >
             </div>
           </footer>
         </main>
         <div class="bonus">
           <button data-action="hideGift" aria-label="Close"><i data-icon="x"></i></button
+          ><button class="fold" data-action="fold" aria-label="Minimize">
+            <i data-icon="chevron-right"></i></button
           ><button data-action="surprise">
             <i data-icon="gift"></i>+16<b data-en="Ideas" data-vi="Gợi ý"></b>
           </button>
