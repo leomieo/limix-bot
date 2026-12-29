@@ -2505,71 +2505,8 @@ article b {
   }
 }
 
-@property --rim-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes card-border-shift {
-  to {
-    --rim-angle: 360deg;
-  }
-}
-@supports (mask-composite: exclude) and (background: conic-gradient(red, blue)) {
-  :is(.card, #mosaic, #showcase) .photo {
-    border-width: 0;
-  }
-  :is(.card, #mosaic, #showcase) .photo::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    border-radius: inherit;
-    padding: 2px;
-    background: conic-gradient(
-      from calc(var(--rim-angle) + var(--rim-offset, 0deg) + var(--row-offset, 0deg)),
-      #1ce7c7,
-      #37cfff 12%,
-      #518bff 23%,
-      #ff79c6 36%,
-      #ff5464 47%,
-      #ff963d 60%,
-      #ffe574 72%,
-      #79ef84 85%,
-      #1ce7c7
-    );
-    mask:
-      linear-gradient(white 0 0) content-box,
-      linear-gradient(white 0 0);
-    mask-composite: exclude;
-    opacity: 0.9;
-  }
-  #samples {
-    --row-offset: 65deg;
-    --flare-row: -0.65s;
-  }
-  :is(.card, #mosaic button):nth-child(5n + 2) {
-    --rim-offset: 144deg;
-    --flare-delay: -2.4s;
-  }
-  :is(.card, #mosaic button):nth-child(5n + 3) {
-    --rim-offset: 288deg;
-    --flare-delay: -4.8s;
-  }
-  :is(.card, #mosaic button):nth-child(5n + 4) {
-    --rim-offset: 72deg;
-    --flare-delay: -1.2s;
-  }
-  :is(.card, #mosaic button):nth-child(5n) {
-    --rim-offset: 216deg;
-    --flare-delay: -3.6s;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :is(.card, #mosaic, #showcase) .photo::after {
-      animation: card-border-shift 8s linear infinite;
-    }
-  }
+:is(.card, #mosaic, #showcase) .photo {
+  border-width: 0;
 }
 
 @keyframes rim-flare {
@@ -2578,6 +2515,21 @@ article b {
   }
 }
 @supports (offset-path: inset(1px round 12px)) {
+  #samples {
+    --flare-row: -0.65s;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 2) {
+    --flare-delay: -2.4s;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 3) {
+    --flare-delay: -4.8s;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 4) {
+    --flare-delay: -1.2s;
+  }
+  :is(.card, #mosaic button):nth-child(5n) {
+    --flare-delay: -3.6s;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :is(.card, #mosaic, #showcase) .photo::before {
       content: '';
