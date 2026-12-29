@@ -331,7 +331,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 em {
   font-style: normal;
-  background: #9f81ff;
+  background: #48cfc4;
   color: #17141c;
   border-radius: 20px;
   padding: 2px 8px;
@@ -341,8 +341,8 @@ em {
 .group em {
   margin-left: auto;
   padding: 0 6px;
-  color: #c4a6ff;
-  background: #302348;
+  color: #9dece3;
+  background: #123b42;
 }
 em.hot {
   color: #ff9d39;
@@ -1625,7 +1625,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 #flyout em {
   margin-left: auto;
-  background: #302348;
+  background: #123b42;
   color: #baa5ff;
 }
 #flyout em.hot {
