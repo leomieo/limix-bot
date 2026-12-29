@@ -142,9 +142,9 @@ h3 {
   justify-content: center;
   height: 40px;
   background:
-    radial-gradient(ellipse at 16% 0%, #632598, transparent 44%),
-    radial-gradient(ellipse at 91% 100%, #761c65, transparent 32%),
-    linear-gradient(110deg, #321451, #4a208f, #30114e);
+    radial-gradient(ellipse at 16% 0%, #0b8790, transparent 44%),
+    radial-gradient(ellipse at 91% 100%, #0d746f, transparent 32%),
+    linear-gradient(110deg, #063d45, #087f88, #073942);
   color: #fff;
 }
 .promo:before,
@@ -358,7 +358,7 @@ em.hot svg {
   margin-bottom: -8px;
 }
 .links button:last-child svg {
-  color: #ccb9ff;
+  color: #b4ece7;
 }
 .signup {
   border: 1px solid #7a6528;
@@ -492,7 +492,7 @@ h1,
 .accent,
 .intro p {
   color: transparent;
-  background: linear-gradient(105deg, #f4f6fa 24%, #a688ff 98%);
+  background: linear-gradient(105deg, #f4f6fa 24%, #70ddd4 98%);
   background-clip: text;
 }
 h1 {
@@ -505,7 +505,7 @@ h1 {
   font-size: clamp(15px, 1.64cqw, 21px);
   line-height: 1.4;
   font-weight: 700;
-  background-image: linear-gradient(105deg, #b296ff, #fff);
+  background-image: linear-gradient(105deg, #8de8df, #fff);
 }
 .news {
   margin-top: 20px;
@@ -953,7 +953,7 @@ article b {
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  background: linear-gradient(100deg, #9877fc, #e8dbff);
+  background: linear-gradient(100deg, #35cfc2, #d0fff7);
   color: #15121b;
 }
 article h4 {
@@ -1045,9 +1045,9 @@ dialog .heading button {
   width: 100%;
 }
 #content .selected {
-  border-color: #a886ff;
-  color: #c3aeff;
-  background: #8d64fc15;
+  border-color: #45cec3;
+  color: #9dece3;
+  background: #28cfc015;
 }
 .result {
   max-height: 34dvh;
@@ -1524,7 +1524,7 @@ dialog .heading button {
 .card:hover .photo,
 #mosaic button:hover .photo {
   filter: none;
-  border-color: #9b7bff99;
+  border-color: #3ec9c099;
 }
 .card:hover img {
   transform: scale(1.05);
@@ -1724,7 +1724,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 .signup .join:hover,
 .generate:hover {
-  box-shadow: 0 0 28px #aa5eff70;
+  box-shadow: 0 0 28px #2bbfb570;
 }
 @media (min-width: 1280px) {
   h1 {
@@ -1891,7 +1891,7 @@ dialog.popup .heading {
 }
 #recent .card .photo,
 #samples .card .photo {
-  border-color: #9b7bff96;
+  border-color: #3ec9c096;
 }
 #recent .card:nth-child(3n) .photo,
 #samples .card:nth-child(3n) .photo {
@@ -2008,7 +2008,7 @@ dialog.popup .heading {
 }
 #features article button {
   margin-top: 14px;
-  color: #c3aaff;
+  color: #9dece3;
 }
 #features article svg {
   color: #b396ff;
@@ -2023,7 +2023,7 @@ dialog.popup .heading {
 #features hr {
   margin: 2px 0 16px;
   height: 4px;
-  background: linear-gradient(90deg, #9367ff, #dccbff);
+  background: linear-gradient(90deg, #2dbeb5, #c5f7ef);
   border: none;
   border-radius: 5px;
   width: 36px;
@@ -2035,7 +2035,7 @@ dialog.popup .heading {
 }
 #features .split .photo {
   aspect-ratio: 1.6;
-  border: 1px solid #9b7bff66;
+  border: 1px solid #3ec9c066;
 }
 #features .split h2 {
   font-size: clamp(24px, 2.2vw, 34px);

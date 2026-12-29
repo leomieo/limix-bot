@@ -90,15 +90,15 @@
   font-size: clamp(23px, 2.55vw, 29px);
 }
 #studioAccount strong {
-  color: #e8dbff;
+  color: #d0fff7;
   text-shadow:
-    0 0 2px #a532ff88,
+    0 0 2px #13c7bb88,
     0 0 18px #a64aff66;
-  -webkit-text-stroke: 0.22px #bc80ff;
+  -webkit-text-stroke: 0.22px #64ded4;
 }
 #studioAccount h2 strong {
   white-space: nowrap;
-  -webkit-text-stroke: 0.65px #b85aff;
+  -webkit-text-stroke: 0.65px #26cfc2;
 }
 #studioAccount p {
   color: #b3b1ba;
@@ -193,12 +193,12 @@
   color: white;
 }
 #studioAccount .primary {
-  background: #cdaffb;
-  color: #130e19;
+  background: #9ce9dd;
+  color: #072321;
   font-weight: 650;
   min-height: 46px;
   width: 100%;
-  box-shadow: 0 10px 28px #af79ff38;
+  box-shadow: 0 10px 28px #2bcfc038;
   transition: filter 0.18s;
 }
 #studioAccount .primary:hover {
