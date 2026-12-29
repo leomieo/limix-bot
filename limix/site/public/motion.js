@@ -1,6 +1,6 @@
 'use strict';
-const mediaOrigin = 'https://muse-video.co';
-const landing = mediaOrigin + '/landing/videos/';
+const mediaRoot = '/media';
+const landing = mediaRoot + '/landing/videos/';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const phone = matchMedia('(max-width: 767px)');
 const stage = document.querySelector('#film');
@@ -22,7 +22,7 @@ const layers = playlist.map(makeLayer);
 function loadLayer(index) {
   const video = layers[index];
   const path = landing + 'hero-' + playlist[index] + (phone.matches ? '-m' : '') + '.mp4';
-  if (video.src !== path) {
+  if (video.getAttribute('src') !== path) {
     video.preload = 'auto';
     video.src = path;
   }
@@ -127,13 +127,13 @@ const extraClips = ['cine-03', 'cine-04', 'aigc-01', 'aigc-03', 'aigc-04', 'aigc
 function thumbnail(id, path, extra = '', format = 'webp') {
   return picture(id).replace(
     '</i>',
-    `<img class="media" loading="eager" alt="" src="${mediaOrigin}/${path}.${format}">${extra}</i>`,
+    `<img class="media" loading="eager" alt="" src="${mediaRoot}/${path}.${format}">${extra}</i>`,
   );
 }
 function clip(id, path, overlay = '', auto = true) {
   return picture(id).replace(
     '</i>',
-    `<video data-src="${mediaOrigin}/${path}.mp4" muted loop playsinline preload="metadata" ${auto ? 'data-autoplay' : ''}></video>${overlay}</i>`,
+    `<video data-src="${mediaRoot}/${path}.mp4" muted loop playsinline preload="metadata" ${auto ? 'data-autoplay' : ''}></video>${overlay}</i>`,
   );
 }
 const trendingImages = [
