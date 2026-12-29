@@ -819,13 +819,57 @@ function preset(index) {
   if (model) setOption('model', models[model]);
   scene(id);
 }
+function openGenerate() {
+  $('#home').hidden = true;
+  $('#generate').hidden = false;
+  $('main').classList.add('generating');
+  $$('#navigation [data-action]').forEach((button) =>
+    button.classList.toggle('active', button.dataset.action === 'create'),
+  );
+  const box = $('#generatePrompt');
+  if (!box.value) box.value = promptBox.value;
+  box.dispatchEvent(new Event('input'));
+  box.focus();
+}
+function closeGenerate() {
+  $('#generate').hidden = true;
+  $('#home').hidden = false;
+  $('main').classList.remove('generating');
+  navigation();
+}
+function generateWorkspace() {
+  const box = $('#generatePrompt');
+  const text = box.value.trim();
+  if (!text) {
+    box.focus();
+    return notify(t('Describe your scene first.', 'Hãy mô tả cảnh trước.'));
+  }
+  const output = ['Seedance 2.6 · Văn bản → video · 5 giây · 720p · 16:9', '', text].join('\n');
+  $('#generateEmpty').hidden = true;
+  $('#generatePreview').hidden = false;
+  $('#generatePreview').textContent = output;
+  write('history', [output, ...saved().filter((item) => item !== output)].slice(0, 30));
+}
+function showNews() {
+  modal(
+    t('What’s new', 'Có gì mới'),
+    `<div class="news-popup"><aside><button class="selected">• ${t('Prompt workspace', 'Không gian soạn lệnh')}<small>${t('Today', 'Hôm nay')}</small></button><button>• ${t('Vietnamese interface', 'Giao diện tiếng Việt')}<small>29/12/2026</small></button><button>• ${t('Self-hosted media', 'Ảnh và video trên hosting riêng')}<small>29/12/2026</small></button><button>• ${t('Google and email accounts', 'Tài khoản Google và email')}<small>29/12/2026</small></button></aside><div class="news-detail"><div class="news-mosaic"><img src="/media/effects/fruit-talking-banana.webp" alt=""><img src="/media/models/kling-4-5-diner.webp" alt=""><img src="/media/effects/santa-message.webp" alt=""><img src="/media/models/seedance-2-5-vertical.webp" alt=""><img src="/media/models/happywan-bookshop.webp" alt=""><img src="/media/models/grok-imagine-barista.webp" alt=""></div><h4>${t('Prompt workspace for Limix Studio', 'Không gian soạn lệnh cho Limix Studio')}</h4><p>${t('Open Generate to write a prompt, choose output settings and keep the result in your browser history.', 'Mở Tạo lệnh để viết câu lệnh, chọn thông số đầu ra và lưu kết quả vào Lịch sử trên trình duyệt.')}</p><button class="gradient" data-action="create">${t('Open prompt workspace', 'Mở không gian soạn lệnh')} →</button></div></div>`,
+  );
+}
 const actions = {
-  home: () => go('home'),
-  create: edit,
+  create: openGenerate,
   explore: () => go('gallery'),
   history: historyList,
   generate,
+  generateWorkspace,
+  copyGenerate: () => navigator.clipboard.writeText($('#generatePreview').textContent),
+  clearGenerate: () => {
+    $('#generatePrompt').value = '';
+    $('#generatePrompt').dispatchEvent(new Event('input'));
+  },
   account: () => window.openStudioAccount(),
+  news: showNews,
+  home: closeGenerate,
   language: () =>
     modal(
       t('Language', 'Ngôn ngữ'),
@@ -892,7 +936,12 @@ document.addEventListener('click', (event) => {
   if (!button) return;
   const d = button.dataset;
   if (button.closest('aside') && !d.group) drawer(false);
-  if (d.action) return actions[d.action]();
+  if (d.action && actions[d.action]) return actions[d.action]();
+  if (d.generateExample) {
+    $('#generatePrompt').value = d.generateExample;
+    $('#generatePrompt').dispatchEvent(new Event('input'));
+    return;
+  }
   if (d.go) return go(d.go);
   if (d.lang) {
     lang = d.lang;
@@ -965,6 +1014,11 @@ window.addEventListener('resize', () => {
   if (innerWidth >= 768) drawer(false);
 });
 $('#file').onchange = (e) => attach(e.target.files[0]);
+
+$('#generatePrompt').addEventListener('input', () => {
+  $('#generateCount').textContent = $('#generatePrompt').value.length + '/6000';
+});
+
 $('#editor').ondragover = (e) => e.preventDefault();
 $('#editor').ondrop = (e) => {
   e.preventDefault();

@@ -54,7 +54,7 @@
       <aside>
         <div class="bar">
           <a href="/" class="brand"><img src="/assets/limix.svg" alt="" />Limix Media</a
-          ><button data-go="cach-dung" aria-label="Guide"><i data-icon="rocket"></i></button
+          ><button data-action="news" aria-label="What’s new"><i data-icon="rocket"></i></button
           ><button data-action="collapse" aria-label="Sidebar"><i data-icon="panel-left-close"></i></button>
         </div>
         <nav id="navigation"></nav>
@@ -88,6 +88,95 @@
           <i data-icon="languages"></i><span data-en="English" data-vi="Tiếng Việt"></span>
         </button>
         <main>
+          <section id="generate" class="generate-workspace" hidden>
+            <div class="generate-head">
+              <div>
+                <span
+                  class="generate-kicker"
+                  data-en="Limix Studio · Prompt workspace"
+                  data-vi="Limix Studio · Không gian soạn lệnh"
+                ></span>
+                <h1 data-en="Create a video prompt" data-vi="Tạo lệnh cho video"></h1>
+                <p
+                  data-en="Describe your scene and prepare a prompt for your preferred AI video tool."
+                  data-vi="Mô tả cảnh quay và chuẩn bị câu lệnh cho công cụ AI video bạn muốn dùng."
+                ></p>
+              </div>
+              <button
+                class="generate-back"
+                data-action="home"
+                data-en="Back to home"
+                data-vi="Về trang chủ"
+              ></button>
+            </div>
+            <div class="generate-grid">
+              <div class="generate-panel generate-form-panel">
+                <div class="generate-tabs">
+                  <button class="active" data-en="Video" data-vi="Video"></button
+                  ><button data-en="Image" data-vi="Ảnh"></button
+                  ><button data-en="Edit video" data-vi="Chỉnh sửa video"></button>
+                </div>
+                <label
+                  class="generate-label"
+                  for="generatePrompt"
+                  data-en="Prompt"
+                  data-vi="Câu lệnh"
+                ></label>
+                <textarea
+                  id="generatePrompt"
+                  maxlength="6000"
+                  data-en-placeholder="Describe a scene..."
+                  data-vi-placeholder="Mô tả cảnh quay..."
+                ></textarea>
+                <div class="generate-meta">
+                  <span data-en="0/6000" data-vi="0/6000" id="generateCount">0/6000</span
+                  ><button data-action="copyGenerate" data-en="Copy" data-vi="Sao chép"></button
+                  ><button data-action="clearGenerate" data-en="Clear" data-vi="Xóa"></button>
+                </div>
+                <div class="generate-options">
+                  <button><b>Seedance 2.6</b><small data-en="Model" data-vi="Mô hình"></small></button
+                  ><button><b>16:9 · 720p · 5s</b><small data-en="Output" data-vi="Đầu ra"></small></button
+                  ><button aria-label="Audio">🔊</button>
+                </div>
+                <div class="generate-suggestions">
+                  <span data-en="Try:" data-vi="Thử:"></span
+                  ><button data-generate-example="Hai đầu bếp hoạt hình đảo mì giữa khu chợ đêm nhộn nhịp.">
+                    🌙 <span data-en="Night market" data-vi="Chợ đêm"></span></button
+                  ><button
+                    data-generate-example="Một chú chó con chạy qua đồng cỏ vàng trong ánh nắng chiều."
+                  >
+                    🐶 <span data-en="Meadow" data-vi="Đồng cỏ"></span>
+                  </button>
+                </div>
+                <button class="generate-submit gradient" data-action="generateWorkspace">
+                  <i data-icon="sparkles"></i><span data-en="Generate" data-vi="Tạo lệnh"></span>
+                </button>
+                <small
+                  class="generate-note"
+                  data-en="This prepares a prompt. It does not render a video or use credits."
+                  data-vi="Tính năng này chuẩn bị câu lệnh. Trang chưa tạo video và không trừ tín dụng."
+                ></small>
+              </div>
+              <div class="generate-panel generate-preview-panel">
+                <div class="generate-preview-empty" id="generateEmpty">
+                  <i data-icon="film"></i
+                  ><b data-en="Your prompt will appear here" data-vi="Câu lệnh sẽ xuất hiện ở đây"></b
+                  ><span
+                    data-en="Describe a scene and click Generate."
+                    data-vi="Mô tả cảnh quay rồi bấm Tạo lệnh."
+                  ></span>
+                </div>
+                <pre id="generatePreview" hidden></pre>
+                <div class="generate-history">
+                  <b data-en="Session history" data-vi="Lịch sử phiên này"></b
+                  ><span
+                    data-en="Prompts created in this session will appear here."
+                    data-vi="Các câu lệnh trong phiên này sẽ xuất hiện ở đây."
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </section>
           <section id="home">
             <div id="film" aria-hidden="true">
               <picture
