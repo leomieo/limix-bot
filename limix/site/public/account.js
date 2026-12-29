@@ -217,7 +217,9 @@
         try {
           localStorage.setItem('limix.studio.language', JSON.stringify(document.documentElement.lang));
         } catch {}
-        if (modal.open) location.assign(result.url);
+        const consent = new URL(result.url);
+        consent.searchParams.set('hl', document.documentElement.lang);
+        if (modal.open) location.assign(consent);
         return;
       }
       const result = await api(action, data);

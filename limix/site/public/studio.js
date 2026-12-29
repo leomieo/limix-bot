@@ -19,7 +19,7 @@ function write(key, data) {
     return false;
   }
 }
-let lang = read('language', 'en') === 'vi' ? 'vi' : 'en';
+let lang = read('language', 'vi') === 'en' ? 'en' : 'vi';
 const t = (en, vi) => (lang === 'vi' ? vi : en);
 const englishScenes = [
   [
@@ -825,7 +825,7 @@ const actions = {
   language: () =>
     modal(
       t('Language', 'Ngôn ngữ'),
-      `<button data-lang="en">${t('English', 'Tiếng Anh')}</button><button data-lang="vi">Tiếng Việt</button>`,
+      `<button data-lang="vi">Tiếng Việt</button><button data-lang="en">${t('English', 'Tiếng Anh')}</button>`,
     ),
   dismiss: () => {
     $('.promo').hidden = true;
