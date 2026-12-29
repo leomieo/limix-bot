@@ -850,6 +850,33 @@ function generateWorkspace() {
   $('#generatePreview').textContent = output;
   write('history', [output, ...saved().filter((item) => item !== output)].slice(0, 30));
 }
+function workspaceModel() {
+  modal(
+    t('Video model', 'Mô hình video'),
+    `<div class="workspace-picker">${[
+      ['Seedance 2.6', 'Fast multi-shot video'],
+      ['Muse Video 2', 'Native audio and cinematic motion'],
+      ['Kling 4.5', 'High detail and stereo audio'],
+      ['Grok Imagine', 'Talking clips and effects'],
+    ]
+      .map(
+        ([name, note]) =>
+          `<button data-workpick="model" data-value="${name}"><b>${name}</b><small>${t(note, 'Mô hình video AI')}</small></button>`,
+      )
+      .join('')}</div>`,
+  );
+}
+function workspaceOutput() {
+  modal(
+    t('Output settings', 'Thông số đầu ra'),
+    `<div class="workspace-picker">${['16:9 · 720p · 5s', '16:9 · 1080p · 5s', '9:16 · 720p · 5s', '1:1 · 720p · 5s'].map((value) => `<button data-workpick="output" data-value="${value}"><b>${value}</b><small>${t('Video format and duration', 'Tỷ lệ, độ phân giải và thời lượng')}</small></button>`).join('')}</div>`,
+  );
+}
+function toggleWorkspaceAudio() {
+  const button = $('[data-action="toggleAudio"]');
+  button.classList.toggle('active');
+  button.textContent = button.classList.contains('active') ? '🔊' : '🔇';
+}
 function showNews() {
   modal(
     t('What’s new', 'Có gì mới'),
@@ -862,6 +889,9 @@ const actions = {
   history: historyList,
   generate,
   generateWorkspace,
+  workspaceModel,
+  workspaceOutput,
+  toggleAudio: toggleWorkspaceAudio,
   copyGenerate: () => navigator.clipboard.writeText($('#generatePreview').textContent),
   clearGenerate: () => {
     $('#generatePrompt').value = '';
@@ -937,6 +967,11 @@ document.addEventListener('click', (event) => {
   const d = button.dataset;
   if (button.closest('aside') && !d.group) drawer(false);
   if (d.action && actions[d.action]) return actions[d.action]();
+  if (d.workpick) {
+    if (d.workpick === 'model') $('#workspaceModelName').textContent = d.value;
+    if (d.workpick === 'output') $('#workspaceOutputName').textContent = d.value;
+    return dialog.close();
+  }
   if (d.generateExample) {
     $('#generatePrompt').value = d.generateExample;
     $('#generatePrompt').dispatchEvent(new Event('input'));

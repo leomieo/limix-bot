@@ -2471,3 +2471,36 @@ article b {
   color: #9dece3;
   background: #28cfc415;
 }
+
+.workspace-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.workspace-picker button {
+  display: block;
+  text-align: left;
+  padding: 13px;
+  border: var(--line);
+  border-radius: 12px;
+  background: #ffffff06;
+}
+.workspace-picker button:hover {
+  border-color: var(--accent);
+  background: #39cfc015;
+}
+.workspace-picker small {
+  display: block;
+  color: #9a9ca6;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.generate-options button.active {
+  border-color: var(--accent);
+  color: #d5fff9;
+}
+@media (max-width: 600px) {
+  .workspace-picker {
+    grid-template-columns: 1fr;
+  }
+}
