@@ -2509,6 +2509,16 @@ article b {
   border-width: 0;
 }
 
+:is(.card, #mosaic, #showcase) .photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: inherit;
+}
+
 @keyframes rim-flare {
   to {
     offset-distance: 100%;
