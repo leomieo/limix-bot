@@ -2035,7 +2035,7 @@ dialog.popup .heading {
 }
 #features .split .photo {
   aspect-ratio: 1.6;
-  border: 1px solid #3ec9c066;
+  border: 1px solid rgb(255 255 255 / 35%);
 }
 #features .split h2 {
   font-size: clamp(24px, 2.2vw, 34px);
