@@ -134,9 +134,13 @@
                   ><button data-action="clearGenerate" data-en="Clear" data-vi="Xóa"></button>
                 </div>
                 <div class="generate-options">
-                  <button><b>Seedance 2.6</b><small data-en="Model" data-vi="Mô hình"></small></button
-                  ><button><b>16:9 · 720p · 5s</b><small data-en="Output" data-vi="Đầu ra"></small></button
-                  ><button aria-label="Audio">🔊</button>
+                  <button data-action="workspaceModel">
+                    <b id="workspaceModelName">Seedance 2.6</b
+                    ><small data-en="Model · Choose" data-vi="Mô hình · Chọn"></small></button
+                  ><button data-action="workspaceOutput">
+                    <b id="workspaceOutputName">16:9 · 720p · 5s</b
+                    ><small data-en="Output · Choose" data-vi="Đầu ra · Chọn"></small></button
+                  ><button data-action="toggleAudio" aria-label="Audio">🔊</button>
                 </div>
                 <div class="generate-suggestions">
                   <span data-en="Try:" data-vi="Thử:"></span
