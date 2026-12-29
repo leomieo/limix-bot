@@ -156,7 +156,7 @@ h3 {
   background:
     radial-gradient(circle at 20px 90%, #ffc550 1px, transparent 3px),
     radial-gradient(circle at 60px 90%, #62edbb 1px, transparent 3px),
-    radial-gradient(circle at 100px 90%, #9f76ff 1px, transparent 3px),
+    radial-gradient(circle at 100px 90%, #39cfc2 1px, transparent 3px),
     radial-gradient(circle at 140px 90%, #ff4959 1px, transparent 3px);
   background-size: 160px 100%;
   opacity: 0.68;
@@ -518,16 +518,16 @@ h1 {
 }
 .news button:first-child {
   background: #8977ca20;
-  border-color: #ad8bff66;
-  box-shadow: 0 0 20px #9565ff23;
+  border-color: #54d7cf66;
+  box-shadow: 0 0 20px #28c8bd23;
 }
 .news button + button {
   opacity: 0.8;
   background: #ffffff0d;
 }
 .news button + button em {
-  background: #ab87ff33;
-  color: #b694ff;
+  background: #39cfc033;
+  color: #70e2d6;
 }
 .tabs {
   justify-content: center;
@@ -569,7 +569,7 @@ h1 {
   color: #e5e6eb;
 }
 #editor:focus-within {
-  border-color: #d4b9ff;
+  border-color: #62ded5;
 }
 .attachment {
   position: relative;
@@ -655,7 +655,7 @@ h1 {
   font-weight: 700;
   padding: 0 22px;
   height: 44px;
-  box-shadow: 0 5px 18px #8359ff44;
+  box-shadow: 0 5px 18px #2bbfb544;
 }
 .gradient:hover,
 .join:hover,
@@ -803,7 +803,7 @@ h1 {
   background: var(--purple);
   width: 68px;
   height: 68px;
-  box-shadow: 0 0 26px #8e4bff80;
+  box-shadow: 0 0 26px #2bbfb580;
   border: none;
   flex-direction: column;
   color: white;
@@ -1362,7 +1362,7 @@ dialog .heading button {
     height: 22px;
   }
   #bottom .active {
-    color: #cab2ff;
+    color: #a5eee6;
   }
   #bottom [data-action='create'] svg {
     border-radius: 20px;
@@ -1626,7 +1626,7 @@ aside [aria-expanded='true'] > svg:last-child {
 #flyout em {
   margin-left: auto;
   background: #123b42;
-  color: #baa5ff;
+  color: #9dece3;
 }
 #flyout em.hot {
   color: #ff9d39;
@@ -1701,7 +1701,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 @keyframes glow {
   50% {
-    box-shadow: 0 0 35px #ad55ffad;
+    box-shadow: 0 0 35px #2bbfb5ad;
   }
 }
 @keyframes sway {
@@ -1861,13 +1861,13 @@ dialog.popup .heading {
   padding: 6px 12px;
 }
 .popup #content button:is(.selected, :hover) {
-  background: #8b72ff20;
+  background: #39cfc020;
   color: #fff;
 }
 .popup #content button.selected:after {
   content: '✓';
   margin-left: auto;
-  color: #a58aff;
+  color: #8de8df;
 }
 .popup[data-menu='options'] {
   padding: 16px;
@@ -1962,7 +1962,7 @@ dialog.popup .heading {
 }
 #styles button.active {
   background: none;
-  border-color: #b099ff;
+  border-color: #8de8df;
 }
 #showcase {
   background: transparent;
@@ -1992,7 +1992,7 @@ dialog.popup .heading {
 }
 #features .feature > small {
   font-size: 11px;
-  color: #bea8ff;
+  color: #9dece3;
   text-transform: uppercase;
   letter-spacing: 0.18em;
 }
@@ -2011,13 +2011,13 @@ dialog.popup .heading {
   color: #9dece3;
 }
 #features article svg {
-  color: #b396ff;
+  color: #70e2d6;
 }
 #features .row-1 svg {
   width: 42px;
   height: 42px;
   padding: 11px;
-  background: #a977ff16;
+  background: #39cfc016;
   border-radius: 13px;
 }
 #features hr {
@@ -2050,7 +2050,7 @@ dialog.popup .heading {
   padding-block: 64px;
 }
 #features .grid article:hover {
-  border-color: #a680ff50;
+  border-color: #3ec9c050;
 }
 #guides h2 {
   text-align: center;
@@ -2137,7 +2137,7 @@ dialog.popup .heading {
   user-select: none;
 }
 .downloads .download-disabled.gradient {
-  background: #6d5d9b;
+  background: #167d80;
   box-shadow: none;
 }
 .downloads .download-disabled:hover {
@@ -2150,12 +2150,12 @@ dialog.popup .heading {
 @keyframes editor-focus {
   0%,
   100% {
-    box-shadow: 0 0 0 0 #c59aff00;
+    box-shadow: 0 0 0 0 #56d6cf00;
   }
   35% {
     box-shadow:
-      0 0 0 5px #c59aff80,
-      0 0 38px #a95cff66;
+      0 0 0 5px #56d6cf80,
+      0 0 38px #2bbfb566;
   }
 }
 
