@@ -2505,44 +2505,64 @@ article b {
   }
 }
 
-.card .photo,
-#mosaic .photo,
-#showcase .photo,
-#recent .card .photo,
-#samples .card .photo {
-  border-color: #39cfc2;
-  animation: card-border-shift 7s ease-in-out infinite;
+@property --rim-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
 @keyframes card-border-shift {
-  0%,
-  100% {
-    border-color: #39cfc2;
-  }
-  14% {
-    border-color: #45a9e8;
-  }
-  28% {
-    border-color: #6bd889;
-  }
-  42% {
-    border-color: #f4d35e;
-  }
-  56% {
-    border-color: #f39a4a;
-  }
-  70% {
-    border-color: #e25b73;
-  }
-  84% {
-    border-color: #e58acb;
+  to {
+    --rim-angle: 360deg;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .card .photo,
-  #mosaic .photo,
-  #showcase .photo,
-  #recent .card .photo,
-  #samples .card .photo {
-    animation: none;
+@supports (mask-composite: exclude) and (background: conic-gradient(red, blue)) {
+  :is(.card, #mosaic, #showcase) .photo {
+    border-width: 0;
+  }
+  :is(.card, #mosaic, #showcase) .photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: 2px;
+    background: conic-gradient(
+      from calc(var(--rim-angle) + var(--rim-offset, 0deg) + var(--row-offset, 0deg)),
+      #1ce7c7,
+      #37cfff 12%,
+      #518bff 23%,
+      #ff79c6 36%,
+      #ff5464 47%,
+      #ff963d 60%,
+      #ffe574 72%,
+      #79ef84 85%,
+      #1ce7c7
+    );
+    mask:
+      linear-gradient(white 0 0) content-box,
+      linear-gradient(white 0 0);
+    mask-composite: exclude;
+    opacity: 0.9;
+  }
+  #samples {
+    --row-offset: 65deg;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 2) {
+    --rim-offset: 144deg;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 3) {
+    --rim-offset: 288deg;
+  }
+  :is(.card, #mosaic button):nth-child(5n + 4) {
+    --rim-offset: 72deg;
+  }
+  :is(.card, #mosaic button):nth-child(5n) {
+    --rim-offset: 216deg;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.card, #mosaic, #showcase) .photo::after {
+      animation: card-border-shift 8s linear infinite;
+    }
   }
 }
