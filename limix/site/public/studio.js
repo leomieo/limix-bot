@@ -664,9 +664,13 @@ function go(id) {
 }
 function edit() {
   go('home');
+  const editor = $('#editor');
+  editor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  editor.classList.remove('editor-focus');
+  requestAnimationFrame(() => editor.classList.add('editor-focus'));
+  clearTimeout(edit.focusTimer);
+  edit.focusTimer = setTimeout(() => editor.classList.remove('editor-focus'), 1100);
   promptBox.focus({ preventScroll: true });
-  if ($('#editor').getBoundingClientRect().bottom > innerHeight - 50)
-    $('#editor').scrollIntoView({ block: 'center' });
 }
 function setOption(key, value) {
   if (key === 'type' && settings.type !== value) {

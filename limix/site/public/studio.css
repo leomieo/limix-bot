@@ -2143,3 +2143,18 @@ dialog.popup .heading {
 .downloads .download-disabled:hover {
   background-color: #ffffff06;
 }
+
+#editor.editor-focus {
+  animation: editor-focus 0.9s ease-out;
+}
+@keyframes editor-focus {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #c59aff00;
+  }
+  35% {
+    box-shadow:
+      0 0 0 5px #c59aff80,
+      0 0 38px #a95cff66;
+  }
+}
