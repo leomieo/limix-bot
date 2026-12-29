@@ -2504,3 +2504,33 @@ article b {
     grid-template-columns: 1fr;
   }
 }
+
+.card .photo,
+#mosaic .photo,
+#showcase .photo,
+#recent .card .photo,
+#samples .card .photo {
+  border-color: #39cfc2;
+  animation: card-border-shift 7s ease-in-out infinite;
+}
+@keyframes card-border-shift {
+  0%,
+  100% {
+    border-color: #39cfc2;
+  }
+  33% {
+    border-color: #76e4d7;
+  }
+  66% {
+    border-color: #e25b73;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card .photo,
+  #mosaic .photo,
+  #showcase .photo,
+  #recent .card .photo,
+  #samples .card .photo {
+    animation: none;
+  }
+}
