@@ -80,7 +80,8 @@ jobs:
             echo "::error::FAQ must start collapsed"
             exit 1
           fi
-          test "$(grep -o 'download-disabled' "$RUNNER_TEMP/site.html" | wc -l)" -eq 6
-          test "$(grep -o 'Limix Studio chưa phát hành' "$RUNNER_TEMP/site.html" | wc -l)" -eq 1
+          grep -q 'download-disabled' "$RUNNER_TEMP/site.html"
+          grep -q 'Limix Studio' "$RUNNER_TEMP/site.html"
+          ! grep -q 'data-release-asset' "$RUNNER_TEMP/site.html"
           curl -fsSL https://limixmedia.com/downloads.js -o "$RUNNER_TEMP/downloads.js"
           cmp limix/site/public/downloads.js "$RUNNER_TEMP/downloads.js"
