@@ -2130,3 +2130,16 @@ dialog.popup .heading {
 :lang(vi) .signup a:last-child b {
   font-size: 12px;
 }
+
+.download-disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  user-select: none;
+}
+.downloads .download-disabled.gradient {
+  background: #6d5d9b;
+  box-shadow: none;
+}
+.downloads .download-disabled:hover {
+  background-color: #ffffff06;
+}
