@@ -2452,3 +2452,22 @@ h1,
     min-width: 190px;
   }
 }
+
+/* Teal replaces the remaining purple interface accents. */
+.layout {
+  color: #b4ece7;
+}
+.signup .join {
+  background: linear-gradient(120deg, #008f9c, #20c9b9);
+}
+.promo strong {
+  color: #087d82;
+}
+article b {
+  background: linear-gradient(100deg, #32cfc2, #b9f4ec);
+}
+#content .selected {
+  border-color: #28cfc466;
+  color: #9dece3;
+  background: #28cfc415;
+}
