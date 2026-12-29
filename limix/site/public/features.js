@@ -79,7 +79,7 @@ function featureSections() {
     ],
     [
       '',
-      t('How creators use Limix Media', 'Ứng dụng của Limix Media'),
+      `Limix Media · <span class="showcase-accent">${t('How creators plan their videos', 'Cách nhà sáng tạo lên ý tưởng video')}</span>`,
       [
         [
           'Marketing',
@@ -131,7 +131,7 @@ function featureSections() {
     ],
     [
       t('Choosing a format', 'Chọn định dạng'),
-      t('The right frame for your project', 'Khung hình phù hợp với dự án'),
+      `${t('Choosing the frame', 'Chọn khung hình')} <span class="showcase-accent">${t('for your project', 'phù hợp với dự án')}</span>`,
       [
         [
           '16:9',
@@ -173,7 +173,7 @@ function featureSections() {
     ],
     [
       t('Checklist', 'Danh sách kiểm tra'),
-      t('Before you generate', 'Trước khi tạo video'),
+      `${t('What to check', 'Những điều cần kiểm tra')} <span class="showcase-accent">${t('before you generate', 'trước khi tạo video')}</span>`,
       [
         [
           'Check the subject',
@@ -214,15 +214,28 @@ function featureSections() {
       ],
     ],
   ];
+  const descriptions = [
+    '',
+    '',
+    '',
+    t(
+      'Choose the frame around your subject and where people will watch. A wide shot shows the setting, while a vertical frame keeps attention on a face or a product.',
+      'Chọn tỉ lệ theo chủ thể và nơi đăng video. Khung ngang giúp người xem thấy toàn cảnh, còn khung dọc tập trung vào gương mặt hoặc sản phẩm.',
+    ),
+    t(
+      'Review the scene, motion and sound before moving your prompt into a video tool.',
+      'Kiểm tra lại chủ thể, chuyển động và âm thanh trước khi đưa câu lệnh sang công cụ tạo video.',
+    ),
+  ];
   const cards = sections
     .map(
       ([tag, heading, items], i) =>
-        `<section class="center feature row-${i}"><small>${tag}</small><h2>${heading}</h2><div class="grid">${items.map(([en, vi, a, b], j) => `<article>${i === 0 ? '<hr>' : icon((i === 1 ? ['clapperboard', 'sparkles', 'image', 'camera', 'film', 'rocket'] : ['circle-help', 'video', 'audio-lines', 'check', 'bookmark', 'external-link'])[j])}<h4>${t(en, vi)}</h4><p>${t(a, b)}</p>${i === 2 ? `<button data-scene="${[12, 15, 13][j]}">${t('Use this prompt', 'Dùng câu lệnh')} →</button>` : ''}</article>`).join('')}</div></section>`,
+        `<section class="center feature row-${i}"><small>${tag}</small><h2>${heading}</h2>${descriptions[i] ? `<p class="section-copy">${descriptions[i]}</p>` : ''}<div class="grid">${items.map(([en, vi, a, b], j) => `<article>${i === 0 ? '<hr>' : i === 2 ? '<span class="quote">“</span>' : icon((i === 1 ? ['clapperboard', 'sparkles', 'image', 'camera', 'film', 'rocket'] : ['circle-help', 'video', 'audio-lines', 'check', 'bookmark', 'external-link'])[j])}<h4>${t(en, vi)}</h4><p>${t(a, b)}</p>${i === 2 ? `<button data-scene="${[12, 15, 13][j]}">${t('Use this prompt', 'Dùng câu lệnh')} →</button>` : ''}</article>`).join('')}</div></section>`,
     )
     .join('');
   swapClips(
     $('#features'),
-    `<section class="center reel"><h2>${t('Inside Limix Media', 'Khám phá Limix Media')}</h2>${films.map(([mode, en, vi, a, b, id], i) => `<div class="split">${clip(id, 'landing/videos/' + extraClips[i + 1])}<div><h2 class="accent">${t(en, vi)}</h2><p>${t(a, b)}</p><button class="gradient" data-mode="${mode}">${localLabel(mode)} →</button></div></div>`).join('')}</section>` +
+    `<section class="center reel"><h2>Limix Media · <span class="showcase-accent">${t('Your AI prompt studio', 'Công cụ soạn lệnh cho ảnh và video AI')}</span></h2><p class="section-copy">${t('Plan the shot, work from a photo or write the dialogue for your scene.', 'Lên ý tưởng cảnh quay, dùng ảnh tham chiếu và viết lời thoại cho nhân vật.')}</p>${films.map(([mode, en, vi, a, b, id], i) => `<div class="split">${clip(id, 'landing/videos/' + extraClips[i + 1])}<div><h2 class="accent">${t(en, vi)}</h2><p>${t(a, b)}</p><button class="gradient" data-mode="${mode}">${localLabel(mode)} →</button></div></div>`).join('')}</section>` +
       cards,
   );
 }

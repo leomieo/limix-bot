@@ -3,6 +3,20 @@ const mediaRoot = '/media';
 const landing = mediaRoot + '/landing/videos/';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const phone = matchMedia('(max-width: 767px)');
+const touchScreen = matchMedia('(pointer: coarse)');
+const inlinePlayback =
+  'playsInline' in HTMLVideoElement.prototype &&
+  !(navigator.maxTouchPoints && /\bwv\b|Zalo|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent));
+let scrolling = false;
+let settleTimer;
+function preparePreview(video) {
+  video.muted = video.defaultMuted = true;
+  video.playsInline = true;
+  video.setAttribute('webkit-playsinline', '');
+  video.disablePictureInPicture = true;
+  video.disableRemotePlayback = true;
+  video.tabIndex = -1;
+}
 const stage = document.querySelector('#film');
 const playlist = [4, 2, 5, 8, 3, 6, 7, 1];
 let current = 0;
@@ -10,9 +24,8 @@ let visible = true;
 let advance, preload;
 function makeLayer(id) {
   const layer = document.createElement('video');
-  layer.muted = true;
+  preparePreview(layer);
   layer.loop = true;
-  layer.playsInline = true;
   layer.preload = 'none';
   layer.dataset.clip = id;
   stage.append(layer);
@@ -29,7 +42,14 @@ function loadLayer(index) {
   return video;
 }
 function canAnimate() {
-  return !document.querySelector('#studioAccount[open]') && visible && !document.hidden && !reducedMotion.matches;
+  return (
+    inlinePlayback &&
+    !scrolling &&
+    !document.querySelector('#studioAccount[open]') &&
+    visible &&
+    !document.hidden &&
+    !reducedMotion.matches
+  );
 }
 function playLayer(index) {
   if (!canAnimate()) return;
@@ -68,9 +88,11 @@ document.addEventListener('visibilitychange', syncPlayback);
 phone.addEventListener('change', syncPlayback);
 reducedMotion.addEventListener('change', syncPlayback);
 function updateClip(video) {
-  if (video.dataset.visible === 'yes' && !document.hidden && !reducedMotion.matches)
-    video.play().catch(() => {});
-  else video.pause();
+  if (video.dataset.visible === 'yes' && inlinePlayback && !document.hidden && !reducedMotion.matches) {
+    if (scrolling) return;
+    if (!video.src) video.src = video.dataset.src;
+    if (video.paused) video.play().catch(() => {});
+  } else video.pause();
 }
 function syncClips() {
   document.querySelectorAll('video[data-autoplay]').forEach(updateClip);
@@ -79,33 +101,36 @@ document.addEventListener('visibilitychange', syncClips);
 reducedMotion.addEventListener('change', syncClips);
 const clips = new IntersectionObserver(
   (entries) => {
-    for (const { target, isIntersecting } of entries) {
-      target.dataset.visible = isIntersecting ? 'yes' : 'no';
-      if (isIntersecting) {
-        if (!target.src) target.src = target.dataset.src;
-        if (target.hasAttribute('data-autoplay')) updateClip(target);
-      } else target.pause();
+    for (const { target, isIntersecting, intersectionRatio } of entries) {
+      if (!target.isConnected) continue;
+      target.dataset.visible = isIntersecting && intersectionRatio >= 0.15 ? 'yes' : 'no';
+      updateClip(target);
     }
   },
   { threshold: 0.15 },
 );
+document.querySelector('main').addEventListener(
+  'scroll',
+  () => {
+    if (!touchScreen.matches && !phone.matches) return;
+    if (!scrolling) {
+      scrolling = true;
+      clearTimeout(advance);
+      clearTimeout(preload);
+    }
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      scrolling = false;
+      syncClips();
+      syncPlayback();
+    }, 180);
+  },
+  { capture: true, passive: true },
+);
 function connectClips(root) {
   root.querySelectorAll('video[data-src]').forEach((video) => {
-    video.muted = true;
+    preparePreview(video);
     clips.observe(video);
-    const card = video.closest('button');
-    if (!card) return;
-    const preview = () => {
-      if (!reducedMotion.matches) video.play().catch(() => {});
-    };
-    const reset = () => {
-      if (!video.hasAttribute('data-autoplay')) video.pause();
-    };
-    card.addEventListener('mouseenter', preview);
-    card.addEventListener('focus', preview);
-    card.addEventListener('mouseleave', reset);
-    card.addEventListener('blur', reset);
-    card.addEventListener('touchstart', preview, { passive: true });
   });
 }
 function swapClips(root, markup) {
@@ -133,7 +158,7 @@ function thumbnail(id, path, extra = '', format = 'webp') {
 function clip(id, path, overlay = '', auto = true) {
   return picture(id).replace(
     '</i>',
-    `<video data-src="${mediaRoot}/${path}.mp4" muted loop playsinline preload="metadata" ${auto ? 'data-autoplay' : ''}></video>${overlay}</i>`,
+    `<video poster="${mediaRoot}/${path}.preview.webp" data-src="${mediaRoot}/${path}.mp4" muted loop playsinline preload="none" ${auto ? 'data-autoplay' : ''}></video>${overlay}</i>`,
   );
 }
 const trendingImages = [

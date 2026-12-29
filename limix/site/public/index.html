@@ -61,7 +61,7 @@
         <div class="links">
           <button data-go="guides">
             <i data-icon="newspaper"></i><span data-en="Blog" data-vi="Bài viết"></span></button
-          ><button data-go="tai-ve">
+          ><button data-action="downloads">
             <i data-icon="crown"></i><span data-en="Download" data-vi="Tải về"></span>
           </button>
         </div>
@@ -297,8 +297,8 @@
             <section id="gallery">
               <h3 data-en="Inspiration gallery" data-vi="Thư viện ý tưởng"></h3>
               <p
-                data-en="Choose a scene to edit its prompt in the studio."
-                data-vi="Chọn một cảnh để chỉnh sửa câu lệnh tương ứng."
+                data-en="Explore the clips below. Select a scene to load its prompt, then adjust the camera, lighting and motion."
+                data-vi="Chọn một cảnh bên dưới để mở câu lệnh mẫu. Bạn có thể thay đổi góc máy, ánh sáng và chuyển động theo ý mình."
               ></p>
               <div id="mosaic"></div>
             </section>
@@ -307,6 +307,11 @@
                 data-en="Build your AI video prompt in 4 steps"
                 data-vi="Viết lệnh tạo video AI trong 4 bước"
               ></h2>
+              <p
+                class="section-copy"
+                data-en="Plan the scene, direct the camera and prepare a prompt for your video tool, starting from text or a photo."
+                data-vi="Bắt đầu từ một dòng mô tả hoặc một bức ảnh. Lên bố cục, chọn chuyển động và hoàn thiện câu lệnh cho công cụ tạo video của bạn."
+              ></p>
               <div class="grid" id="steps"></div>
             </section>
             <section id="ky-nang" class="center">
@@ -327,85 +332,86 @@
             </section>
             <div id="features"></div>
             <section class="center" id="hoi-dap">
-              <h2 data-en="Frequently asked questions" data-vi="Câu hỏi thường gặp"></h2>
+              <h2
+                data-en="Frequently asked questions about Limix Media"
+                data-vi="Câu hỏi thường gặp về Limix Media"
+              ></h2>
               <div id="faq"></div>
             </section>
             <section id="guides">
+              <small class="eyebrow" data-en="From the blog" data-vi="Góc chia sẻ"></small>
               <h2 data-en="AI video guides & tutorials" data-vi="Hướng dẫn làm video AI"></h2>
               <div id="articles" class="grid"></div>
+              <button
+                class="all-guides"
+                data-action="guides"
+                data-en="View all posts →"
+                data-vi="Xem tất cả bài viết →"
+              ></button>
             </section>
-            <section class="split" id="tai-ve">
+            <section class="split" id="start-now">
               <div>
-                <h2 class="accent" data-en="Download the desktop app" data-vi="Tải ứng dụng máy tính"></h2>
+                <h2
+                  class="accent"
+                  data-en="Start planning your first video with Limix Media"
+                  data-vi="Lên ý tưởng cho video đầu tiên cùng Limix Media"
+                ></h2>
                 <p
-                  data-en="Limix Studio is not available yet. Download links will be enabled after release."
-                  data-vi="Limix Studio chưa phát hành. Các liên kết tải xuống sẽ được bật sau khi có tệp chính thức."
+                  data-en="Choose a scene, describe the action and turn your idea into a prompt for your favorite video model."
+                  data-vi="Chọn một cảnh, mô tả chuyển động và soạn câu lệnh cho mô hình video bạn muốn dùng."
                 ></p>
-                <div class="downloads">
-                  <span
-                    class="download-disabled gradient"
-                    aria-disabled="true"
-                    data-en="Windows · Sắp phát hành"
-                    data-vi="Windows · Sắp phát hành"
-                    >Windows · Sắp phát hành</span
-                  >
-                  <span
-                    class="download-disabled"
-                    aria-disabled="true"
-                    data-en="macOS Apple Silicon · Sắp phát hành"
-                    data-vi="macOS Apple Silicon · Sắp phát hành"
-                    >macOS Apple Silicon · Sắp phát hành</span
-                  >
-                  <span
-                    class="download-disabled"
-                    aria-disabled="true"
-                    data-en="macOS Intel · Sắp phát hành"
-                    data-vi="macOS Intel · Sắp phát hành"
-                    >macOS Intel · Sắp phát hành</span
-                  >
-                  <span
-                    class="download-disabled"
-                    aria-disabled="true"
-                    data-en="Linux AppImage · Sắp phát hành"
-                    data-vi="Linux AppImage · Sắp phát hành"
-                    >Linux AppImage · Sắp phát hành</span
-                  >
-                  <span
-                    class="download-disabled"
-                    aria-disabled="true"
-                    data-en="Linux DEB · Sắp phát hành"
-                    data-vi="Linux DEB · Sắp phát hành"
-                    >Linux DEB · Sắp phát hành</span
-                  >
-                  <span
-                    class="download-disabled"
-                    aria-disabled="true"
-                    data-en="All releases · Not available yet"
-                    data-vi="Bản phát hành · Chưa có"
-                  ></span>
-                </div>
+                <button
+                  class="gradient"
+                  data-action="create"
+                  data-en="Create your first prompt →"
+                  data-vi="Tạo câu lệnh đầu tiên →"
+                ></button>
               </div>
               <div id="outro"></div>
             </section>
           </div>
           <footer>
-            <div><a class="brand" href="/">Limix Media</a>© 2026 Leox ৹ Limix AI</div>
+            <div>
+              <a class="brand" href="/">Limix Media</a>
+              <span
+                data-en="Plan AI videos from text and photos with Limix Media."
+                data-vi="Soạn câu lệnh tạo video AI từ văn bản và hình ảnh cùng Limix Media."
+              ></span>
+              <button
+                data-go="ky-nang"
+                data-en="Discover Limix Media →"
+                data-vi="Khám phá Limix Media →"
+              ></button>
+              <small>© 2026 Leox ৹ Limix AI</small>
+            </div>
+            <div id="footer-models"></div>
+            <div>
+              <b data-en="Guides" data-vi="Hướng dẫn"></b>
+              <button data-go="cach-dung" data-en="Getting started" data-vi="Cách sử dụng"></button>
+              <button
+                data-mode="Text to Video"
+                data-en="Text to video"
+                data-vi="Văn bản thành video"
+              ></button>
+              <button data-mode="Image to Video" data-en="Image to video" data-vi="Ảnh thành video"></button>
+              <button data-go="guides" data-en="Video tutorials" data-vi="Hướng dẫn làm video"></button>
+            </div>
             <div>
               <b data-en="Studio" data-vi="Phòng sáng tạo">Studio</b
               ><button data-go="templates" data-en="Templates" data-vi="Bản mẫu">Templates</button
               ><button data-go="gallery" data-en="Gallery" data-vi="Thư viện">Gallery</button
               ><button data-go="hoi-dap" data-en="FAQ" data-vi="Hỏi đáp">FAQ</button>
+              <button data-action="mcp">MCP</button>
+              <button data-action="downloads" data-en="Download" data-vi="Tải về"></button>
             </div>
             <div>
-              <b>Limix Media</b><a href="/dang-ky" data-en="Sign up" data-vi="Đăng ký"></a
+              <b data-en="Support" data-vi="Hỗ trợ"></b
+              ><a href="/dang-ky" data-en="Sign up" data-vi="Đăng ký"></a
               ><a href="https://github.com/leomieo/limix-bot">GitHub</a
               ><a href="https://github.com/leomieo/limix-skill-hub" data-en="Skills" data-vi="Kỹ năng"
                 >Skills</a
               >
-            </div>
-            <div>
-              <b data-en="Support" data-vi="Hỗ trợ"></b><a href="https://zalo.me/0977242439">Zalo</a
-              ><a href="https://t.me/leox247">Telegram</a
+              <a href="https://zalo.me/0977242439">Zalo</a><a href="https://t.me/leox247">Telegram</a
               ><a
                 href="https://github.com/leomieo/limix-bot/blob/main/SECURITY.md"
                 data-en="Security"
@@ -413,7 +419,59 @@
                 >Security</a
               >
             </div>
+            <div class="footer-lang">
+              <button data-lang="vi">Tiếng Việt</button><button data-lang="en">English</button>
+            </div>
           </footer>
+          <template id="tai-ve"
+            ><h2 data-en="Download Limix Studio" data-vi="Tải Limix Studio"></h2>
+            <p
+              data-en="The installer is not available yet."
+              data-vi="Limix Studio chưa phát hành. Các liên kết tải xuống sẽ được bật sau khi có tệp chính thức."
+            ></p>
+            <div class="downloads">
+              <span
+                class="download-disabled gradient"
+                aria-disabled="true"
+                data-en="Windows · Coming soon"
+                data-vi="Windows · Sắp phát hành"
+                >Windows · Sắp phát hành</span
+              >
+              <span
+                class="download-disabled"
+                aria-disabled="true"
+                data-en="macOS Apple Silicon · Coming soon"
+                data-vi="macOS Apple Silicon · Sắp phát hành"
+                >macOS Apple Silicon · Sắp phát hành</span
+              >
+              <span
+                class="download-disabled"
+                aria-disabled="true"
+                data-en="macOS Intel · Coming soon"
+                data-vi="macOS Intel · Sắp phát hành"
+                >macOS Intel · Sắp phát hành</span
+              >
+              <span
+                class="download-disabled"
+                aria-disabled="true"
+                data-en="Linux AppImage · Coming soon"
+                data-vi="Linux AppImage · Sắp phát hành"
+                >Linux AppImage · Sắp phát hành</span
+              >
+              <span
+                class="download-disabled"
+                aria-disabled="true"
+                data-en="Linux DEB · Coming soon"
+                data-vi="Linux DEB · Sắp phát hành"
+                >Linux DEB · Sắp phát hành</span
+              >
+              <span
+                class="download-disabled"
+                aria-disabled="true"
+                data-en="All releases · Not available yet"
+                data-vi="Bản phát hành · Chưa có"
+              ></span></div
+          ></template>
         </main>
         <div class="bonus">
           <button data-action="hideGift" aria-label="Close"><i data-icon="x"></i></button

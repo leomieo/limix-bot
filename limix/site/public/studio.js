@@ -203,6 +203,8 @@ const vietnameseLabels = {
 const localLabel = (value) =>
   lang === 'vi' && Object.hasOwn(vietnameseLabels, value) ? vietnameseLabels[value] : value;
 function translateSample(text) {
+  const film = Object.values(filmPrompts).find(([, , a, b]) => a === text || b === text);
+  if (film) return t(film[2], film[3]);
   const id = englishScenes.findIndex((item, i) => item[1] === text || vietnameseScenes[i][1] === text);
   return id < 0 ? text : scenes[id][1];
 }
@@ -412,8 +414,67 @@ function renderTrending() {
     })
     .join('');
   $('#trends').scrollLeft = 0;
+  requestAnimationFrame(syncArrows);
+}
+const filmPrompts = {
+  'cine-01': [
+    'Kitchen vlog',
+    'Nhật ký vào bếp',
+    'A woman smiles at the camera in a sunny kitchen, then steps back to reveal her ingredients.',
+    'Cô gái cười với máy quay trong căn bếp đầy nắng rồi lùi lại để lộ nguyên liệu trên bàn.',
+  ],
+  'cine-02': [
+    'Studio interview',
+    'Phỏng vấn tại trường quay',
+    'A talk show host turns toward the camera. Keep the city lights soft behind him.',
+    'Người dẫn chương trình quay về phía máy quay. Đèn thành phố sau lưng anh mờ nhẹ.',
+  ],
+  'cine-03': [
+    'The final bow',
+    'Lời chào cuối',
+    'A performer in red suspenders juggles oranges in warm light, then bows with a hand on his chest.',
+    'Dưới ánh đèn vàng, người nghệ sĩ đeo dây quần đỏ tung hứng những quả cam rồi đặt tay lên ngực cúi chào.',
+  ],
+  'cine-04': [
+    'Summer lemonade',
+    'Ly nước mùa hè',
+    'Follow pink lemonade pouring into a glass of ice and berries in slow motion.',
+    'Máy quay bám theo dòng nước chanh hồng chảy chậm vào ly đá có quả mọng và bạc hà.',
+  ],
+  'aigc-01': [
+    'A surprising guest',
+    'Vị khách bất ngờ',
+    'An elephant walks into a family dinner. Widen the shot to reveal the startled guests.',
+    'Một chú voi bước vào phòng ăn dưới ánh đèn chùm. Máy quay lùi lại để lộ vẻ ngạc nhiên của cả gia đình.',
+  ],
+  'aigc-02': [
+    'On the porch',
+    'Chuyện bên hiên nhà',
+    'An older man and a young woman chat on a porch. Hold a medium shot as they exchange a smile.',
+    'Một ông lão trò chuyện cùng cô gái trẻ ngoài hiên nhà. Giữ trung cảnh khi hai người nhìn nhau mỉm cười.',
+  ],
+  'aigc-03': [
+    'Twilight flight',
+    'Chuyến bay lúc chạng vạng',
+    'Track a white owl gliding between dark trees at dusk. Keep its wings sharp against the blue sky.',
+    'Máy quay theo sát một con cú trắng lướt giữa những tán cây lúc chạng vạng. Đôi cánh nổi rõ trên nền trời xanh thẫm.',
+  ],
+  'aigc-04': [
+    'Ducklings',
+    'Đàn vịt con',
+    'Follow a line of ducklings across a sunlit wooden floor at eye level.',
+    'Đàn vịt con nối đuôi nhau trên sàn gỗ ngập nắng. Máy quay đặt ngang tầm mắt đàn vịt, tiếng chân lạch bạch khe khẽ.',
+  ],
+};
+function filmText(file) {
+  const [en, vi, a, b] = filmPrompts[file];
+  return [t(en, vi), t(a, b)];
 }
 function gallery() {
+  $('#footer-models').innerHTML =
+    `<b>${t('Models', 'Mô hình')}</b>` +
+    [1, 2, 5, 6, 3, 7, 8].map((id) => `<button data-model="${id}">${models[id]}</button>`).join('');
+
   $('#ideas').innerHTML = [1, 4, 5, 6, 7, 8, 9, 12]
     .map((id, i) => `<button data-scene="${id}">${thumbnail(id, promptImages[i])}${scenes[id][0]}</button>`)
     .join('');
@@ -426,22 +487,12 @@ function gallery() {
       )
       .join(''),
   );
-  const names = [
-    'Cinematic Trailer',
-    'Product Showcase',
-    'Talking Avatar',
-    'Anime Scene',
-    'Nature B-roll',
-    'Neon City',
-    'Food Close-up',
-    'Fantasy Landscape',
-  ];
   swapClips(
     $('#samples'),
     [12, 15, 7, 2, 13, 4, 6, 11]
       .map(
         (id, i) =>
-          `<button class="card" data-scene="${id}">${clip(id, 'landing/videos/' + sampleVideos[i], `<span><b>${icon('sparkles')}${t('Use template', 'Dùng mẫu')}</b></span>`)}${localLabel(names[i])}</button>`,
+          `<button class="card" data-film="${sampleVideos[i]}">${clip(id, 'landing/videos/' + sampleVideos[i], `<span><b>${icon('sparkles')}${t('Use template', 'Dùng mẫu')}</b></span>`)}${filmText(sampleVideos[i])[0]}</button>`,
       )
       .join(''),
   );
@@ -464,7 +515,7 @@ function gallery() {
     [12, 13, 3, 14, 2, 4, 8, 15, 11, 0, 7, 5]
       .map(
         (id, i) =>
-          `<button style="--aspect:${aspects[i]}" data-scene="${id}">${clip(id, 'landing/videos/' + mosaicVideos[i])}<span>${scenes[id][1]}<b>${icon('sparkles')}${t('Use this prompt', 'Dùng câu lệnh')} ↗</b></span></button>`,
+          `<button style="--aspect:${aspects[i]}" data-film="${mosaicVideos[i]}">${clip(id, 'landing/videos/' + mosaicVideos[i])}<span>${filmText(mosaicVideos[i])[1]}<b>${icon('sparkles')}${t('Use this prompt', 'Dùng câu lệnh')} ↗</b></span></button>`,
       )
       .join(''),
   );
@@ -544,10 +595,10 @@ function guide() {
       ],
     ],
   );
-  $('#articles').innerHTML = articles
+  $('#articles').innerHTML = [articles[1], articles[2], articles[0]]
     .map(
       ([name, text], i) =>
-        `<article>${thumbnail([4, 10, 5][i], ['blog/front-row-ai-video', 'blog/gemini-omni-pricing', 'blog/how-to-use-grok-imagine'][i], '', 'jpg')}<h4>${name}</h4><p>${text}</p></article>`,
+        `<article><button data-article="${i}">${thumbnail([4, 10, 5][i], ['blog/front-row-ai-video', 'blog/gemini-omni-pricing', 'blog/how-to-use-grok-imagine'][i], '', 'jpg')}<small>${t('Tutorial', 'Hướng dẫn')} · ${t('Prompt tips', 'Mẹo viết lệnh')}</small><h4>${name}</h4><p>${text}</p></button></article>`,
     )
     .join('');
   const questions = t(
@@ -596,8 +647,40 @@ function guide() {
       ],
     ],
   );
+  questions.push(
+    [
+      t('Can I plan a scene with sound?', 'Tôi có thể thêm âm thanh vào câu lệnh không?'),
+      t(
+        'In Generate, enable audio and describe the voice, dialogue and background sounds.',
+        'Trong Tạo lệnh, bật âm thanh rồi mô tả giọng nói, lời thoại và âm nền. Hãy chọn công cụ tạo video có hỗ trợ âm thanh.',
+      ),
+    ],
+    [
+      t('How do I adapt a template?', 'Làm sao để tùy chỉnh mẫu?'),
+      t(
+        'Select a clip in the gallery. Change the subject or camera move in the editor.',
+        'Chọn một đoạn phim trong Thư viện ý tưởng. Thay chủ thể hoặc chuyển động máy quay trong ô soạn thảo rồi bấm Tạo lệnh.',
+      ),
+    ],
+    [
+      t('Can I plan vertical videos?', 'Có thể soạn lệnh cho video dọc không?'),
+      t(
+        'Choose 9:16 in output settings and keep important details near the center of the frame.',
+        'Chọn tỉ lệ 9:16 trong phần Đầu ra. Mô tả chủ thể ở gần giữa khung hình để tránh bị cắt ở hai bên.',
+      ),
+    ],
+    [
+      t('When can I download Limix Studio?', 'Khi nào có thể tải Limix Studio?'),
+      t(
+        'The desktop installer has not been released. You can use the web editor now.',
+        'Bộ cài máy tính chưa phát hành. Bạn có thể dùng trình soạn lệnh trên web ngay bây giờ.',
+      ),
+    ],
+  );
   $('#faq').innerHTML = questions
-    .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
+    .map(
+      ([q, a]) => `<details name="faq"><summary>${q}${icon('chevron-down')}</summary><p>${a}</p></details>`,
+    )
     .join('');
 }
 let showcaseIndex = 0;
@@ -712,6 +795,7 @@ function drawer(open) {
   $('#bottom').inert = open;
 }
 function go(id) {
+  if (id === 'tai-ve') return actions.downloads();
   drawer(false);
   dialog.close();
   $('#' + id).scrollIntoView({ block: 'start' });
@@ -875,6 +959,7 @@ function preset(index) {
 }
 function openGenerate() {
   $('#home').hidden = true;
+  $('main').scrollTo({ top: 0, behavior: 'instant' });
   $('#generate').hidden = false;
   $('main').classList.add('generating');
   $$('#navigation [data-action]').forEach((button) =>
@@ -938,6 +1023,21 @@ function showNews() {
   );
 }
 const actions = {
+  downloads: () => {
+    const fragment = $('#tai-ve').content.cloneNode(true);
+    fragment.querySelectorAll('[data-en]').forEach((el) => (el.textContent = el.dataset[lang]));
+    const title = fragment.querySelector('h2');
+    modal(title.textContent, '');
+    title.remove();
+    content.append(fragment);
+  },
+  guides: () =>
+    modal(
+      t('All guides', 'Tất cả bài viết'),
+      $$('#articles h4')
+        .map((h, i) => `<button data-article="${i}">${h.textContent} →</button>`)
+        .join(''),
+    ),
   create: openGenerate,
   explore: () => go('gallery'),
   history: historyList,
@@ -1021,6 +1121,14 @@ document.addEventListener('click', (event) => {
   const d = button.dataset;
   if (button.closest('aside') && !d.group) drawer(false);
   if (d.action && actions[d.action]) return actions[d.action]();
+  if (d.article) {
+    const article = $$('#articles article')[+d.article];
+    const file = ['cine-03', 'aigc-02', 'aigc-03'][+d.article];
+    return modal(
+      article.querySelector('h4').textContent,
+      `<p>${article.querySelector('p').textContent}</p><h4>${t('Try this shot', 'Thử với cảnh này')}</h4><p>${filmText(file)[1]}</p><button class="gradient" data-film="${file}">${t('Use this prompt', 'Dùng câu lệnh')} →</button>`,
+    );
+  }
   if (d.workpick) {
     if (d.workpick === 'model') $('#workspaceModelName').textContent = d.value;
     if (d.workpick === 'output') $('#workspaceOutputName').textContent = d.value;
@@ -1063,6 +1171,12 @@ document.addEventListener('click', (event) => {
   if (d.pick) {
     setOption(d.pick, d.value);
     return dialog.close();
+  }
+  if (d.film && Object.hasOwn(filmPrompts, d.film)) {
+    setOption('type', 'AI Video');
+    setOption('mode', 'Text to Video');
+    promptBox.value = filmText(d.film)[1];
+    return edit();
   }
   if (d.scene) return scene(+d.scene);
   if (d.preset) return preset(+d.preset);
@@ -1123,6 +1237,19 @@ promptBox.onkeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
 };
 $$('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+function syncArrows() {
+  for (const row of $$('.heading + .row')) {
+    const arrows = row.previousElementSibling.querySelector('.arrows');
+    if (!arrows) continue;
+    arrows.firstElementChild.hidden = row.scrollLeft < 1;
+    arrows.lastElementChild.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+  }
+}
+const rowObserver = new ResizeObserver(syncArrows);
+$$('.heading + .row').forEach((row) => {
+  row.addEventListener('scroll', syncArrows, { passive: true });
+  rowObserver.observe(row);
+});
 $$('.arrows').forEach(
   (el) =>
     (el.innerHTML = `<button data-slide="-1" aria-label="Previous">${icon('chevron-left')}</button><button data-slide="1" aria-label="Next">${icon('chevron-right')}</button>`),
