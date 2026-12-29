@@ -142,9 +142,9 @@ h3 {
   justify-content: center;
   height: 40px;
   background:
-    radial-gradient(ellipse at 16% 0%, #0b8790, transparent 44%),
-    radial-gradient(ellipse at 91% 100%, #0d746f, transparent 32%),
-    linear-gradient(110deg, #063d45, #087f88, #073942);
+    radial-gradient(ellipse at 16% 0%, #b52a3c, transparent 44%),
+    radial-gradient(ellipse at 91% 100%, #7d1832, transparent 32%),
+    linear-gradient(110deg, #4b1028, #a5223c, #3c1026);
   color: #fff;
 }
 .promo:before,
@@ -185,7 +185,7 @@ h3 {
   color: white;
 }
 .promo button:first-child svg {
-  color: #67efbb;
+  color: #ffb25e;
   fill: currentColor;
   width: 15px;
 }
