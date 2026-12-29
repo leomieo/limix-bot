@@ -378,7 +378,7 @@ function navigation() {
 function renderOptions() {
   for (const key of ['type', 'mode', 'model']) {
     $('[data-choose=' + key + ']').innerHTML =
-      (key === 'model' ? '<img alt="" src="/favicon.svg">' : '') +
+      (key === 'model' ? '<img alt="" src="/assets/limix.svg">' : '') +
       '<span>' +
       localLabel(settings[key]) +
       '</span>' +

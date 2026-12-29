@@ -141,7 +141,7 @@
  ${google}<div class="alternatives">${signup}<span>·</span>${login}</div>${button('dismiss', tr('Not now', 'Để sau'), 'later')}`;
     } else if (view === 'account') {
       heading = tr('Your', 'Tài khoản') + ' <strong>Limix Studio</strong>';
-      html = `<div class="profile"><img src="/favicon.svg" alt=""><b></b><p></p></div>
+      html = `<div class="profile"><img src="/assets/limix.svg" alt=""><b></b><p></p></div>
  ${account.linked ? `<p>${tr('Google connected', 'Đã liên kết Google')}</p>` : button('link', googleMark + tr('Link Google', 'Liên kết Google'), 'primary')}
  ${button('dismiss', tr('Continue', 'Tiếp tục'), 'primary') + button('logout', tr('Sign out', 'Đăng xuất'))}`;
     } else if (view === 'waiting') {
