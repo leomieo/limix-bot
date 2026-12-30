@@ -1,3 +1,15 @@
+Limix Bot 0.3.215
+
+## Tiếng Việt
+
+- **Đọc Plugin**: Chấp nhận cả tên loại thành phần số ít và số nhiều, giúp bot tránh lỗi khi gọi Skill, Resource, Framework hoặc Guardrail.
+- **Khôi phục lời gọi**: Khi bot gọi sai tên hoặc mã phiên bản của plugin local đang được gắn, trả hướng dẫn sửa đúng tham số thay vì lặp lỗi chung. Không tự chuyển phiên bản, không cấp quyền cho bot khác và không bỏ kiểm tra digest.
+
+## English
+
+- **Plugin reads**: Accept singular and plural component-kind names for skills, resources, frameworks and guardrails.
+- **Read recovery**: For an assigned local plugin, return actionable exact-argument guidance when the component name or revision is wrong. Never silently change revision or grant cross-bot access.
+
 Limix Bot 0.3.214
 
 ## Tiếng Việt

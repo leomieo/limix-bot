@@ -829,8 +829,9 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     return { text: JSON.stringify(result) };
   }
   if (name === "plugin_read") {
-    const result = await api("/api/internal/plugin-read", { method: "POST", body: JSON.stringify(args) });
-    return { text: String(result.text) };
+    const result = await apiResponse("/api/internal/plugin-read", { method: "POST", body: JSON.stringify(args) });
+    if (!result.ok) return { text: String(result.body.error ?? "Plugin read failed. Check the assigned plugin listing; do not retry unchanged arguments."), isError: true };
+    return { text: String(result.body.text) };
   }
   if (name === "creative_artifact") {
     const result = await api("/api/internal/creative-artifact", { method: "POST", body: JSON.stringify(args) });

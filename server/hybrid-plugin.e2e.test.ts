@@ -87,6 +87,16 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
     const args={plugin_id:id,sha256,kind:"resources",name:"evidence-checklist"};
     const readResult = await callTool("plugin_read", args, toolCallContextFromEnv(mounted));
     expect(readResult.text).toBe(local.components.resources[0].content);
+    const skillArgs = { plugin_id: id, sha256, kind:"skill", name:"research-brief" };
+    expect((await callTool("plugin_read", skillArgs, toolCallContextFromEnv(mounted))).text).toBe(local.components.skills[0].content);
+    expect((await callTool("plugin_read", {...args,kind:"resource"}, toolCallContextFromEnv(mounted))).text).toBe(local.components.resources[0].content);
+    const wrongDigest = await callTool("plugin_read", {...skillArgs,sha256:"not-a-digest"}, toolCallContextFromEnv(mounted));
+    expect(wrongDigest.isError).toBe(true);
+    expect(wrongDigest.text).toContain(JSON.stringify({...skillArgs,kind:"skills"}));
+    expect(wrongDigest.text).not.toContain(local.components.skills[0].content);
+    const wrongName = await callTool("plugin_read", {...skillArgs,name:"not-a-skill"}, toolCallContextFromEnv(mounted));
+    expect(wrongName.isError).toBe(true);
+    expect(wrongName.text).toContain("research-brief");
     const snippet = await callTool("plugin_read", {...args,query:"observation"}, toolCallContextFromEnv(mounted));
     expect(JSON.parse(snippet.text)[0].line).toBe(1);
     const remoteArgs = {plugin_id:remote.id,sha256:remote.sha256,kind:"skills",name:"research-notes"};
@@ -95,6 +105,10 @@ it("reviews and pins plugin content, reads it through a bot turn, and revokes a 
     await call("/api/internal/plugin-read",remoteArgs,{...options,status:403});
     await call(endpoint,{action:"assign",id,sha256,target:"bot",key:bot.id,enabled:false});
     await call("/api/internal/plugin-read",args,{...options,status:403});
+    const revoked = await callTool("plugin_read", {...skillArgs,sha256:"not-a-digest"}, toolCallContextFromEnv(mounted));
+    expect(revoked.isError).toBe(true);
+    expect(revoked.text).not.toContain(sha256);
+    expect(revoked.text).not.toContain("research-brief");
     expect(await slash(bot.id)).not.toContainEqual(expect.objectContaining({name:"research-brief",pluginId:id}));
   } finally { await fixture.close(); rmSync(scratch,{recursive:true,force:true}); }
 },150000);
