@@ -10076,6 +10076,7 @@ async function runClaimedGroupMemberTurn(
   let roomFailure: string | undefined;
   const reportDispatchError = (message: string) => { roomFailure = message; onDispatchError?.(message); };
   try {
+  toolScopeForTurn(bot.id);
   assertWithinBudget(cfg, DATA_DIR);
   assertModelVariantSupported(preparedSelection, instance.adapter.capabilities);
   const integrations: NonNullable<Parameters<typeof instance.adapter.sendTurn>[0]["integrations"]> = {};
@@ -10925,7 +10926,7 @@ async function runClaimedGroupMemberTurn(
     reportDispatchError(message);
     if (orchestration) {
       orchestration.result.outcome = isSpendCap ? "spend_capped" : "dispatch_failed";
-      if (isSpendCap) orchestration.result.stopReason = message;
+      if (isSpendCap || isToolScopeError) orchestration.result.stopReason = message;
     }
     return isToolScopeError;
   } finally {

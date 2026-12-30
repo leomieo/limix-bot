@@ -76,7 +76,10 @@ export async function readPluginComponent(hub: Hub, resolve: Resolve, bot: {id:s
     if (input.data.file_uri || input.data.directory_uri) return denied;
     const help = hub.localComponentHelp(bot, allowed(), id, sha256, kind);
     if (!help) return denied;
-    if (!help.names.includes(name)) return { status: 403, body: { error: "Component name unavailable in the assigned local plugin. Available " + kind + ": " + JSON.stringify(help.names) + ". Choose the exact name; do not repeat unchanged arguments." } };
+    if (!help.names.includes(name)) {
+      const selection = { plugin_id: id, sha256: help.sha256, kind };
+      return { status: 403, body: { error: "Component name unavailable in the assigned local plugin. Use " + JSON.stringify(selection) + " and choose an exact name from " + JSON.stringify(help.names) + ". Do not retry if none matches." } };
+    }
     const retry = { plugin_id: id, sha256: help.sha256, kind, name, ...(input.data.query ? { query: input.data.query } : {}) };
     return { status: 403, body: { error: "Plugin revision does not match the assigned local plugin. Retry once with these exact arguments: " + JSON.stringify(retry) + ". The original request was not read." } };
   }

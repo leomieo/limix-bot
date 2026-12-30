@@ -38,7 +38,9 @@ it("corrects metadata without reading an incorrect digest and rejects unassigned
   expect(r.body).toMatchObject({error:expect.stringContaining(JSON.stringify({...args,kind:"skills"}))});
   const rejected=await read({...args,sha256:bad},other);expect(rejected.status).toBe(403);expect(JSON.stringify(rejected)).not.toContain(sha);
  }
- const mismatch=await read({...args,name:"bad"});expect(mismatch.status).toBe(403);expect(JSON.stringify(mismatch)).toContain(names.skills);
+ const mismatch=await read({...args,name:"bad",sha256:"bad"});expect(mismatch.status).toBe(403);
+ expect(JSON.stringify(mismatch)).toContain(names.skills);expect(JSON.stringify(mismatch)).toContain(sha);
+ expect(JSON.stringify(mismatch)).not.toContain(content.skills);
  expect((await read({...args,kind:"not-a-kind"})).status).toBe(400);
  expect((await read({...args,query:"search"})).status).toBe(400);
  expect((await read({...args,file_uri:"skill://file"})).status).toBe(403);
