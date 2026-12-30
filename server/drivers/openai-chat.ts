@@ -1,3 +1,4 @@
+import { directMcpConnection } from "../host/mcp-direct.ts";
 import { HOST_SHELL_GUIDANCE, HOST_SHELL_TOOL } from "../host-shell.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createHash } from "node:crypto";
@@ -1056,6 +1057,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         queueing: true,
         ...(options.tools !== false ? { askTool: { kind: "native" as const, name: ASK_USER_TOOL } } : {}),
         guestTurns: "confined" },
+      ...(options.tools !== false ? { connectsUrlMcp: () => directMcpConnection() } : {}),
       sendTurn,
       interruptTurn: async (threadId, turnId) => {
         const turn = active.get(threadId);

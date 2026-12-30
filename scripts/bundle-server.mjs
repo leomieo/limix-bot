@@ -55,6 +55,7 @@ const ENTRY_POINTS = [
   "mcp-gate.ts",
   "hybrid-plugin-gateway.ts",
   "mcp-remote-proxy.ts",
+  "host/name-lookup-process.ts",
   "harness-mcp-proxy.ts",
   "drivers/agents-proxy.ts",
   "drivers/dweb-proxy.ts",

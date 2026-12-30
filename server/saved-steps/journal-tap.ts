@@ -28,14 +28,14 @@ function parse(line: string): Record<string, unknown> | null {
 export function createJournalTap(options: {
   post: (entry: JournalEntry, signal: AbortSignal) => Promise<unknown>;
   timeoutMs?: number;
-}): { request(line: string): void; leaveOut(id: unknown): void; response(line: string): Promise<void> } {
+}): { request(line: string, sentAt?: number): void; leaveOut(id: unknown): void; response(line: string): Promise<void> } {
   const timeoutMs = options.timeoutMs ?? 1000;
-  const pending = new Map<string | number, { tool: string; arguments: Record<string, unknown> }>();
+  const pending = new Map<string | number, { tool: string; arguments: Record<string, unknown>; sentAt: number }>();
   return {
     leaveOut(id) {
       if (typeof id === "string" || typeof id === "number") pending.delete(id);
     },
-    request(line) {
+    request(line, sentAt = Date.now()) {
       const frame = parse(line);
       if (!frame || frame.method !== "tools/call" || (typeof frame.id !== "string" && typeof frame.id !== "number")) return;
       const params = frame.params as { name?: unknown; arguments?: unknown } | undefined;
@@ -43,6 +43,7 @@ export function createJournalTap(options: {
       const args = params.arguments;
       pending.set(frame.id, {
         tool: params.name,
+        sentAt,
         arguments: typeof args === "object" && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {},
       });
     },

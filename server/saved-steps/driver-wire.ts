@@ -25,7 +25,7 @@ export interface SlimStructured {
   refusal?: { code?: string; message?: string };
 }
 export interface SlimResult { isError: boolean; rpcError?: true; structured?: SlimStructured }
-export interface JournalEntry { tool: string; arguments: Record<string, unknown>; result: SlimResult }
+export interface JournalEntry { tool: string; arguments: Record<string, unknown>; result: SlimResult; sentAt?: number }
 
 export const MAX_ELEMENTS = 1500;
 

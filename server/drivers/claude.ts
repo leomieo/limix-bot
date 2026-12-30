@@ -1,3 +1,4 @@
+import { directMcpConnection } from "../host/mcp-direct.ts";
 // Claude Code over stream-json both ways: prompt on stdin, one retained CLI process per thread,
 // each turn settled by the CLI's own `result` frame.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -777,6 +778,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const environment = (model?: string | null) =>
       claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment, Boolean(config.endpointModels), config.bedrock === true);
     const catalogEnv = environment();
+    const failedUrlWait = new Map<string, number>();
     if (inheritsUserConfig(catalogEnv)) {
       console.error(`claude (${instanceId}): OMB_CLAUDE_INHERIT_USER_CONFIG=1 — bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
     }
@@ -1326,6 +1328,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         return { turnId };
       }
 
+      const childStartedAt = Date.now();
       let child: ReturnType<typeof spawnCli>;
       try {
         child = spawnCli(config.cli, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { rw: [...(turn.guestConfined ? [] : turn.workingFolders ?? []), ...(broker ? [broker.socketPath] : [])], ...(hookTokenPath ? { ro: [dirname(hookTokenPath)] } : {}) } }, "bot");
@@ -1490,6 +1493,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
               const failedMcp = failedCustomMcp(o.mcp_servers, session.turn?.input.integrations?.custom);
               if (failedMcp.mcpFailed?.length) session.mcpStartupFailure ??= "custom";
+              for (const [name, server] of Object.entries(session.turn?.input.integrations?.custom ?? {})) {
+                if (!("url" in server)) continue;
+                const key = JSON.stringify([name, server.url]);
+                if (!failedMcp.mcpFailed?.includes(name)) failedUrlWait.delete(key);
+                else if (Date.now() - childStartedAt >= 20_000 && directMcpConnection(env)) {
+                  if (failedUrlWait.size >= 128) failedUrlWait.delete(failedUrlWait.keys().next().value!);
+                  failedUrlWait.set(key, Date.now());
+                }
+              }
               emit({ ...base(threadId, currentTurnId()), type: "session.started", sessionId: o.session_id, model: o.model, ...(retry.rebuilt ? { rebuilt: true } : {}), ...failedMcp });
               if (retry.rebuilt) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: rebuiltSessionNotice("Claude Code") });
               retry.rebuilt = false;
@@ -2061,6 +2073,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           },
           localComputerMcp: true,
           hooks: true, askTool: { kind: "mcp", server: "ogb", name: "ask_user" },
+        },
+        connectsUrlMcp: (name, server) => {
+          const key = JSON.stringify([name, server.url]);
+          const at = failedUrlWait.get(key);
+          if (at === undefined || Date.now() - at >= 30 * 60_000) {
+            failedUrlWait.delete(key);
+            return false;
+          }
+          return directMcpConnection() && directMcpConnection(environment());
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,

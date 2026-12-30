@@ -198,3 +198,30 @@ it("forgets which Vault items a server could read when its bot's own server goes
   expect(cfg.mcpServers).toEqual({});
   expect(vault.mcpServerKeys("bot-server")).toEqual([]);
 });
+
+it("temporarily excludes an unavailable URL only for the permitted direct turn, and restores it on recovery", async () => {
+  const { cfg, data } = setup({ boxed: false });
+  const spec = { type: "http" as const, url: "http://127.0.0.1:12345/mcp", headers: {} };
+  cfg.mcpServers = { offline: { ...spec, enabled: true }, forbidden: { ...spec, enabled: true } };
+  const bot = { id: "a", name: "A", toolScope: { allow: ["mcp:offline:*"] } };
+  const told: string[] = [];
+  let up = false;
+  const seen: boolean[] = [];
+  const host = createMcpServersHost({
+    dataDir: data, cfg: () => cfg, persist: next => { cfg.mcpServers = next; },
+    bots: () => [bot], startsServers: () => true, boxed: () => false, policy: servers => servers,
+    tell: text => told.push(text), urlProbe: async (_url, patient) => { seen.push(patient); return up; },
+  });
+  const initial = host.mounted(bot);
+  expect((await host.reachable(bot, initial, () => false)).servers).toEqual(initial);
+  expect(seen).toEqual([]);
+  const unavailable = await host.reachable(bot, initial, () => true);
+  expect(unavailable.servers.offline).toBeUndefined();
+  expect(unavailable.off.map(x => x.name)).toEqual(["offline"]);
+  expect((await host.reachable(bot, initial, () => true)).off).toHaveLength(1);
+  expect(seen).toEqual([true, false]);
+  expect(told).toHaveLength(1);
+  up = true;
+  expect((await host.reachable(bot, initial, () => true)).servers).toEqual(initial);
+  expect(cfg.mcpServers.offline).toEqual({ ...spec, enabled: true });
+});

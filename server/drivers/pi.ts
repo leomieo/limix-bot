@@ -1,3 +1,4 @@
+import { directMcpConnection } from "../host/mcp-direct.ts";
 import { piModelId } from "./pi-model-id.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 // The pi coding agent (@earendil-works/pi-coding-agent) over its own stdio JSON-RPC mode
@@ -994,6 +995,16 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           // pi rejects an unsupported level and the turn keeps the engine default.
           effortLevels: EFFORT_LEVELS,
           queueing: true, askTool: { kind: "native", name: "ask_user" },
+        },
+        connectsUrlMcp: () => {
+          const env = { ...process.env, ...input.environment };
+          if (!directMcpConnection() || !directMcpConnection(env)) return false;
+          const home = env.HOME || env.USERPROFILE || homedir();
+          const settings = env.PI_CODING_AGENT_DIR ? join(env.PI_CODING_AGENT_DIR, "settings.json") : join(home, ".pi", "agent", "settings.json");
+          try {
+            const config = JSON.parse(readFileSync(settings, "utf8"));
+            return !config.httpProxy && !config.httpsProxy && !config.proxy;
+          } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT"; }
         },
         sendTurn,
         interruptTurn: async (threadId) => { await active.get(threadId)?.stop(); },

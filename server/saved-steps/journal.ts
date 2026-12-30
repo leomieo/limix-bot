@@ -1,7 +1,7 @@
 import type { JournalEntry } from "./driver-wire.ts";
 
 export interface JournalScope { botId: string; threadId: string; generation: string }
-export type JournalCapability = JournalScope & { kind: string; localVmTarget?: unknown; boxId?: string | null; teamComputerId?: string };
+export type JournalCapability = JournalScope & { kind: string; localVmTarget?: unknown; boxId?: string | null; teamComputerId?: string; turnStartedAt?: number };
 
 export function hostScope(capability: JournalCapability): JournalScope | null {
   if (capability.kind !== "computer" || capability.localVmTarget || capability.boxId !== undefined || capability.teamComputerId) return null;
@@ -16,10 +16,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 export function parseJournalEntry(body: unknown): JournalEntry | null {
   if (!isPlainObject(body)) return null;
-  const { tool, arguments: args, result } = body;
+  const { tool, arguments: args, result, sentAt } = body;
   if (typeof tool !== "string" || !TOOL_NAME.test(tool)) return null;
   if (!isPlainObject(args) || !isPlainObject(result) || typeof result.isError !== "boolean") return null;
-  return { tool, arguments: args, result: result as unknown as JournalEntry["result"] };
+  if (sentAt !== undefined && (typeof sentAt !== "number" || !Number.isSafeInteger(sentAt) || sentAt < 0)) return null;
+  return { tool, arguments: args, result: result as unknown as JournalEntry["result"], ...(typeof sentAt === "number" ? { sentAt } : {}) };
 }
 
 export interface RecordedCall extends JournalEntry { generation: string }
