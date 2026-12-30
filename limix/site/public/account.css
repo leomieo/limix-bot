@@ -235,6 +235,8 @@
   margin: 24px 0 14px;
 }
 #studioAccount input {
+  outline: none;
+  caret-color: white;
   background: #101015;
   padding: 12px 14px;
   border: var(--line);

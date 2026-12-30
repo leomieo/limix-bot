@@ -798,10 +798,6 @@ function edit() {
   go('home');
   const editor = $('#editor');
   editor.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  editor.classList.remove('editor-focus');
-  requestAnimationFrame(() => editor.classList.add('editor-focus'));
-  clearTimeout(edit.focusTimer);
-  edit.focusTimer = setTimeout(() => editor.classList.remove('editor-focus'), 1100);
   promptBox.focus({ preventScroll: true });
 }
 function setOption(key, value) {
