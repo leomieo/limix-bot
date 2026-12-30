@@ -49,7 +49,7 @@ header,
   color-scheme: dark;
   --line: 1px solid #ffffff1a;
   --glass: #10101866;
-  --accent: #ff6960;
+  --accent: #ffca85;
   --panel: #171920;
   --action-gradient: linear-gradient(120deg, #9f1020 5%, #c91b2e 56%, #f1543d);
   font:
@@ -324,12 +324,12 @@ aside [aria-expanded='true'] > svg:last-child {
 .symbol {
   font-size: 16px;
   line-height: 1;
-  color: #ff6960;
+  color: #5dacff;
   text-align: center;
 }
 em {
   font-style: normal;
-  background: #ff5649;
+  background: #ffd183;
   color: #17141c;
   border-radius: 20px;
   padding: 2px 8px;
@@ -339,8 +339,8 @@ em {
 .group em {
   margin-left: auto;
   padding: 0 6px;
-  color: #ffab99;
-  background: #551a22;
+  color: #ffda94;
+  background: #3d321e;
 }
 em.hot {
   color: #ff9d39;
@@ -356,7 +356,7 @@ em.hot svg {
   margin-bottom: -8px;
 }
 .links button:last-child svg {
-  color: #ffd0bf;
+  color: #ffe5b8;
 }
 .signup {
   border: 1px solid #7a6528;
@@ -490,7 +490,7 @@ h1,
 .accent,
 .intro p {
   color: transparent;
-  background: linear-gradient(105deg, #f4f6fa 24%, #ff8477 98%);
+  background: linear-gradient(105deg, #f4f6fa 24%, #ffe3af 66%, #ff987a 98%);
   background-clip: text;
 }
 h1 {
@@ -503,7 +503,7 @@ h1 {
   font-size: clamp(15px, 1.64cqw, 21px);
   line-height: 1.4;
   font-weight: 700;
-  background-image: linear-gradient(105deg, #ffab99, #fff);
+  background-image: linear-gradient(105deg, #fff, #ffe6c6);
 }
 .news {
   margin-top: 20px;
@@ -524,8 +524,8 @@ h1 {
   background: #ffffff0d;
 }
 .news button + button em {
-  background: #ff413c33;
-  color: #ff8477;
+  background: #fbbf5426;
+  color: #ffca85;
 }
 .tabs {
   justify-content: center;
@@ -948,7 +948,7 @@ article b {
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  background: linear-gradient(100deg, #ff5649, #ffe2d6);
+  background: linear-gradient(100deg, #ffb767, #ffe2d6);
   color: #15121b;
 }
 article h4 {
@@ -1034,8 +1034,8 @@ dialog .heading button {
 }
 #content .selected {
   border-color: #ff5649;
-  color: #ffab99;
-  background: #ff413c15;
+  color: #ffda94;
+  background: #fbbf5415;
 }
 .result {
   max-height: 34dvh;
@@ -1350,7 +1350,7 @@ dialog .heading button {
     height: 22px;
   }
   #bottom .active {
-    color: #ffab99;
+    color: #ffda94;
   }
   #bottom [data-action='create'] svg {
     border-radius: 20px;
@@ -1617,8 +1617,8 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 #flyout em {
   margin-left: auto;
-  background: #551a22;
-  color: #ffab99;
+  background: #3d321e;
+  color: #ffda94;
 }
 #flyout em.hot {
   color: #ff9d39;
@@ -1853,13 +1853,13 @@ dialog.popup .heading {
   padding: 6px 12px;
 }
 .popup #content button:is(.selected, :hover) {
-  background: #ff413c20;
+  background: #fbbf5420;
   color: #fff;
 }
 .popup #content button.selected:after {
   content: '✓';
   margin-left: auto;
-  color: #ffab99;
+  color: #ffda94;
 }
 .popup[data-menu='options'] {
   padding: 16px;
@@ -1953,7 +1953,7 @@ dialog.popup .heading {
   text-wrap: balance;
 }
 .showcase-accent {
-  background: linear-gradient(95deg, #ff5649, #ffd0bf);
+  background: linear-gradient(95deg, #ffb767, #ffe5b8);
   background-clip: text;
   color: transparent;
 }
@@ -1985,7 +1985,7 @@ dialog.popup .heading {
   color: white;
 }
 #styles button.active {
-  border-image: linear-gradient(90deg, #ff5649, #ffd0bf) 1;
+  border-image: linear-gradient(90deg, #ffb767, #ffe5b8) 1;
 }
 #showcase {
   padding-top: 40px;
@@ -2002,7 +2002,7 @@ dialog.popup .heading {
   margin: 0 0 8px;
 }
 #showcase .showcase-accent {
-  background-image: linear-gradient(95deg, #fff, #ff5649);
+  background-image: linear-gradient(95deg, #fff, #ffbd78);
   width: fit-content;
   font-size: 18px;
   line-height: 1.45;
@@ -2039,7 +2039,7 @@ dialog.popup .heading {
 }
 #features .feature > small {
   font-size: 11px;
-  color: #ffab99;
+  color: #ffda94;
   text-transform: uppercase;
   letter-spacing: 0.18em;
 }
@@ -2055,22 +2055,22 @@ dialog.popup .heading {
 }
 #features article button {
   margin-top: 14px;
-  color: #ffab99;
+  color: #ffda94;
 }
 #features article svg {
-  color: #ff8477;
+  color: #ffca85;
 }
 #features .row-1 svg {
   width: 42px;
   height: 42px;
   padding: 11px;
-  background: #ff413c16;
+  background: #fbbf5416;
   border-radius: 13px;
 }
 #features hr {
   margin: 2px 0 16px;
   height: 4px;
-  background: linear-gradient(90deg, #ff5649, #ffd0bf);
+  background: linear-gradient(90deg, #ffb767, #ffe5b8);
   border: none;
   border-radius: 5px;
   width: 36px;
@@ -2191,14 +2191,10 @@ dialog.popup .heading {
   background-color: #ffffff06;
 }
 
-h1,
-.accent,
-.intro p {
-  background-image: linear-gradient(105deg, #f4f6fa 24%, #ff6960 98%);
-}
+
 .news button + button em {
-  background: #ff413c33;
-  color: #ff8477;
+  background: #fbbf5426;
+  color: #ffca85;
 }
 
 .generate-workspace {
@@ -2358,7 +2354,7 @@ h1,
   width: 46px;
   height: 46px;
   color: var(--accent);
-  border: 1px solid #ff413c55;
+  border: 1px solid #fbbf5455;
   padding: 12px;
   border-radius: 16px;
 }
@@ -2411,8 +2407,8 @@ h1,
 }
 .news-popup aside button.selected,
 #content .news-popup aside button.selected {
-  border-color: #ff413c66;
-  background: #ff413c1a;
+  border-color: #fbbf5466;
+  background: #fbbf541a;
 }
 .news-popup aside small {
   display: block;
@@ -2483,12 +2479,12 @@ h1,
   color: #9f1020;
 }
 article b {
-  background: linear-gradient(100deg, #ff5649, #ffd0bf);
+  background: linear-gradient(100deg, #ffb767, #ffe5b8);
 }
 #content .selected {
-  border-color: #ff413c66;
-  color: #ffab99;
-  background: #ff413c15;
+  border-color: #fbbf5466;
+  color: #ffda94;
+  background: #fbbf5415;
 }
 
 .workspace-picker {
@@ -2506,7 +2502,7 @@ article b {
 }
 .workspace-picker button:hover {
   border-color: var(--accent);
-  background: #ff413c15;
+  background: #fbbf5415;
 }
 .workspace-picker small {
   display: block;
@@ -2649,7 +2645,7 @@ article b {
   font:
     54px/0.9 Georgia,
     serif;
-  color: #ff8477;
+  color: #ffca85;
   height: 30px;
 }
 #features :is(.row-3, .row-4) article {
@@ -2708,7 +2704,7 @@ article b {
 .eyebrow {
   display: block;
   text-transform: uppercase;
-  color: #ffab99;
+  color: #ffda94;
   font-size: 11px;
   letter-spacing: 0.18em;
   text-align: center;
@@ -2733,7 +2729,7 @@ article b {
   margin-top: 8px;
 }
 #articles article:hover {
-  border-color: #ff847766;
+  border-color: #ffca8566;
 }
 .all-guides {
   display: block;
@@ -2767,7 +2763,7 @@ footer button {
 footer button:hover,
 footer a:hover,
 .all-guides:hover {
-  color: #ff8477;
+  color: #ffca85;
 }
 .footer-lang {
   grid-column: 1/-1;
