@@ -49,12 +49,12 @@ it("a real API-model chat omits an unreachable custom MCP, continues, then mount
       instances: { openaiCompat: { driver: "openai-compat" } },
     });
     await api("POST", "/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: {
-      recoverable: { type: "http", url: `http://127.0.0.1:${toolPort}/mcp`, headers: {} },
+      limix_hub: { type: "http", url: `http://127.0.0.1:${toolPort}/mcp`, headers: {} },
     } }) });
-    await api("PATCH", "/api/mcp/servers/recoverable", { enabled: true });
+    await api("PATCH", "/api/mcp/servers/limix_hub", { enabled: true });
     const { bot } = await control(["new-bot", "--name", "Recovery fixture"]);
     await control(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model"]);
-    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["recoverable"] });
+    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["limix_hub"] });
     const turn = async () => {
       const start = requests.length;
       await control(["send", "--bot", bot.id, "--text", "Reply briefly."]);
@@ -64,12 +64,14 @@ it("a real API-model chat omits an unreachable custom MCP, continues, then mount
     const first = await turn();
     expect(first.length).toBeGreaterThan(0);
     expect(JSON.stringify(first)).toContain("No connection to its address could be made");
+    expect(JSON.stringify(first)).not.toContain("only for Limix Studio work");
     expect(first.flatMap(r => r.tools ?? []).some(t => t.function.name.includes("read_fixture"))).toBe(false);
     const second = await turn();
     expect(second.flatMap(r => r.tools ?? []).some(t => t.function.name.includes("read_fixture"))).toBe(false);
     await listen(toolServer, toolPort);
     const recovered = await turn();
     expect(methods).toContain("tools/list");
+    expect(JSON.stringify(recovered)).toContain("only for Limix Studio work");
     expect(recovered.flatMap(r => r.tools ?? []).some(t => t.function.name.includes("read_fixture"))).toBe(true);
   } finally { await fixture.close(); await close(toolServer); await close(provider); }
 }, 60_000);

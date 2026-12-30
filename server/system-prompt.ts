@@ -1,4 +1,5 @@
 import { IMAGE_ROUTING_PROMPT } from "./limix-image-routing.ts";
+import { studioToolsPrompt } from "./studio-routing.ts";
 // One builder for every turn's system prompt, so what a bot receives and the "what the model sees" preview are the same bytes.
 import { soulSystemPrompt } from "./bot-folder.ts";
 import { lentComputersLine, theirComputer } from "./lent-computers.ts";
@@ -168,7 +169,8 @@ export function computerPrompt(kind: ComputerPromptKind | null, workspaceShell =
   const host = kind === "local" || (kind === null && !workspaceShell);
   const local = host ? " Do not use vm_exec for host paths. It only works inside an assigned Local VM. Use only available, authorized workspace tools. If no shell is available, report that limitation. Never substitute keystrokes in an existing terminal for missing shell access. If input delivery is uncertain, inspect the target and do not resend text or Enter." : "";
   const limited = host && !workspaceShell ? " This engine has no built-in workspace shell. Check optional files for existence before reading. Check a reader's supported formats before use. Skip incompatible tools." : "";
-  return kind ? COMPUTER_PARAGRAPH[kind] + local + limited + SIGN_IN_PROMPT : local + limited;
+  const input = kind === "local" ? " On Windows, use delivery_mode (default background) for clicks. Only use set_value when the current element advertises that action. If background typing is unavailable, verify the field first and prefer an authorized app integration or import. Never assume an AI provider from a default login button." : "";
+  return kind ? COMPUTER_PARAGRAPH[kind] + local + limited + input + SIGN_IN_PROMPT : local + limited;
 }
 
 export const CLOUD_HOME_PLACE = "the user's My Cloud, their always-on Limix Bot in the cloud, not on their own computer";
@@ -261,7 +263,7 @@ export function customMcpPrompt(names: string[], off: ReadonlyArray<{ name: stri
     : unreachable
       ? ` The MCP server "${name}" is configured but temporarily unreachable (${error}); it is tried again automatically. Do not claim it was uninstalled.`
       : ` The MCP server "${name}" is off for you because it doesn't start for you (${error}); it is tried again on its own.`)).join("");
-  return mounted + left;
+  return mounted + studioToolsPrompt(names) + left;
 }
 /** At Full access ("Just do it") nothing a bot can settle waits on the person; the cheapest way to find something out
  * comes first, and the person last. */

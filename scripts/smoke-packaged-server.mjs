@@ -79,6 +79,7 @@ const fixtureEnv = {
   OMB_WEBHOOK_PORT: String(webhookPort),
   // Not a genuine key: enough to make the server look for its enterprise layer.
   OMB_LICENSE_KEY: "omb1.not.real",
+  LIMIX_ACCOUNT_USER_ID: "limix:packaged-smoke-fixture",
   ...(browserBundle ? {
     OMB_RESOURCES_PATH: staging,
     // A global engine on the developer's PATH must not make this test pass.

@@ -73,7 +73,8 @@ jobs:
           server/host/mcp-turn-reachability.test.ts server/mcp-turn-reachability.e2e.test.ts server/drivers/connects-url-mcp.test.ts
           server/host/mcp-servers-host.test.ts server/mcp-bridge.test.ts
           server/saved-steps/journal-tap.test.ts server/routes/computer-journal.test.ts
-          server/local-computer-proxy.test.ts
+          server/local-computer-proxy.test.ts server/windows-input.test.ts
+          server/studio-routing.test.ts server/local-computer-guidance.test.ts
       - name: Verify plugin read recovery and invalid group tool selections
         run: >-
           pnpm exec vitest run

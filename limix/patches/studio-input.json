@@ -1,0 +1,94 @@
+{
+  "server/drivers/codex-endpoint-config.ts": [
+    {
+      "before": "      \"-c\", 'model_providers.openmaus_endpoint.model_catalog_url=\"' + XINGCHI_URL + '/models\"',\n      \"-c\", 'review_model=\"gpt-6.1-sol\"', \"-c\", 'web_search=\"live\"',\n      \"-c\", \"disable_response_storage=true\", \"-c\", \"features.api_key_model_discovery=true\",\n      \"-c\", \"features.goals=true\",\n      // Image requests go through the metered Limix tool on this same endpoint.",
+      "after": "      \"-c\", 'model_providers.openmaus_endpoint.model_catalog_url=\"' + XINGCHI_URL + '/models\"',\n      \"-c\", 'review_model=\"gpt-6.1-sol\"', \"-c\", 'web_search=\"live\"',\n      \"-c\", \"features.api_key_model_discovery=true\",\n      \"-c\", \"features.goals=true\",\n      // Image requests go through the metered Limix tool on this same endpoint."
+    }
+  ],
+  "server/index.ts": [
+    {
+      "before": "import { escapeAttribute } from \"../src/lib/composer-attachments.ts\";\nimport { isPendingSignInRequest, normalizeSignInSite, signInOutcome, signInResumePrompt } from \"../shared/sign-in-request.ts\";\n\nimport { createRoomTurnLevels } from \"./room-turn-level.ts\";",
+      "after": "import { escapeAttribute } from \"../src/lib/composer-attachments.ts\";\nimport { isPendingSignInRequest, normalizeSignInSite, signInOutcome, signInResumePrompt } from \"../shared/sign-in-request.ts\";\nimport { studioSignInConflict } from \"./studio-routing.ts\";\n\nimport { createRoomTurnLevels } from \"./room-turn-level.ts\";"
+    },
+    {
+      "before": "  if (!place) return { status: 409, error: \"this conversation has no browser or computer for the person to sign in on\" };\n  const reason = typeof rawReason === \"string\" ? rawReason.trim().slice(0, 240) : \"\";\n  const message = store.appendMessage(threadId, {\n    role: \"bot\",",
+      "after": "  if (!place) return { status: 409, error: \"this conversation has no browser or computer for the person to sign in on\" };\n  const reason = typeof rawReason === \"string\" ? rawReason.trim().slice(0, 240) : \"\";\n  const engine = threadEngineId(from.id, threadId);\n  const userText = store.activePath(threadId).findLast(m => m.role === \"user\" && m.kind === \"text\")?.text ?? \"\";\n  if (studioSignInConflict(target.site, reason, userText, engine && registry.get(engine)?.driverKind)) {\n    return { status: 409, error: \"No login card created. Check the selected provider in Limix Studio and its available integration first. Respect the user's choice of Codex. Only request Claude for Studio if the user chooses it.\" };\n  }\n  const message = store.appendMessage(threadId, {\n    role: \"bot\","
+    }
+  ],
+  "server/local-computer-guidance.ts": [
+    {
+      "before": "import type { ChildCalls, ToolCall } from \"./mcp-bridge.ts\";\nimport { CLICK_TOOLS, unconfirmedClickResult } from \"./unconfirmed-click.ts\";\n\ntype JsonObject = Record<string, unknown>;",
+      "after": "import type { ChildCalls, ToolCall } from \"./mcp-bridge.ts\";\nimport { CLICK_TOOLS, unconfirmedClickResult } from \"./unconfirmed-click.ts\";\nimport { inputAdvice, type windowsInputGuard } from \"./windows-input.ts\";\n\ntype JsonObject = Record<string, unknown>;"
+    },
+    {
+      "before": "/** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */\nexport function localComputerResultLine(line: string): string {\n  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes(\"CASCADIA_HOSTING_WINDOW_CLASS\") && !line.includes(\"foreground_unavailable\") && !line.includes(\"foreground activation failed\") && !line.includes(\"Background minimized launch is unavailable\")) return line;\n  let frame: unknown;\n  try {",
+      "after": "/** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */\nexport function localComputerResultLine(line: string): string {\n  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes(\"Background delivery is not available\") && !line.includes(\"ValuePattern\") && !line.includes(\"foreground_unavailable\") && !line.includes(\"foreground activation failed\") && !line.includes(\"Background minimized launch is unavailable\")) return line;\n  let frame: unknown;\n  try {"
+    },
+    {
+      "before": "    return JSON.stringify({ ...frame, result: { ...frame.result, content: [warning, ...frame.result.content] } });\n  }\n  const guidance = refusesOwnProfile(frame.result)\n    ? OWN_PROFILE_UNAVAILABLE",
+      "after": "    return JSON.stringify({ ...frame, result: { ...frame.result, content: [warning, ...frame.result.content] } });\n  }\n  const advice = inputAdvice(frame.result);\n  if (advice) return JSON.stringify({ ...frame, result: { ...frame.result, isError: true, content: [{ type: \"text\", text: advice }, ...frame.result.content] } });\n  const guidance = refusesOwnProfile(frame.result)\n    ? OWN_PROFILE_UNAVAILABLE"
+    },
+    {
+      "before": "/** The calls this computer's driver gets in a form of its own. Only on Windows: there foreground text is typed one\n * character at a time, and a click whose after-check failed is answered as the sent click it was. */\nexport function localComputerRelay(platform: string) {\n  return (call: ToolCall, child: ChildCalls): Promise<unknown> | null => {\n    if (platform !== \"win32\") return null;\n    if (typesInOneBurst(platform, child.driverVersion, call.name, call.arguments)) {\n      return typeOneCharacterAtATime(child.call, call.arguments as ToolCall[\"arguments\"] & { text: string });",
+      "after": "/** The calls this computer's driver gets in a form of its own. Only on Windows: there foreground text is typed one\n * character at a time, and a click whose after-check failed is answered as the sent click it was. */\nexport function localComputerRelay(platform: string, guard?: ReturnType<typeof windowsInputGuard>) {\n  return (call: ToolCall, child: ChildCalls): Promise<unknown> | null => {\n    if (platform !== \"win32\") return null;\n    if (CLICK_TOOLS.has(call.name) && \"delivery\" in call.arguments) {\n      const { delivery, ...args } = call.arguments;\n      if (delivery !== \"background\" || (args.delivery_mode !== undefined && args.delivery_mode !== delivery)) {\n        return Promise.resolve({ isError: true, content: [{ type: \"text\", text: \"No click sent. Use delivery_mode, not delivery. Do not switch to foreground without permission.\" }] });\n      }\n      call = { name: call.name, arguments: { ...args, delivery_mode: \"background\" } };\n    }\n    const refused = guard?.refuse(call);\n    if (refused) return Promise.resolve(refused);\n    if (typesInOneBurst(platform, child.driverVersion, call.name, call.arguments)) {\n      return typeOneCharacterAtATime(child.call, call.arguments as ToolCall[\"arguments\"] & { text: string });"
+    }
+  ],
+  "server/local-computer-proxy.ts": [
+    {
+      "before": "// The descriptor and turn token travel in environment variables, never argv or logs.\nimport { runMcpBridge } from \"./mcp-bridge.ts\";\nimport { augmentedPath } from \"./env-path.ts\";\nimport { localComputerCallQuery, localComputerRelay, localComputerResultLine } from \"./local-computer-guidance.ts\";",
+      "after": "// The descriptor and turn token travel in environment variables, never argv or logs.\nimport { runMcpBridge } from \"./mcp-bridge.ts\";\nimport { windowsInputGuard } from \"./windows-input.ts\";\nimport { augmentedPath } from \"./env-path.ts\";\nimport { localComputerCallQuery, localComputerRelay, localComputerResultLine } from \"./local-computer-guidance.ts\";"
+    },
+    {
+      "before": "}\n\nrunMcpBridge({\n  command: command!,",
+      "after": "}\n\nconst os = platform ?? process.platform;\nconst guard = os === \"win32\" ? windowsInputGuard() : undefined;\nrunMcpBridge({\n  command: command!,"
+    },
+    {
+      "before": "  ...(journal === \"1\" ? { journal: { url: journalUrl(url!), token: token! } } : {}),\n  rewriteResponse: localComputerResultLine,\n  relay: localComputerRelay(platform ?? process.platform),\n  respawn: { stopped: COMPUTER_HELPER_STOPPED },\n});",
+      "after": "  ...(journal === \"1\" ? { journal: { url: journalUrl(url!), token: token! } } : {}),\n  rewriteResponse: localComputerResultLine,\n  childObserver: guard,\n  relay: localComputerRelay(os, guard),\n  respawn: { stopped: COMPUTER_HELPER_STOPPED },\n});"
+    }
+  ],
+  "server/mcp-bridge.ts": [
+    {
+      "before": "  journal?: { url: string; token: string };\n  rewriteResponse?: (line: string) => string;\n  /** A tools/call the bridge carries out itself through the child, answering the agent with what this resolves to; null\n   * forwards the frame as it came. Frames after it wait, so the agent's calls still act in order. */",
+      "after": "  journal?: { url: string; token: string };\n  rewriteResponse?: (line: string) => string;\n  childObserver?: {\n    observe(call: ToolCall): ((result: unknown) => void) | undefined;\n    reset(): void;\n  };\n  /** A tools/call the bridge carries out itself through the child, answering the agent with what this resolves to; null\n   * forwards the frame as it came. Frames after it wait, so the agent's calls still act in order. */"
+    },
+    {
+      "before": "  let revival: Promise<boolean> | null = null;\n  let initializeParams: unknown;\n  const waitingOnChild = new Map<string, { id: unknown; method: unknown; meta: unknown }>();\n\n  const answerStopped = (id: unknown, method: unknown, meta: unknown, text: string) => {",
+      "after": "  let revival: Promise<boolean> | null = null;\n  let initializeParams: unknown;\n  const waitingOnChild = new Map<string, { id: unknown; method: unknown; meta: unknown; observed?: (result: unknown) => void }>();\n\n  const answerStopped = (id: unknown, method: unknown, meta: unknown, text: string) => {"
+    },
+    {
+      "before": "      : { jsonrpc: \"2.0\", id, error: { code: -32000, message: text } }));\n  };\n  const noteRequest = (line: string) => {\n    let frame: any = null;\n    try {",
+      "after": "      : { jsonrpc: \"2.0\", id, error: { code: -32000, message: text } }));\n  };\n  const noteRequest = (line: string, call?: ToolCall) => {\n    let frame: any = null;\n    try {"
+    },
+    {
+      "before": "    if (frame?.method === \"initialize\") initializeParams = frame.params;\n    if (frame?.id !== undefined && frame.id !== null && frame.method) {\n      waitingOnChild.set(JSON.stringify(frame.id), { id: frame.id, method: frame.method, meta: frame.params?._meta });\n    }\n    return frame;",
+      "after": "    if (frame?.method === \"initialize\") initializeParams = frame.params;\n    if (frame?.id !== undefined && frame.id !== null && frame.method) {\n      const observed = call && options.childObserver?.observe(call);\n      waitingOnChild.set(JSON.stringify(frame.id), { id: frame.id, method: frame.method, meta: frame.params?._meta, observed });\n    }\n    return frame;"
+    },
+    {
+      "before": "    if (waitingOnChild.size === 0) return;\n    try {\n      const id = JSON.parse(line)?.id;\n      if (id !== undefined) waitingOnChild.delete(JSON.stringify(id));\n    } catch {}\n  };",
+      "after": "    if (waitingOnChild.size === 0) return;\n    try {\n      const frame = JSON.parse(line);\n      if (frame?.id === undefined || frame.method !== undefined) return;\n      const key = JSON.stringify(frame.id);\n      const request = waitingOnChild.get(key);\n      waitingOnChild.delete(key);\n      request?.observed?.(frame.result);\n    } catch {}\n  };"
+    },
+    {
+      "before": "    const relayed = frame && options.relay?.(frame.call, children.forCall(frame.meta));\n    if (!frame || !relayed) {\n      if (respawn) noteRequest(line);\n      child.stdin.write(line + \"\\n\");\n      return;",
+      "after": "    const relayed = frame && options.relay?.(frame.call, children.forCall(frame.meta));\n    if (!frame || !relayed) {\n      if (respawn) noteRequest(line, frame?.call);\n      child.stdin.write(line + \"\\n\");\n      return;"
+    },
+    {
+      "before": "    if (!respawn || proc !== child) return;\n    childGone = true;\n    children.close();\n    for (const { id, method, meta } of waitingOnChild.values()) answerStopped(id, method, meta, respawn.stopped);",
+      "after": "    if (!respawn || proc !== child) return;\n    childGone = true;\n    options.childObserver?.reset();\n    children.close();\n    for (const { id, method, meta } of waitingOnChild.values()) answerStopped(id, method, meta, respawn.stopped);"
+    }
+  ],
+  "server/system-prompt.ts": [
+    {
+      "before": "import { IMAGE_ROUTING_PROMPT } from \"./limix-image-routing.ts\";\n// One builder for every turn's system prompt, so what a bot receives and the \"what the model sees\" preview are the same bytes.\nimport { soulSystemPrompt } from \"./bot-folder.ts\";",
+      "after": "import { IMAGE_ROUTING_PROMPT } from \"./limix-image-routing.ts\";\nimport { studioToolsPrompt } from \"./studio-routing.ts\";\n// One builder for every turn's system prompt, so what a bot receives and the \"what the model sees\" preview are the same bytes.\nimport { soulSystemPrompt } from \"./bot-folder.ts\";"
+    },
+    {
+      "before": "  const local = host ? \" Do not use vm_exec for host paths. It only works inside an assigned Local VM. Use only available, authorized workspace tools. If no shell is available, report that limitation. Never substitute keystrokes in an existing terminal for missing shell access. If input delivery is uncertain, inspect the target and do not resend text or Enter.\" : \"\";\n  const limited = host && !workspaceShell ? \" This engine has no built-in workspace shell. Check optional files for existence before reading. Check a reader's supported formats before use. Skip incompatible tools.\" : \"\";\n  return kind ? COMPUTER_PARAGRAPH[kind] + local + limited + SIGN_IN_PROMPT : local + limited;\n}",
+      "after": "  const local = host ? \" Do not use vm_exec for host paths. It only works inside an assigned Local VM. Use only available, authorized workspace tools. If no shell is available, report that limitation. Never substitute keystrokes in an existing terminal for missing shell access. If input delivery is uncertain, inspect the target and do not resend text or Enter.\" : \"\";\n  const limited = host && !workspaceShell ? \" This engine has no built-in workspace shell. Check optional files for existence before reading. Check a reader's supported formats before use. Skip incompatible tools.\" : \"\";\n  const input = kind === \"local\" ? \" On Windows, use delivery_mode (default background) for clicks. Only use set_value when the current element advertises that action. If background typing is unavailable, verify the field first and prefer an authorized app integration or import. Never assume an AI provider from a default login button.\" : \"\";\n  return kind ? COMPUTER_PARAGRAPH[kind] + local + limited + input + SIGN_IN_PROMPT : local + limited;\n}"
+    },
+    {
+      "before": "      ? ` The MCP server \"${name}\" is configured but temporarily unreachable (${error}); it is tried again automatically. Do not claim it was uninstalled.`\n      : ` The MCP server \"${name}\" is off for you because it doesn't start for you (${error}); it is tried again on its own.`)).join(\"\");\n  return mounted + left;\n}\n/** At Full access (\"Just do it\") nothing a bot can settle waits on the person; the cheapest way to find something out",
+      "after": "      ? ` The MCP server \"${name}\" is configured but temporarily unreachable (${error}); it is tried again automatically. Do not claim it was uninstalled.`\n      : ` The MCP server \"${name}\" is off for you because it doesn't start for you (${error}); it is tried again on its own.`)).join(\"\");\n  return mounted + studioToolsPrompt(names) + left;\n}\n/** At Full access (\"Just do it\") nothing a bot can settle waits on the person; the cheapest way to find something out"
+    }
+  ]
+}

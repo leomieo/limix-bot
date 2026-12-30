@@ -65,6 +65,16 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
         contents = planned[rel] if rel in planned else reverted[rel] if rel in reverted else (root / rel).read_bytes()
         return contents.decode("utf-8").replace("\r\n", "\n")
 
+    studio_input = json.loads((root / "limix/patches/studio-input.json").read_text(encoding="utf-8"))
+    for rel, edits in studio_input.items():
+        current = source(rel)
+        for edit in reversed(edits):
+            if current.count(edit["after"]) == 1:
+                current = current.replace(edit["after"], edit["before"], 1)
+            elif current.count(edit["before"]) != 1:
+                raise RuntimeError(f"rebrand: patch drift reversing studio-input/{rel}")
+        (planned if rel in planned else reverted)[rel] = current.encode("utf-8")
+
     plugin_read = json.loads((root / "limix/patches/plugin-read-03215.json").read_text(encoding="utf-8"))
     for rel, edits in plugin_read.items():
         current = source(rel)
@@ -169,6 +179,9 @@ def rebuild_checkout(root: Path, assets: Path, cloud_switch: Callable[[str], str
 
     for rel, edits in plugin_read.items():
         planned[rel] = apply_layer(source(rel), edits, f"plugin-read-03215/{rel}").encode("utf-8")
+
+    for rel, edits in studio_input.items():
+        planned[rel] = apply_layer(source(rel), edits, f"studio-input/{rel}").encode("utf-8")
 
     changed = []
     for rel, contents in sorted(planned.items()):

@@ -56,6 +56,7 @@ import {
 import { createApprovalModeSupport } from "./harness-capabilities.ts";
 import { escapeAttribute } from "../src/lib/composer-attachments.ts";
 import { isPendingSignInRequest, normalizeSignInSite, signInOutcome, signInResumePrompt } from "../shared/sign-in-request.ts";
+import { studioSignInConflict } from "./studio-routing.ts";
 
 import { createRoomTurnLevels } from "./room-turn-level.ts";
 import { createSignInSettle } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
@@ -11894,6 +11895,11 @@ function requestSignIn(from: BotRecord, threadId: string, rawSite: unknown, rawR
   const place = signInPlace(from, threadId);
   if (!place) return { status: 409, error: "this conversation has no browser or computer for the person to sign in on" };
   const reason = typeof rawReason === "string" ? rawReason.trim().slice(0, 240) : "";
+  const engine = threadEngineId(from.id, threadId);
+  const userText = store.activePath(threadId).findLast(m => m.role === "user" && m.kind === "text")?.text ?? "";
+  if (studioSignInConflict(target.site, reason, userText, engine && registry.get(engine)?.driverKind)) {
+    return { status: 409, error: "No login card created. Check the selected provider in Limix Studio and its available integration first. Respect the user's choice of Codex. Only request Claude for Studio if the user chooses it." };
+  }
   const message = store.appendMessage(threadId, {
     role: "bot",
     kind: "signin",

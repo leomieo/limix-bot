@@ -1,5 +1,6 @@
 // The descriptor and turn token travel in environment variables, never argv or logs.
 import { runMcpBridge } from "./mcp-bridge.ts";
+import { windowsInputGuard } from "./windows-input.ts";
 import { augmentedPath } from "./env-path.ts";
 import { localComputerCallQuery, localComputerRelay, localComputerResultLine } from "./local-computer-guidance.ts";
 import { journalUrl } from "./saved-steps/journal-tap.ts";
@@ -31,6 +32,8 @@ try {
   process.exit(2);
 }
 
+const os = platform ?? process.platform;
+const guard = os === "win32" ? windowsInputGuard() : undefined;
 runMcpBridge({
   command: command!,
   args,
@@ -39,6 +42,7 @@ runMcpBridge({
   gate: { url: url!, token: token!, describe: localComputerCallQuery },
   ...(journal === "1" ? { journal: { url: journalUrl(url!), token: token! } } : {}),
   rewriteResponse: localComputerResultLine,
-  relay: localComputerRelay(platform ?? process.platform),
+  childObserver: guard,
+  relay: localComputerRelay(os, guard),
   respawn: { stopped: COMPUTER_HELPER_STOPPED },
 });
