@@ -1,3 +1,4 @@
+import { isEarlierComputerCall } from "../host/computer-call-arrival.ts";
 import { hostScope, parseJournalEntry, type JournalCapability, type JournalScope } from "../saved-steps/journal.ts";
 import type { JournalEntry } from "../saved-steps/driver-wire.ts";
 import { COMPUTER_JOURNAL_PATH } from "../saved-steps/journal-tap.ts";
@@ -18,6 +19,7 @@ export function createComputerJournalRoutes(deps: {
     if (!deps.enabled()) return json(res, 200, { ok: true, recorded: false });
     const entry = parseJournalEntry(await deps.readBody());
     if (!entry) return json(res, 400, { error: "malformed journal entry" });
+    if (isEarlierComputerCall(entry.sentAt, deps.capability.turnStartedAt)) return json(res, 200, { ok: true, recorded: false });
     deps.record(scope, entry);
     return json(res, 200, { ok: true });
   };

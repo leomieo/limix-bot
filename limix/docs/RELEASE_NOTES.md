@@ -1,3 +1,15 @@
+Limix Bot 0.3.214
+
+## Tiếng Việt
+
+- **MCP mất kết nối**: Tạm bỏ máy chủ URL không thể truy cập trong lượt sử dụng phù hợp; tự thử lại và nhận công cụ khi máy chủ hoạt động. Cấu hình và quyền của bot không thay đổi.
+- **Computer Use**: Từ chối lệnh còn xếp hàng của lượt trò chuyện đã kết thúc; không ghi nhận nhầm vào nhật ký lượt mới.
+
+## English
+
+- **MCP reachability**: Temporarily omit an unreachable URL server for eligible turns, retry and restore it when reachable, without changing settings or bot permissions.
+- **Computer Use**: Reject queued calls originating before the current turn and exclude their late journal entries.
+
 Limix Bot 0.3.213
 
 ## Tiếng Việt

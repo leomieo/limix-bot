@@ -1,7 +1,8 @@
 // Unit level: the 45 s e2e wait is too slow for the suite, and what matters is the decision table, not the constant.
 import { describe, expect, it, vi } from "vitest";
 
-import { CONTROL_REFUSAL_PLAIN, CONTROL_UNCONFIRMED, CONTROL_WAITED, type ControlState } from "./control-client.ts";
+import { isEarlierComputerCall } from "./host/computer-call-arrival.ts";
+import { CONTROL_TURN_ENDED, CONTROL_REFUSAL_PLAIN, CONTROL_UNCONFIRMED, CONTROL_WAITED, type ControlState } from "./control-client.ts";
 import {
   completeFor,
   createChildCalls,
@@ -212,6 +213,32 @@ describe("createGateInterceptor", () => {
     await drain();
     expect(JSON.parse(refused[0]!).result).toEqual({ content: [{ type: "text", text: CONTROL_REFUSAL_PLAIN }], isError: true, resultType: "complete" });
     expect(JSON.parse(refused[1]!).result).toEqual({ content: [{ type: "text", text: CONTROL_REFUSAL_PLAIN }], isError: true });
+  });
+
+  it("rejects a call queued in an earlier turn, but accepts the next turn's own call", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1000);
+      let currentTurn = 900;
+      let release!: (state: ControlState) => void;
+      const forwarded: number[] = [], refused: number[] = [];
+      const intercept = createGateInterceptor({
+        check: (input: any, at) => input.id === 1
+          ? new Promise<ControlState>(resolve => { release = resolve; })
+          : Promise.resolve(isEarlierComputerCall(at, currentTurn) ? { held: true, helpOpen: false, blockedReason: CONTROL_TURN_ENDED } : free),
+        forward: line => { forwarded.push(JSON.parse(line).id); },
+        refuse: line => { refused.push(JSON.parse(line).id); },
+      });
+      const first = intercept(frame("tools/call", 1));
+      const old = intercept(frame("tools/call", 2));
+      await vi.advanceTimersByTimeAsync(0);
+      vi.setSystemTime(1100); currentTurn = 1100;
+      release(free);
+      await Promise.all([first, old]);
+      await intercept(frame("tools/call", 3));
+      expect(forwarded).toEqual([1, 3]);
+      expect(refused).toEqual([2]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("preserves protocol order even though the check is async", async () => {

@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { directMcpConnection } from "../host/mcp-direct.ts";
 import { codexConfigMcp, codexConfigRunsServer, codexMcpDisableArgs, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
@@ -1744,6 +1745,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         effortLevels: ["low", "medium", "high", "xhigh", "max"],
         strictResume: true,
       },
+      connectsUrlMcp: (name) => { const env = childEnv(); return directMcpConnection() && directMcpConnection(env) && !codexConfigMcp(env).names.has(name); },
       sendTurn,
       interruptTurn: async (threadId) => {
         await active.get(threadId)?.stop();

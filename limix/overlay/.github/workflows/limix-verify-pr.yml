@@ -66,6 +66,14 @@ jobs:
           pnpm exec vitest run
           server/drivers/chat-repeat-guard.test.ts server/drivers/openai-chat-local-model.test.ts
           server/local-computer-guidance.test.ts server/drivers/openai-chat-safety-floor.test.ts
+      - name: Verify MCP outage recovery and queued computer calls
+        run: >-
+          pnpm exec vitest run
+          server/host/mcp-reach.test.ts server/host/name-lookup.test.ts
+          server/host/mcp-turn-reachability.test.ts server/mcp-turn-reachability.e2e.test.ts server/drivers/connects-url-mcp.test.ts
+          server/host/mcp-servers-host.test.ts server/mcp-bridge.test.ts
+          server/saved-steps/journal-tap.test.ts server/routes/computer-journal.test.ts
+          server/local-computer-proxy.test.ts
       - name: Verify modular plugins and group assignments
         run: >-
           pnpm exec vitest run

@@ -302,6 +302,8 @@ export interface ProviderAdapter {
     /** The tool the model asks the person with: its question and choices become a card they answer with a tap. */
     askTool?: ToolIdentity;
   };
+  /** True only for a URL server reached by this engine via a verifiably direct app-owned connection. */
+  connectsUrlMcp?(name: string, server: RemoteMcpSpec): boolean;
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   interruptTurn(threadId: ThreadId, turnId?: TurnId): Promise<void>;
   /** Never throws for a vanished ask: `unavailable` means nobody could take the answer, and the caller treats it as a deny. */

@@ -150,15 +150,14 @@ export function createLineSplitter(onLine: (line: string) => void): {
 
 /** Serialized: the check is async, and answering frame N+1 before frame N would reorder the agent's protocol stream. */
 export function createGateInterceptor(options: {
-  check: (frame: unknown) => Promise<ControlState>;
+  check: (frame: unknown, arrivedAt: number) => Promise<ControlState>;
   forward: (line: string) => void | Promise<void>;
   refuse: (line: string) => void;
   actWithinMs?: number;
-}): (line: string) => Promise<void> {
+}): (line: string, arrivedAt?: number) => Promise<void> {
   const actWithinMs = options.actWithinMs ?? CONTROL_ACT_WITHIN_MS;
   let queue: Promise<void> = Promise.resolve();
-  return (line: string) => {
-    const arrivedAt = Date.now();
+  return (line: string, arrivedAt = Date.now()) => {
     queue = queue.then(async () => {
       let frame: any = null;
       try {
@@ -169,7 +168,7 @@ export function createGateInterceptor(options: {
         await options.forward(line);
         return;
       }
-      const state = await options.check(frame).catch((): ControlState => ({ held: true, helpOpen: false, blockedReason: CONTROL_UNCONFIRMED }));
+      const state = await options.check(frame, arrivedAt).catch((): ControlState => ({ held: true, helpOpen: false, blockedReason: CONTROL_UNCONFIRMED }));
       if (!state.held && Date.now() - arrivedAt <= actWithinMs) {
         // A relayed call is checked once, when it arrives; the next frame's check waits until it has acted.
         await options.forward(line);
@@ -190,17 +189,17 @@ export function createGateInterceptor(options: {
 export interface McpBridgeInterceptorOptions {
   answer: (line: string) => void;
   forward: (line: string) => void | Promise<void>;
-  gate?: { check: (frame: unknown) => Promise<ControlState> };
+  gate?: { check: (frame: unknown, arrivedAt: number) => Promise<ControlState> };
 }
 
 /** The bundled cua-driver (through at least v0.22.1) answers MCP `ping` with -32601, so ping is answered here. */
 export function createMcpBridgeInterceptor(
   options: McpBridgeInterceptorOptions,
-): (line: string) => void | Promise<void> {
+): (line: string, arrivedAt?: number) => void | Promise<void> {
   const afterPing = options.gate
     ? createGateInterceptor({ check: options.gate.check, forward: options.forward, refuse: options.answer })
     : (line: string) => options.forward(line);
-  return (line: string) => {
+  return (line: string, arrivedAt?: number) => {
     let frame: any = null;
     try {
       frame = JSON.parse(line);
@@ -213,7 +212,7 @@ export function createMcpBridgeInterceptor(
       }
       return;
     }
-    return afterPing(line);
+    return afterPing(line, arrivedAt);
   };
 }
 
@@ -469,13 +468,14 @@ export function runMcpBridge(options: BridgeOptions): void {
   const intercept = createMcpBridgeInterceptor({
     answer,
     forward,
-    ...(client ? { gate: { check: (frame: unknown) => client.state(true, options.gate?.describe?.(frame)) } } : {}),
+    ...(client ? { gate: { check: (frame: unknown, arrivedAt: number) => client.state(true, { ...options.gate?.describe?.(frame), arrived: String(arrivedAt) }) } } : {}),
   });
   let pendingInput = Promise.resolve();
   const inbound = createLineSplitter((line) => {
     toolLists.observeRequest(line);
-    tap?.request(line);
-    const completion = intercept(line);
+    const arrivedAt = Date.now();
+    tap?.request(line, arrivedAt);
+    const completion = intercept(line, arrivedAt);
     if (completion) pendingInput = completion;
   });
 

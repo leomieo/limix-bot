@@ -6,13 +6,14 @@ import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";
 import { launcherOf } from "../cloud-connections.ts";
 import { customMcpServers } from "../config.ts";
-import type { McpServerSpec, StdioMcpSpec } from "../contracts.ts";
+import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "../contracts.ts";
 import { addBotMcpServer, claimBotMcpServers, keepForBot, withoutBotMcpServers, type BotKept, type BotMcpServerAdd } from "../mcp-bot-servers.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp-health.ts";
 import { probeMcpServer } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
 import type { McpKeys } from "../vault/mcp-keys.ts";
+import { createMcpTurnReachability } from "./mcp-turn-reachability.ts";
 import { canUseMcpServer } from "../../shared/tool-scope.ts";
 
 type Bot = { id: string; name: string; mcpServers?: string[]; toolScope?: unknown };
@@ -35,6 +36,7 @@ export interface McpServersHostDeps {
   start?: McpHealthDeps["start"];
   /** A server's `vault:<id>` keys, read when it is launched or called. */
   keys?: McpKeys;
+  urlProbe?: (url: string, patient: boolean) => Promise<boolean>;
 }
 
 const CLAIMED_FILE = (dataDir: string) => join(dataDir, "mcp-bot-servers.json");
@@ -114,6 +116,13 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     start,
     tell: deps.tell,
   });
+  const reach = createMcpTurnReachability({
+    probe: deps.urlProbe,
+    tell: (botId, name) => {
+      const bot = deps.bots().find(candidate => candidate.id === botId);
+      if (bot) deps.tell(`The ${toolLabel(name)} tool can't be reached, so it's off for now. It comes back on its own once it answers.`, bot);
+    },
+  });
   const restarts = new Map<string, number>();
   const health = { ...checks, changed(name: string): void { restarts.set(name, (restarts.get(name) ?? 0) + 1); checks.changed(name); } };
 
@@ -122,6 +131,16 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     /** How Test starts a command server: as the turns of its bot, or of any bot. */
     probeAs: (server: { bot?: string }) => (server.bot ? asBot(server.bot) : {}),
     mounted: (bot: Bot): Record<string, McpServerSpec> => withRestarts(health.usable(bot.id, keyed(bot).servers), restarts),
+    /** Only the actual turn's already-authorized custom mounts are evaluated; never probe boxed or proxy-routed servers. */
+    reachable: (bot: Bot, servers: Record<string, McpServerSpec>, direct?: (name: string, spec: RemoteMcpSpec) => boolean) =>
+      reach(bot.id, servers, (name, spec) => {
+        const current = deps.bots().find(candidate => candidate.id === bot.id);
+        if (!current || deps.boxed() || !direct || !canUseMcpServer(current.toolScope, name)) return false;
+        const allowed = keyed(current).servers;
+        const mounted = Object.hasOwn(allowed, name) ? allowed[name] : undefined;
+        if (!mounted || !("url" in mounted) || mounted.url !== spec.url) return false;
+        try { return direct(name, spec); } catch { return false; }
+      }),
     /** The servers set for this bot, started or not: who a change to one reaches. */
     given: (bot: Bot): string[] => Object.keys(configured(bot)),
     /** Before a turn: any Vault key its servers read from a linked password manager, and the first start checks. */
