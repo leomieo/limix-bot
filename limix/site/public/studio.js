@@ -307,37 +307,31 @@ const dialog = $('dialog'),
 let filter = 'All',
   reference = '',
   timer;
+const tetStart = Date.parse('2027-02-06T00:00:00+07:00');
+const tetEnd = Date.parse('2027-02-15T00:00:00+07:00');
+const promo = $('.promo');
+let tetDismissed = read('tet2027Dismissed', false);
+let promoTimer;
 function clock() {
-  const now = new Date(),
-    year = now.getFullYear() + 1;
-  const festive = now.getMonth() === 11;
-  const banner = $('.promo button:first-child');
-  const dateKey = now.toDateString() + lang;
-  if (banner.dataset.date !== dateKey) {
-    banner.dataset.date = dateKey;
-    $('.year').hidden = !festive;
-    if (festive) {
-      delete banner.dataset.scene;
-      banner.dataset.go = 'templates';
-      $('.promo b').textContent = t('New Year collection', 'Bộ mẫu năm mới');
-      $('.promo button:first-child > span:last-of-type').textContent = t('New Year in', 'Đếm ngược');
-    } else {
-      delete banner.dataset.go;
-      banner.dataset.scene = String(
-        Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % scenes.length,
-      );
-      $('.promo b').textContent = t('New ideas every day', 'Ý tưởng mỗi ngày');
-      $('.promo button:first-child > span:last-of-type').textContent = t('Next idea in', 'Gợi ý mới sau');
-    }
+  clearTimeout(promoTimer);
+  const now = Date.now();
+  promo.hidden = tetDismissed || now >= tetEnd;
+  if (promo.hidden) return;
+  const celebrating = now >= tetStart;
+  const title = celebrating ? t('Happy Tết!', 'Chúc mừng năm mới!') : t('Tết is coming', 'Đón Tết Đinh Mùi');
+  const heading = $('.promo b');
+  if (heading.textContent !== title) heading.textContent = title;
+  $('.promo time').hidden = celebrating;
+  $('.promo .year + span').hidden = celebrating;
+  if (celebrating) {
+    promoTimer = setTimeout(clock, tetEnd - now);
+    return;
   }
-  const left = Math.floor(
-    ((festive ? new Date(year, 0, 1) : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) -
-      now) /
-      1000,
-  );
-  $('.year').textContent = year;
-  $('time').innerHTML = [
-    ...(festive ? [Math.floor(left / 86400) + t('d', ' ngày')] : []),
+  const remaining = tetStart - now;
+  promoTimer = setTimeout(clock, remaining % 1000 || 1000);
+  const left = Math.ceil(remaining / 1000);
+  $('.promo time').innerHTML = [
+    Math.floor(left / 86400) + t('d', ' ngày'),
     Math.floor(left / 3600) % 24,
     Math.floor(left / 60) % 60,
     left % 60,
@@ -1060,8 +1054,9 @@ const actions = {
       `<button data-lang="vi">Tiếng Việt</button><button data-lang="en">${t('English', 'Tiếng Anh')}</button>`,
     ),
   dismiss: () => {
-    $('.promo').hidden = true;
-    write('dismissed', new Date().getFullYear());
+    tetDismissed = true;
+    clock();
+    write('tet2027Dismissed', true);
   },
   fold: () => {
     const mini = $('.bonus').classList.toggle('mini');
@@ -1254,9 +1249,9 @@ $$('.arrows').forEach(
   (el) =>
     (el.innerHTML = `<button data-slide="-1" aria-label="Previous">${icon('chevron-left')}</button><button data-slide="1" aria-label="Next">${icon('chevron-right')}</button>`),
 );
-$('.promo').hidden = read('dismissed') === new Date().getFullYear();
 $('.bonus').hidden = read('hideGift', false);
-setInterval(clock, 1000);
+window.addEventListener('pageshow', clock);
+document.addEventListener('visibilitychange', clock);
 render();
 function followHash() {
   const id = location.hash.slice(1);
