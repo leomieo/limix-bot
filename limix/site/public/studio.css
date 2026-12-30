@@ -322,10 +322,12 @@ aside [aria-expanded='true'] > svg:last-child {
   border-radius: 5px;
 }
 .symbol {
-  font-size: 16px;
-  line-height: 1;
-  color: #5dacff;
-  text-align: center;
+  display: grid;
+  place-items: center;
+}
+.symbol img {
+  width: 16px;
+  height: 16px;
 }
 em {
   font-style: normal;
@@ -1895,7 +1897,10 @@ dialog.popup .heading {
 }
 #flyout .symbol {
   background: #222;
-  font-size: 22px;
+}
+#flyout .symbol img {
+  width: 20px;
+  height: 20px;
 }
 #flyout .hot {
   font-size: 10px;
@@ -1914,9 +1919,6 @@ dialog.popup .heading {
 }
 #navigation .group em {
   flex: none;
-}
-#navigation .group .symbol {
-  font-size: 18px;
 }
 #navigation .group button:lang(vi) {
   font-size: 14px;

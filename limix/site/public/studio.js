@@ -339,6 +339,22 @@ function clock() {
     .map((n) => `<span>${String(n).padStart(2, '0')}</span>`)
     .join(':');
 }
+const modelLogos = new Map([
+  ['Seedance', 'bytedance'],
+  ['Seedance 2.6', 'bytedance'],
+  ['Seedance 2.5', 'bytedance'],
+  ['Seedance 2.0', 'bytedance'],
+  ['Muse Video 2', 'meta'],
+  ['Grok Imagine', 'xai'],
+  ['Kling 4.5', 'kling'],
+  ['Kling 4.0', 'kling'],
+  ['HappyWan', 'alibabacloud'],
+  ['Wan 3.0', 'alibabacloud'],
+  ['Gemini Omni', 'google'],
+]);
+function modelLogo(name) {
+  return `<img alt="" src="/assets/${modelLogos.get(name) || 'limix'}.svg">`;
+}
 function navigation() {
   const nav = (key, symbol, en, vi) =>
     `<button data-action="${key}" class="${key === 'home' ? 'active' : ''}" title="${t(en, vi)}">${icon(symbol)}<span>${t(en, vi)}</span></button>`;
@@ -363,7 +379,7 @@ function navigation() {
               const hot = (i === 0 && j > 1) || (i === 3 && j < 3);
               const thumb =
                 i === 0
-                  ? `<strong class="symbol">${['▥', '∞', '𝕏', '▥'][j]}</strong>`
+                  ? `<span class="symbol">${modelLogo(models[id])}</span>`
                   : thumbnail(id, navImages[i][j]);
               return `<button data-${action}="${action === 'mode' ? label : id}">${thumb}${localLabel(label)}<em class="${hot ? 'hot' : ''}">${hot ? icon('flame') + t(' HOT', ' NỔI BẬT') : t('NEW', 'MỚI')}</em></button>`;
             })
@@ -374,7 +390,7 @@ function navigation() {
 function renderOptions() {
   for (const key of ['type', 'mode', 'model']) {
     $('[data-choose=' + key + ']').innerHTML =
-      (key === 'model' ? '<img alt="" src="/assets/limix.svg">' : '') +
+      (key === 'model' ? modelLogo(settings.model) : '') +
       '<span>' +
       localLabel(settings[key]) +
       '</span>' +
@@ -1290,7 +1306,7 @@ function showFlyout(button) {
   const badge = (hot) =>
     `<em class="${hot ? 'hot' : ''}">${hot ? t('HOT', 'NỔI BẬT') : t('NEW', 'MỚI')}</em>`;
   const modelLink = (id, brand, description) =>
-    `<button data-model="${id}"><strong class="symbol">${id === 2 ? '∞' : id === 3 ? '𝕏' : brand === 'ByteDance' ? '▥' : brand[0]}</strong><span>${models[id]}<small>${brand} · ${description}</small></span>${[1, 2, 3, 4, 5, 6].includes(id) ? badge([3, 4].includes(id)) : ''}</button>`;
+    `<button data-model="${id}"><span class="symbol">${modelLogo(models[id])}</span><span>${models[id]}<small>${brand} · ${description}</small></span>${[1, 2, 3, 4, 5, 6].includes(id) ? badge([3, 4].includes(id)) : ''}</button>`;
   if (index === 0) {
     flyout.innerHTML =
       `<h3>${t('AI Video Models', 'Mô hình video AI')}</h3>` +
