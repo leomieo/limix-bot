@@ -49,9 +49,9 @@ header,
   color-scheme: dark;
   --line: 1px solid #ffffff1a;
   --glass: #10101866;
-  --accent: #56d6cf;
+  --accent: #ff6960;
   --panel: #171920;
-  --purple: linear-gradient(120deg, #008f9c 5%, #12b8ac 56%, #79e0c9);
+  --action-gradient: linear-gradient(120deg, #9f1020 5%, #c91b2e 56%, #f1543d);
   font:
     600 15px/1.5 Albert,
     Arial,
@@ -153,8 +153,8 @@ h3 {
   pointer-events: none;
   background:
     radial-gradient(circle at 20px 90%, #ffc550 1px, transparent 3px),
-    radial-gradient(circle at 60px 90%, #62edbb 1px, transparent 3px),
-    radial-gradient(circle at 100px 90%, #39cfc2 1px, transparent 3px),
+    radial-gradient(circle at 60px 90%, #ffce67 1px, transparent 3px),
+    radial-gradient(circle at 100px 90%, #ff5649 1px, transparent 3px),
     radial-gradient(circle at 140px 90%, #ff4959 1px, transparent 3px);
   background-size: 160px 100%;
   opacity: 0.68;
@@ -204,7 +204,7 @@ time span {
   margin: 0 2px;
 }
 .promo strong {
-  color: #7832bd;
+  color: #9f1020;
   background: white;
   padding: 3px 14px;
   border-radius: 99px;
@@ -324,12 +324,12 @@ aside [aria-expanded='true'] > svg:last-child {
 .symbol {
   font-size: 16px;
   line-height: 1;
-  color: #5dacff;
+  color: #ff6960;
   text-align: center;
 }
 em {
   font-style: normal;
-  background: #48cfc4;
+  background: #ff5649;
   color: #17141c;
   border-radius: 20px;
   padding: 2px 8px;
@@ -339,8 +339,8 @@ em {
 .group em {
   margin-left: auto;
   padding: 0 6px;
-  color: #9dece3;
-  background: #123b42;
+  color: #ffab99;
+  background: #551a22;
 }
 em.hot {
   color: #ff9d39;
@@ -356,7 +356,7 @@ em.hot svg {
   margin-bottom: -8px;
 }
 .links button:last-child svg {
-  color: #b4ece7;
+  color: #ffd0bf;
 }
 .signup {
   border: 1px solid #7a6528;
@@ -389,7 +389,7 @@ em.hot svg {
 }
 .signup .join {
   height: 40px;
-  background: #a153ee;
+  background: #c91b2e;
   color: white;
   font-weight: 700;
 }
@@ -490,7 +490,7 @@ h1,
 .accent,
 .intro p {
   color: transparent;
-  background: linear-gradient(105deg, #f4f6fa 24%, #70ddd4 98%);
+  background: linear-gradient(105deg, #f4f6fa 24%, #ff8477 98%);
   background-clip: text;
 }
 h1 {
@@ -503,7 +503,7 @@ h1 {
   font-size: clamp(15px, 1.64cqw, 21px);
   line-height: 1.4;
   font-weight: 700;
-  background-image: linear-gradient(105deg, #8de8df, #fff);
+  background-image: linear-gradient(105deg, #ffab99, #fff);
 }
 .news {
   margin-top: 20px;
@@ -524,8 +524,8 @@ h1 {
   background: #ffffff0d;
 }
 .news button + button em {
-  background: #39cfc033;
-  color: #70e2d6;
+  background: #ff413c33;
+  color: #ff8477;
 }
 .tabs {
   justify-content: center;
@@ -646,11 +646,11 @@ h1 {
 }
 .gradient {
   color: white;
-  background: var(--purple);
+  background: var(--action-gradient);
   font-weight: 700;
   padding: 0 22px;
   height: 44px;
-  box-shadow: 0 5px 18px #2bbfb544;
+  box-shadow: 0 5px 18px #ff413c44;
 }
 .gradient:hover,
 .join:hover,
@@ -795,10 +795,10 @@ h1 {
   color: #bdbdc3;
 }
 .bonus button:last-child {
-  background: var(--purple);
+  background: var(--action-gradient);
   width: 68px;
   height: 68px;
-  box-shadow: 0 0 26px #2bbfb580;
+  box-shadow: 0 0 26px #ff413c80;
   border: none;
   flex-direction: column;
   color: white;
@@ -948,7 +948,7 @@ article b {
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  background: linear-gradient(100deg, #35cfc2, #d0fff7);
+  background: linear-gradient(100deg, #ff5649, #ffe2d6);
   color: #15121b;
 }
 article h4 {
@@ -1033,9 +1033,9 @@ dialog .heading button {
   width: 100%;
 }
 #content .selected {
-  border-color: #45cec3;
-  color: #9dece3;
-  background: #28cfc015;
+  border-color: #ff5649;
+  color: #ffab99;
+  background: #ff413c15;
 }
 .result {
   max-height: 34dvh;
@@ -1350,14 +1350,14 @@ dialog .heading button {
     height: 22px;
   }
   #bottom .active {
-    color: #a5eee6;
+    color: #ffab99;
   }
   #bottom [data-action='create'] svg {
     border-radius: 20px;
     width: 44px;
     height: 28px;
     padding: 6px;
-    background: var(--purple);
+    background: var(--action-gradient);
     color: white;
   }
 }
@@ -1517,7 +1517,7 @@ dialog .heading button {
 .card:hover .photo,
 #mosaic button:hover .photo {
   filter: none;
-  border-color: #3ec9c099;
+  border-color: #ff413c99;
 }
 .card:hover img {
   transform: scale(1.05);
@@ -1617,8 +1617,8 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 #flyout em {
   margin-left: auto;
-  background: #123b42;
-  color: #9dece3;
+  background: #551a22;
+  color: #ffab99;
 }
 #flyout em.hot {
   color: #ff9d39;
@@ -1641,7 +1641,7 @@ aside [aria-expanded='true'] > svg:last-child {
 #mosaic b {
   font-size: 12px;
   padding: 6px 10px;
-  background: var(--purple);
+  background: var(--action-gradient);
   color: white;
   display: flex;
   align-items: center;
@@ -1693,7 +1693,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 @keyframes glow {
   50% {
-    box-shadow: 0 0 35px #2bbfb5ad;
+    box-shadow: 0 0 35px #ff413cad;
   }
 }
 @keyframes sway {
@@ -1716,7 +1716,7 @@ aside [aria-expanded='true'] > svg:last-child {
 }
 .signup .join:hover,
 .generate:hover {
-  box-shadow: 0 0 28px #2bbfb570;
+  box-shadow: 0 0 28px #ff413c70;
 }
 @media (min-width: 1280px) {
   h1 {
@@ -1853,13 +1853,13 @@ dialog.popup .heading {
   padding: 6px 12px;
 }
 .popup #content button:is(.selected, :hover) {
-  background: #39cfc020;
+  background: #ff413c20;
   color: #fff;
 }
 .popup #content button.selected:after {
   content: '✓';
   margin-left: auto;
-  color: #8de8df;
+  color: #ffab99;
 }
 .popup[data-menu='options'] {
   padding: 16px;
@@ -1869,7 +1869,7 @@ dialog.popup .heading {
   gap: 10px;
 }
 .popup[data-menu='options'] #content button {
-  background: var(--purple);
+  background: var(--action-gradient);
   justify-content: center;
 }
 [data-choose][aria-expanded] {
@@ -1883,11 +1883,11 @@ dialog.popup .heading {
 }
 #recent .card .photo,
 #samples .card .photo {
-  border-color: #3ec9c096;
+  border-color: #ff413c96;
 }
 #recent .card:nth-child(3n) .photo,
 #samples .card:nth-child(3n) .photo {
-  border-color: #44e3d696;
+  border-color: #ff413c96;
 }
 #flyout .photo {
   width: 40px;
@@ -1953,7 +1953,7 @@ dialog.popup .heading {
   text-wrap: balance;
 }
 .showcase-accent {
-  background: linear-gradient(95deg, #33d6c6, #c2f5ef);
+  background: linear-gradient(95deg, #ff5649, #ffd0bf);
   background-clip: text;
   color: transparent;
 }
@@ -1985,7 +1985,7 @@ dialog.popup .heading {
   color: white;
 }
 #styles button.active {
-  border-image: linear-gradient(90deg, #28cebf, #baf8ef) 1;
+  border-image: linear-gradient(90deg, #ff5649, #ffd0bf) 1;
 }
 #showcase {
   padding-top: 40px;
@@ -2002,7 +2002,7 @@ dialog.popup .heading {
   margin: 0 0 8px;
 }
 #showcase .showcase-accent {
-  background-image: linear-gradient(95deg, #fff, #39d7ca);
+  background-image: linear-gradient(95deg, #fff, #ff5649);
   width: fit-content;
   font-size: 18px;
   line-height: 1.45;
@@ -2039,7 +2039,7 @@ dialog.popup .heading {
 }
 #features .feature > small {
   font-size: 11px;
-  color: #9dece3;
+  color: #ffab99;
   text-transform: uppercase;
   letter-spacing: 0.18em;
 }
@@ -2055,22 +2055,22 @@ dialog.popup .heading {
 }
 #features article button {
   margin-top: 14px;
-  color: #9dece3;
+  color: #ffab99;
 }
 #features article svg {
-  color: #70e2d6;
+  color: #ff8477;
 }
 #features .row-1 svg {
   width: 42px;
   height: 42px;
   padding: 11px;
-  background: #39cfc016;
+  background: #ff413c16;
   border-radius: 13px;
 }
 #features hr {
   margin: 2px 0 16px;
   height: 4px;
-  background: linear-gradient(90deg, #2dbeb5, #c5f7ef);
+  background: linear-gradient(90deg, #ff5649, #ffd0bf);
   border: none;
   border-radius: 5px;
   width: 36px;
@@ -2097,7 +2097,7 @@ dialog.popup .heading {
   padding-block: 64px;
 }
 #features .grid article:hover {
-  border-color: #3ec9c050;
+  border-color: #ff413c50;
 }
 #guides h2 {
   text-align: center;
@@ -2184,22 +2184,21 @@ dialog.popup .heading {
   user-select: none;
 }
 .downloads .download-disabled.gradient {
-  background: #167d80;
+  background: #831b26;
   box-shadow: none;
 }
 .downloads .download-disabled:hover {
   background-color: #ffffff06;
 }
 
-/* Limix Media teal theme */
 h1,
 .accent,
 .intro p {
-  background-image: linear-gradient(105deg, #f4f6fa 24%, #52d7cf 98%);
+  background-image: linear-gradient(105deg, #f4f6fa 24%, #ff6960 98%);
 }
 .news button + button em {
-  background: #39cfc033;
-  color: #70e2d6;
+  background: #ff413c33;
+  color: #ff8477;
 }
 
 .generate-workspace {
@@ -2333,7 +2332,7 @@ h1,
   width: 100%;
   height: 48px;
   margin-top: 10px;
-  background: var(--purple);
+  background: var(--action-gradient);
 }
 .generate-note {
   display: block;
@@ -2359,7 +2358,7 @@ h1,
   width: 46px;
   height: 46px;
   color: var(--accent);
-  border: 1px solid #39cfc055;
+  border: 1px solid #ff413c55;
   padding: 12px;
   border-radius: 16px;
 }
@@ -2412,8 +2411,8 @@ h1,
 }
 .news-popup aside button.selected,
 #content .news-popup aside button.selected {
-  border-color: #42d1c566;
-  background: #39cfc01a;
+  border-color: #ff413c66;
+  background: #ff413c1a;
 }
 .news-popup aside small {
   display: block;
@@ -2474,23 +2473,22 @@ h1,
   }
 }
 
-/* Teal replaces the remaining purple interface accents. */
 .layout {
   color: #f3f5f7;
 }
 .signup .join {
-  background: linear-gradient(120deg, #008f9c, #20c9b9);
+  background: linear-gradient(120deg, #9f1020, #e53636);
 }
 .promo strong {
-  color: #087d82;
+  color: #9f1020;
 }
 article b {
-  background: linear-gradient(100deg, #32cfc2, #b9f4ec);
+  background: linear-gradient(100deg, #ff5649, #ffd0bf);
 }
 #content .selected {
-  border-color: #28cfc466;
-  color: #9dece3;
-  background: #28cfc415;
+  border-color: #ff413c66;
+  color: #ffab99;
+  background: #ff413c15;
 }
 
 .workspace-picker {
@@ -2508,7 +2506,7 @@ article b {
 }
 .workspace-picker button:hover {
   border-color: var(--accent);
-  background: #39cfc015;
+  background: #ff413c15;
 }
 .workspace-picker small {
   display: block;
@@ -2518,7 +2516,7 @@ article b {
 }
 .generate-options button.active {
   border-color: var(--accent);
-  color: #d5fff9;
+  color: #ffe2d6;
 }
 @media (max-width: 600px) {
   .workspace-picker {
@@ -2651,7 +2649,7 @@ article b {
   font:
     54px/0.9 Georgia,
     serif;
-  color: #73e1d8;
+  color: #ff8477;
   height: 30px;
 }
 #features :is(.row-3, .row-4) article {
@@ -2710,7 +2708,7 @@ article b {
 .eyebrow {
   display: block;
   text-transform: uppercase;
-  color: #88e2d6;
+  color: #ffab99;
   font-size: 11px;
   letter-spacing: 0.18em;
   text-align: center;
@@ -2735,7 +2733,7 @@ article b {
   margin-top: 8px;
 }
 #articles article:hover {
-  border-color: #70e2d666;
+  border-color: #ff847766;
 }
 .all-guides {
   display: block;
@@ -2769,7 +2767,7 @@ footer button {
 footer button:hover,
 footer a:hover,
 .all-guides:hover {
-  color: #78e1d7;
+  color: #ff8477;
 }
 .footer-lang {
   grid-column: 1/-1;
