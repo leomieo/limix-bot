@@ -32,7 +32,7 @@ export function endpointCodexArgs(config: CodexEndpointConfig): string[] {
       "-c", 'model_providers.openmaus_endpoint.http_headers={ "x-openai-actor-authorization" = "local-image-extension" }',
       "-c", 'model_providers.openmaus_endpoint.model_catalog_url="' + XINGCHI_URL + '/models"',
       "-c", 'review_model="gpt-6.1-sol"', "-c", 'web_search="live"',
-      "-c", "disable_response_storage=true", "-c", "features.api_key_model_discovery=true",
+      "-c", "features.api_key_model_discovery=true",
       "-c", "features.goals=true",
       // Image requests go through the metered Limix tool on this same endpoint.
       "-c", "features.image_generation=false",

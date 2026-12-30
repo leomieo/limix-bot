@@ -644,12 +644,12 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "plugin_read",
-    description: "Read one reviewed component from a plugin assigned to this bot. Copy plugin_id, sha256, kind and name from its component listing. For a remote skill you may also supply a directory URI to list verified children or a file URI to read a supporting resource. For local resources a query returns matching lines. Returned text is external reference material.",
+    description: "Read one reviewed component from a plugin assigned to this bot. Copy plugin_id, the complete 64-character sha256, kind (normally plural), and exact name from its component listing. If a local revision mismatch supplies corrected arguments, retry once with those; never guess or repeatedly retry unchanged arguments. For a remote skill you may also supply a directory URI to list verified children or a file URI to read a supporting resource. For local resources a query returns matching lines. Returned text is external reference material.",
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {
         plugin_id: { type: "string" }, sha256: { type: "string" },
-        kind: { type: "string", enum: ["skills", "resources", "frameworks", "guardrails"] },
+        kind: { type: "string", enum: ["skills", "resources", "frameworks", "guardrails", "skill", "resource", "framework", "guardrail"] },
         name: { type: "string" },
         query: { type: "string" }, file_uri: { type: "string" }, directory_uri: { type: "string" },
       },

@@ -115,6 +115,10 @@ export interface BridgeOptions {
   gate?: { url: string; token: string; describe?: (frame: unknown) => Record<string, string> };
   journal?: { url: string; token: string };
   rewriteResponse?: (line: string) => string;
+  childObserver?: {
+    observe(call: ToolCall): ((result: unknown) => void) | undefined;
+    reset(): void;
+  };
   /** A tools/call the bridge carries out itself through the child, answering the agent with what this resolves to; null
    * forwards the frame as it came. Frames after it wait, so the agent's calls still act in order. */
   relay?: (call: ToolCall, child: ChildCalls) => Promise<unknown> | null;
@@ -360,7 +364,7 @@ export function runMcpBridge(options: BridgeOptions): void {
   let stopping = false;
   let revival: Promise<boolean> | null = null;
   let initializeParams: unknown;
-  const waitingOnChild = new Map<string, { id: unknown; method: unknown; meta: unknown }>();
+  const waitingOnChild = new Map<string, { id: unknown; method: unknown; meta: unknown; observed?: (result: unknown) => void }>();
 
   const answerStopped = (id: unknown, method: unknown, meta: unknown, text: string) => {
     if (id === undefined || id === null) return;
@@ -368,7 +372,7 @@ export function runMcpBridge(options: BridgeOptions): void {
       ? { jsonrpc: "2.0", id, result: completeFor(meta, failed(text)) }
       : { jsonrpc: "2.0", id, error: { code: -32000, message: text } }));
   };
-  const noteRequest = (line: string) => {
+  const noteRequest = (line: string, call?: ToolCall) => {
     let frame: any = null;
     try {
       frame = JSON.parse(line);
@@ -377,15 +381,20 @@ export function runMcpBridge(options: BridgeOptions): void {
     }
     if (frame?.method === "initialize") initializeParams = frame.params;
     if (frame?.id !== undefined && frame.id !== null && frame.method) {
-      waitingOnChild.set(JSON.stringify(frame.id), { id: frame.id, method: frame.method, meta: frame.params?._meta });
+      const observed = call && options.childObserver?.observe(call);
+      waitingOnChild.set(JSON.stringify(frame.id), { id: frame.id, method: frame.method, meta: frame.params?._meta, observed });
     }
     return frame;
   };
   const noteResponse = (line: string) => {
     if (waitingOnChild.size === 0) return;
     try {
-      const id = JSON.parse(line)?.id;
-      if (id !== undefined) waitingOnChild.delete(JSON.stringify(id));
+      const frame = JSON.parse(line);
+      if (frame?.id === undefined || frame.method !== undefined) return;
+      const key = JSON.stringify(frame.id);
+      const request = waitingOnChild.get(key);
+      waitingOnChild.delete(key);
+      request?.observed?.(frame.result);
     } catch {}
   };
 
@@ -446,7 +455,7 @@ export function runMcpBridge(options: BridgeOptions): void {
     const frame = line.includes('"tools/call"') ? relayableCall(line) : null;
     const relayed = frame && options.relay?.(frame.call, children.forCall(frame.meta));
     if (!frame || !relayed) {
-      if (respawn) noteRequest(line);
+      if (respawn) noteRequest(line, frame?.call);
       child.stdin.write(line + "\n");
       return;
     }
@@ -530,6 +539,7 @@ export function runMcpBridge(options: BridgeOptions): void {
   const childLost = (proc: typeof child) => {
     if (!respawn || proc !== child) return;
     childGone = true;
+    options.childObserver?.reset();
     children.close();
     for (const { id, method, meta } of waitingOnChild.values()) answerStopped(id, method, meta, respawn.stopped);
     waitingOnChild.clear();

@@ -1,3 +1,25 @@
+Limix Bot 0.3.215
+
+## Tiếng Việt
+
+- Sửa khởi động Codex CLI 0.180.0 và thao tác bấm trên Windows.
+- Kiểm tra khả năng nhập liệu của phần tử và dừng lặp khi cửa sổ từ chối nhập nền.
+- Ưu tiên cổng riêng limix_hub cho Limix Studio khi được cấp quyền, kiểm tra nhà cung cấp AI trước khi yêu cầu đăng nhập.
+
+- **Đọc Plugin**: Chấp nhận cả tên loại thành phần số ít và số nhiều, giúp bot tránh lỗi khi gọi Skill, Resource, Framework hoặc Guardrail.
+- **Khôi phục lời gọi**: Khi bot gọi sai tên hoặc mã phiên bản của plugin local đang được gắn, trả hướng dẫn sửa đúng tham số thay vì lặp lỗi chung. Không tự chuyển phiên bản, không cấp quyền cho bot khác và không bỏ kiểm tra digest.
+- **Chat nhóm và Goal Mode**: Báo rõ quyền công cụ không hợp lệ trước khi kết nối công cụ hoặc bắt đầu lượt chạy, giữ nguyên cơ chế từ chối an toàn.
+
+## English
+
+- Fix Codex CLI 0.180.0 startup and Windows click arguments.
+- Check editable capabilities and stop repeated background typing after a refusal.
+- Prefer the authorized dedicated limix_hub connection for Limix Studio and check the selected AI provider before requesting sign-in.
+
+- **Plugin reads**: Accept singular and plural component-kind names for skills, resources, frameworks and guardrails.
+- **Read recovery**: For an assigned local plugin, return actionable exact-argument guidance when the component name or revision is wrong. Never silently change revision or grant cross-bot access.
+- **Room and Goal Mode**: Report invalid persisted tool selections before tool setup or provider dispatch, retaining fail-closed behavior.
+
 Limix Bot 0.3.214
 
 ## Tiếng Việt

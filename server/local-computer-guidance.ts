@@ -5,6 +5,7 @@ import { typeOneCharacterAtATime, typesInOneBurst } from "../electron/paced-typi
 import { describeComputerCall } from "../shared/your-computer.ts";
 import type { ChildCalls, ToolCall } from "./mcp-bridge.ts";
 import { CLICK_TOOLS, unconfirmedClickResult } from "./unconfirmed-click.ts";
+import { inputAdvice, type windowsInputGuard } from "./windows-input.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ function refusesUnboundClient(result: JsonObject): boolean {
 
 /** One MCP stdio frame from the local driver. Keep refusals visible and distinguish them from successful output. */
 export function localComputerResultLine(line: string): string {
-  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("CASCADIA_HOSTING_WINDOW_CLASS") && !line.includes("foreground_unavailable") && !line.includes("foreground activation failed") && !line.includes("Background minimized launch is unavailable")) return line;
+  if (!line.includes(REFUSAL_CODE) && !line.includes(NOT_BOUND) && !line.includes("Background delivery is not available") && !line.includes("ValuePattern") && !line.includes("foreground_unavailable") && !line.includes("foreground activation failed") && !line.includes("Background minimized launch is unavailable")) return line;
   let frame: unknown;
   try {
     frame = JSON.parse(line);
@@ -65,6 +66,8 @@ export function localComputerResultLine(line: string): string {
     const warning = { type: "text", text: "Input or focus failed. Stop this route. Do not force focus or retry text, clicks or Enter. Verify window state first. A foreground suggestion from the driver is not user consent." };
     return JSON.stringify({ ...frame, result: { ...frame.result, content: [warning, ...frame.result.content] } });
   }
+  const advice = inputAdvice(frame.result);
+  if (advice) return JSON.stringify({ ...frame, result: { ...frame.result, isError: true, content: [{ type: "text", text: advice }, ...frame.result.content] } });
   const guidance = refusesOwnProfile(frame.result)
     ? OWN_PROFILE_UNAVAILABLE
     : refusesUnboundClient(frame.result)
@@ -83,9 +86,18 @@ export function localComputerCallQuery(frame: unknown): Record<string, string> {
 
 /** The calls this computer's driver gets in a form of its own. Only on Windows: there foreground text is typed one
  * character at a time, and a click whose after-check failed is answered as the sent click it was. */
-export function localComputerRelay(platform: string) {
+export function localComputerRelay(platform: string, guard?: ReturnType<typeof windowsInputGuard>) {
   return (call: ToolCall, child: ChildCalls): Promise<unknown> | null => {
     if (platform !== "win32") return null;
+    if (CLICK_TOOLS.has(call.name) && "delivery" in call.arguments) {
+      const { delivery, ...args } = call.arguments;
+      if (delivery !== "background" || (args.delivery_mode !== undefined && args.delivery_mode !== delivery)) {
+        return Promise.resolve({ isError: true, content: [{ type: "text", text: "No click sent. Use delivery_mode, not delivery. Do not switch to foreground without permission." }] });
+      }
+      call = { name: call.name, arguments: { ...args, delivery_mode: "background" } };
+    }
+    const refused = guard?.refuse(call);
+    if (refused) return Promise.resolve(refused);
     if (typesInOneBurst(platform, child.driverVersion, call.name, call.arguments)) {
       return typeOneCharacterAtATime(child.call, call.arguments as ToolCall["arguments"] & { text: string });
     }

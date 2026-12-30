@@ -73,7 +73,12 @@ jobs:
           server/host/mcp-turn-reachability.test.ts server/mcp-turn-reachability.e2e.test.ts server/drivers/connects-url-mcp.test.ts
           server/host/mcp-servers-host.test.ts server/mcp-bridge.test.ts
           server/saved-steps/journal-tap.test.ts server/routes/computer-journal.test.ts
-          server/local-computer-proxy.test.ts
+          server/local-computer-proxy.test.ts server/windows-input.test.ts
+          server/studio-routing.test.ts server/local-computer-guidance.test.ts
+      - name: Verify plugin read recovery and invalid group tool selections
+        run: >-
+          pnpm exec vitest run
+          server/routes/plugin-read-recovery.test.ts server/tool-scope.e2e.test.ts
       - name: Verify modular plugins and group assignments
         run: >-
           pnpm exec vitest run
@@ -166,6 +171,11 @@ jobs:
       - run: pnpm exec vitest run server/drivers/codex.test.ts -t "steers a bounded diagnostic|steers once on a possible rg"
       - name: Verify plugin skill slash commands
         run: pnpm exec vitest run server/plugin-hub.test.ts server/skill-command.test.ts server/hybrid-plugin.e2e.test.ts server/routes/bot-skills.test.ts src/lib/composer-commands.test.ts src/components/Composer.slash.test.ts server/plugin-maintenance.test.ts src/components/PluginComponentMaintenance.dom.test.ts server/plugin-hub-hybrid.test.ts src/components/PluginLibrary.dom.test.ts src/components/TeamSettingsDialog.dom.test.ts
+
+      - name: Verify Windows plugin reads and group admission
+        run: >-
+          pnpm exec vitest run server/routes/plugin-read-recovery.test.ts
+          server/tool-scope.e2e.test.ts -t 'singular and plural|corrects metadata|room result|goal result'
 
       - name: Verify Windows file menu and native open
         run: |

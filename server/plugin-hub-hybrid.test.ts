@@ -301,3 +301,26 @@ it("honors per-member choices independently of group attachment and persists res
   expect(read(bot)).toBe(text);
   expect((await set("bot","unknown",true)).code).toBe(404);
 });
+
+it("offers recovery metadata only for currently assigned, exact local plugin identities", async () => {
+  const {id} = manifest;
+  const {sha256} = (await request({action:"import",manifest})).data.pending[0]!;
+  await request({action:"approve",id,sha256});
+  expect(hub.localComponentHelp(bot,[],id,"bad","skills")).toBeNull();
+  await assign(id,sha256);
+  expect(hub.localComponentHelp(bot,[],id,"bad","skills")).toEqual({sha256,names:["research"]});
+  expect(hub.localComponentHelp(other,[],id,"bad","skills")).toBeNull();
+  expect(hub.readComponent(bot,[],id,"bad","skills","research")).toBeNull();
+  expect(hub.localComponentHelp(bot,[],id+"-unknown","bad","skills")).toBeNull();
+  const staged = (await request({action:"import",manifest:{...manifest,version:"1.0.1"}})).data.pending[0]!;
+  await request({action:"approve",id,sha256:staged.sha256});
+  await assign(id,staged.sha256,"team","team");
+  expect(hub.localComponentHelp(bot,[],id,staged.sha256,"skills")).toEqual({sha256,names:["research"]});
+  expect(hub.localComponentHelp(other,[],id,"bad","skills")).toEqual({sha256:staged.sha256,names:["research"]});
+  await request({action:"assign",id,sha256:staged.sha256,target:"bot",key:other.id,enabled:false});
+  expect(hub.localComponentHelp(other,[],id,"bad","skills")).toBeNull();
+  const remote = hub.stageRemote("search","skill://remote","r1",text,"research","Find sources").pending.find(p=>p.manifest.source)!;
+  await request({action:"approve",id:remote.id,sha256:remote.sha256,allowHostExecution:true});
+  await assign(remote.id,remote.sha256);
+  expect(hub.localComponentHelp(bot,["search"],remote.id,"bad","skills")).toBeNull();
+});

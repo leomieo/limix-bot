@@ -369,6 +369,12 @@ export function createPluginHub(dir: string, targets: () => { bots: { id: string
     hasComponents(bot: Bot, availableMcp: string[]) {
       return contentActive(bot, availableMcp).some(p => p.manifest && pluginContentKinds.some(k => p.manifest!.components[k].length > 0));
     },
+    localComponentHelp(bot: Bot, availableMcp: string[], id: string, sha256: string, kind: PluginContentKind) {
+      if (!pluginContentKinds.includes(kind)) return null;
+      const candidates = contentActive(bot, availableMcp).filter(p => p.id === id && p.manifest && !p.manifest.source);
+      const plugin = candidates.find(p => p.sha256 === sha256) ?? (candidates.length === 1 ? candidates[0] : undefined);
+      return plugin?.manifest ? { sha256: plugin.sha256, names: plugin.manifest.components[kind].map(c => c.name) } : null;
+    },
     readComponent(bot: Bot, availableMcp: string[], id: string, sha256: string, kind: PluginContentKind, name: string) {
       if (!pluginContentKinds.includes(kind)) return null;
       const plugin = contentActive(bot, availableMcp).find(p => p.id === id && p.sha256 === sha256);
